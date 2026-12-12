@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Notes for AI agents working in `play-cosmica`. Facts marked "measured" were checked on this repo (Cosmica 0.22.19, commit `64af9b5`). Anything marked "unverified" was not run or read in full. Update this file as you learn more.
+Notes for AI agents working in `play-cosmica`. Facts marked "measured" or "verified" were checked on this repo (Cosmica 0.22.19, commit `64af9b5`), the latter by running the Python 2 code in the legacy container. Anything marked "unverified" was not run or read in full. Update this file as you learn more.
 
 Older survey notes (sibling repos, web port assessment, TypeScript test strategy) are in `docs/anw-era-notes.md`. They were written from `../anw` (ANW 0.13), so re-check numbers before relying on them.
 
@@ -54,7 +54,7 @@ Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`,
 
 **Accounts and the game list are on a separate server that is not in this repo.** `Client/launcher.py` calls these XML-RPC methods on it: `register_new_player`, `login_player`, `request_active_multiplayer_games`, `request_my_active_servers`, `join_multiplayer_game`, `create_new_game`, `register_players_into_game`, `cont_multiplayer_server` (launcher lines about 276 to 460). The web port must implement these itself for multiplayer (accounts, game list, game creation, email). Argument and return shapes were not read in full.
 - **Single player does not need it.** The launcher starts a local server on `localhost:8000` with password `singleplayer` and never contacts the accounts service. `Client/run.py` and `client/game.py` don't call it either.
-- **The game server also calls it**, using `serverAddress` in `anwserver.py`: `end_empire_turn(galaxy, empireID)` in `xmlrpc_endEmpireTurn` (only when `singleplayer == 0`, errors swallowed), and `end_round(galaxy, roundNum)` in `xmlrpc_endRound` (line about 954) and in the hourly `endRoundCounter` (line about 1609). The `end_round` calls are not guarded by `singleplayer` or their own `try`, so an unreachable service probably makes `xmlrpc_endRound` return an error before `endRound` runs (unverified, cannot run Python 2 here). Remove or replace these calls in the port.
+- **The game server also calls it**, using `serverAddress` in `anwserver.py`: `end_empire_turn(galaxy, empireID)` in `xmlrpc_endEmpireTurn` (only when `singleplayer == 0`, errors swallowed), and `end_round(galaxy, roundNum)` in `xmlrpc_endRound` (line about 954) and in the hourly `endRoundCounter` (line about 1609). The `end_round` calls are not guarded by `singleplayer` or their own `try`, so an unreachable service makes `xmlrpc_endRound` return an error before `endRound` runs (confirmed in the legacy container, see below). Remove or replace these calls in the port.
 
 ## Graphical client (not ported, but shared code touches it)
 - `client/directapp.py` runs a Panda3D frame loop that calls the active `Mode.update`. `modes/` holds the screens (`modemap` is the main one). `gui/` holds widgets.
@@ -94,12 +94,25 @@ Next steps:
 
 ## Running the legacy Python 2 code (Docker, verified)
 `compose.yaml` has a `legacy` service (profile `legacy`) built from `docker/Dockerfile.legacy`: Python 2.7.18, Twisted 18.9.0, zope.interface 4.6.0, service_identity, panda3d 1.10.6 (1.10.2 has no Linux wheel for Python 2.7), pytest 4.6.11. PyQt4 and gitpython are not installed. The repo is mounted at `/app` and `PYTHONPATH=/app/Packages`.
-- Wrapper: `scripts/legacy <build|shell|run|smoke|test>`. `smoke` runs `scripts/legacy_smoke.py` (imports plus a generated galaxy). `test` runs pytest, but no tests exist yet.
+- Wrapper: `scripts/legacy <build|shell|run|smoke|server-test|battle-test|test>`. `smoke` runs `scripts/legacy_smoke.py` (imports plus a generated galaxy). `test` runs pytest, but no tests exist yet.
 - Build: `docker compose --profile legacy build legacy`
 - Run: `docker compose --profile legacy run --rm legacy python <script>` (add `-w /app/Server` to run from a subdirectory, since the code uses `../Data` and `../Database` paths).
 - Verified: with `globals.serverMode = 1`, `anw.aw.galaxy`, `anw.server.anwserver`, `anw.war.shipsimulator` and `anw.client.app.Application` import, and `generate.GenerateGalaxy().genGalaxy(..., starMapFile='2player-quickstart.map', playerList=['singleplayer'])` builds a galaxy (3 empires, 31 systems) headless. Passing a real email in `playerList` needs `playerGenData`, otherwise `genEmpires` raises `UnboundLocalError`.
 - Running the code can leave files in the working directory (for example `Server/client.data`). Delete them and keep them out of commits.
-- Not yet run: the server itself (`Server/main.py`), the `runShipBattle` loop, the PyQt4 launcher (needs a display).
+- Not yet run: the PyQt4 launcher (needs a display) and the Panda3D client.
+
+## Legacy behavior verified in the container
+Commands: `scripts/legacy server-test` (starts `Server/main.py` on a generated galaxy and probes it over XML-RPC) and `scripts/legacy battle-test [N]` (builds an N-per-side battle and runs it four times).
+- **Starting the server**: `Server/main.py -d COSMICA1 -o 8000 -e 0 -s 1` needs `~/.anw/server.config` with `[CosmicaServer]`, `serveruser` and `serverpass` (otherwise `UnboundLocalError`), and the galaxy at `../Database/COSMICA1/COSMICA1.anw`. `-e 0` skips the email test and `-s 1` is single player (no password check). Galaxy folders must contain `COSMICA` in the name to be auto-loaded.
+- **Empire IDs are strings** (`'1'`). An int `1` makes the error path in `_Log` raise `KeyError`, so the client sees `Fault 8002`.
+- **Login**: a wrong client version returns `{'error': 'This current game requires client version: 0.22'}`. A good login returns a compressed `str(dict)` of 16.8 KB with keys `allEmpires`, `allSystems`, `myGalaxy`, `myShips`, `myTech`, `tradeRoutes`, `marketOrders`, `shipDesignsDict`, `myCaptains`, `shipBattleDict` and others. The 20-digit session key is in `allEmpires['1']['key']`.
+- **The session key is not checked.** `getEmpireUpdate` with `key='bogus'` succeeds. Only a missing `key` field fails (as a generic error string). Any caller who knows the galaxy name, empire ID and current round is authenticated.
+- **Argument order differs by method**: `getEmpireUpdate(clientKey, listAttr)`, `getGalaxyUpdate(listAttr, clientKey)`, `getSystemUpdate(listAttr, systemID, clientKey)`, `getMailUpdate(clientKey, listMailID)`. Errors come back as plain strings such as `'server->getEmpireUpdate error'`, not as XML-RPC faults.
+- **`endRound` fails when the neurojump server is unreachable.** Confirmed: it returns `server->endRound error: ... gaierror 'Name or service not known'` and the round is not ended. This affects single player too, if the client calls `endRound`.
+- **The battle simulator reads its game data from `./client.data`** in the working directory (`COSMICAGame.loadClientData`), which `genGalaxy` writes. It does not use the data attached to the `ShipBattle` by `setData`, as far as I can tell. A server started from a directory without a matching `client.data` would simulate with the wrong data or fail. Run the battle probe from `Server/` and keep `client.data` until it finishes.
+- **Battles write files**: `genShipBattle` pickles each battle to `../Database/<galaxy>/<id>.ship`, and the simulator writes `shipBattles<id>.log` in the working directory.
+- **Battle reproducibility (one scenario)**: a 3 vs 3 battle (Virie system, 2player-quickstart galaxy) gave identical tick counts, result log and final galaxy state in four runs, with the global `random` seeded differently each time (1, 1, 99, 12345). Empire 2's three ships were destroyed at counts 1022, 1738 and 2543, and empire 1 lost none. This only shows the simulator does not depend on the global `random` in this scenario. Boarding and ground combat were not exercised, so the `regiment.py` question is still open.
+- `ShipSimulator.count` ended at 40000 (`maxCount`) even when one side was wiped out much earlier. Not investigated.
 
 ## Conventions
 - Follow existing style. Keep header comments on existing files. Don't commit `Database/` or `.pyc`.
