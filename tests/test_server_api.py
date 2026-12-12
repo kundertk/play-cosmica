@@ -69,9 +69,10 @@ class TestLogin(object):
         assert sorted(data['allEmpires']) == ['0', '1', '2']
         assert len(data['allSystems']) == 31
 
-    def test_login_creates_a_20_digit_session_key(self, server, galaxy):
+    def test_login_creates_a_32_character_hex_session_key(self, server, galaxy):
+        assert galaxy.empires['1'].key == ''
         server.xmlrpc_login(login_key())
-        assert re.match(r'^\d{20}$', galaxy.empires['1'].key)
+        assert re.match(r'^[0-9a-f]{32}$', galaxy.empires['1'].key)
 
     def test_login_marks_empire_logged_in(self, server, galaxy):
         server.xmlrpc_login(login_key())
@@ -82,22 +83,33 @@ class TestLogin(object):
         server.xmlrpc_login(login_key())
         first = galaxy.empires['1'].key
         server.xmlrpc_login(login_key())
-        assert re.match(r'^\d{20}$', galaxy.empires['1'].key)
+        assert re.match(r'^[0-9a-f]{32}$', galaxy.empires['1'].key)
         assert first != galaxy.empires['1'].key
 
     def test_wrong_client_version_is_rejected(self, server):
         result = server.xmlrpc_login(login_key(version='0.0'))
         assert result == {'error': 'This current game requires client version: 0.22'}
 
-    def test_unknown_empire_makes_the_server_raise(self, server):
-        # Current behavior: the error path logs the request and looks the empire up, which raises
-        # KeyError (the client sees an XML-RPC fault, not an error string).
-        with pytest.raises(KeyError):
-            server.xmlrpc_login(login_key(empire_id='99'))
+    def test_unknown_empire_is_an_error_not_an_exception(self, server):
+        # Fixed: this used to raise KeyError (an XML-RPC fault) from the logging code.
+        result = server.xmlrpc_login(login_key(empire_id='99'))
+        assert result == {'error': 'Invalid Login: general error'}
 
-    def test_unknown_galaxy_makes_the_server_raise(self, server):
-        with pytest.raises(KeyError):
-            server.xmlrpc_login(login_key(galaxy_name='NOPE'))
+    def test_unknown_galaxy_is_an_error_not_an_exception(self, server):
+        result = server.xmlrpc_login(login_key(galaxy_name='NOPE'))
+        assert result == {'error': 'Invalid Login: general error'}
+
+    def test_login_error_is_always_xml_rpc_serializable(self, server):
+        # the old code returned a tuple holding a traceback object, which XML-RPC cannot send
+        import xmlrpclib
+        for bad in (login_key(empire_id='99'), login_key(galaxy_name='NOPE'), login_key(version='0.0')):
+            xmlrpclib.dumps((server.xmlrpc_login(bad),))
+
+    def test_password_is_not_written_to_the_log(self, server, caplog):
+        import logging
+        with caplog.at_level(logging.CRITICAL):
+            server.xmlrpc_login(login_key(password='hunter2-secret'))
+        assert 'hunter2-secret' not in caplog.text
 
     def test_password_is_not_checked_in_single_player(self, server, galaxy):
         galaxy.empires['1'].password = 'secret'
@@ -143,28 +155,42 @@ class TestKeyValidation(object):
         server.endRoundGalaxyFlag.append('COSMICA1')
         assert server._ValidateKey(key) == 0
 
-    def test_session_key_value_is_NOT_checked(self, server, client):
-        # SECURITY: current behavior. Any value passes as long as the field exists, so anyone who
-        # knows the galaxy name, empire ID and round can act as that empire. The port must fix this.
+    def test_session_key_must_match_the_one_issued_at_login(self, server, client):
+        # Fixed (SECURITY): any value used to be accepted.
         key, _ = client
-        assert server._ValidateKey(dict(key, key='bogus')) == 1
-        assert server._ValidateKey(dict(key, key='')) == 1
+        assert server._ValidateKey(dict(key, key='bogus')) == 0
+        assert server._ValidateKey(dict(key, key='')) == 0
+        assert server._ValidateKey(dict(key, key=None)) == 0
 
-    def test_missing_key_field_makes_validation_raise(self, server, client):
-        # Current behavior: the except block uses a variable that was never assigned.
+    def test_key_from_an_earlier_login_stops_working(self, server, client, galaxy):
+        key, _ = client
+        server.xmlrpc_login(login_key())
+        assert server._ValidateKey(key) == 0
+
+    def test_nobody_logged_in_means_no_valid_key(self, server, galaxy):
+        assert galaxy.empires['1'].key == ''
+        assert server._ValidateKey(dict(login_key(), key='')) == 0
+        assert server._ValidateKey(dict(login_key(), key=None)) == 0
+
+    def test_a_request_with_a_bad_key_gets_an_error_string(self, server, client):
+        key, _ = client
+        result = server.xmlrpc_endEmpireTurn(dict(key, key='bogus'))
+        assert result == 'invalid key: cannot endEmpireTurn'
+
+    def test_missing_key_field_is_rejected(self, server, client):
+        # Fixed: this used to raise UnboundLocalError from the error handler.
         key, _ = client
         del key['key']
-        with pytest.raises(UnboundLocalError):
-            server._ValidateKey(key)
+        assert server._ValidateKey(key) == 0
 
     def test_stale_round_returns_an_error_string(self, server, client):
         key, _ = client
         assert server.xmlrpc_getEmpireUpdate(dict(key, round=1), ['CR']) == 'invalid key: cannot get Empire Update'
 
-    def test_unknown_galaxy_in_a_request_makes_the_server_raise(self, server, client):
+    def test_unknown_galaxy_in_a_request_is_an_error_string(self, server, client):
         key, _ = client
-        with pytest.raises(KeyError):
-            server.xmlrpc_getEmpireUpdate(dict(key, galaxyName='NOPE'), ['CR'])
+        assert server.xmlrpc_getEmpireUpdate(dict(key, galaxyName='NOPE'), ['CR']) == \
+            'invalid key: cannot get Empire Update'
 
 
 class TestReadCalls(object):
@@ -197,10 +223,10 @@ class TestReadCalls(object):
         key, _ = client
         assert server.xmlrpc_getMarketOrders(key) == {}
 
-    def test_ship_battle_dict_always_errors(self, server, client):
-        # Current behavior (a bug): the method references an undefined name `result`.
+    def test_ship_battle_dict(self, server, client):
+        # Fixed: it used to reference an undefined name and always return an error.
         key, _ = client
-        assert server.xmlrpc_getShipBattleDict(key) == 'server->getShipBattleDict error'
+        assert server.xmlrpc_getShipBattleDict(key) == {}
 
     def test_ask_for_help_returns_a_report(self, server, client):
         key, _ = client
@@ -335,23 +361,31 @@ class TestOrders(object):
         assert server.xmlrpc_setEmpire(key, {'help': ['Map', 'Tech']}) == 1
         assert galaxy.empires['1'].help == ['Map', 'Tech']
 
-    def test_set_empire_evaluates_strings_sent_for_list_attributes(self, server, client, galaxy):
-        # SECURITY: Root.setAttributes calls eval() on string values for list/dict attributes, so a
-        # client can run arbitrary Python expressions on the server. The port must not keep this.
+    def test_set_empire_does_not_evaluate_code(self, server, client, galaxy):
+        # Fixed (SECURITY): string values for list attributes used to go through eval(), so a client
+        # could run arbitrary Python on the server. Now only Python literals are accepted.
         key, _ = client
-        assert server.xmlrpc_setEmpire(key, {'help': '[1 + 1]'}) == 1
-        assert galaxy.empires['1'].help == [2]
+        assert server.xmlrpc_setEmpire(key, {'help': "['Map']"}) == 1
+        assert galaxy.empires['1'].help == ['Map']
+        assert server.xmlrpc_setEmpire(key, {'help': '[1 + 1]'}) == 'server->setEmpire error'
+        assert server.xmlrpc_setEmpire(key, {'help': "__import__('os').getcwd()"}) == 'server->setEmpire error'
+        assert galaxy.empires['1'].help == ['Map']
 
-    def test_set_empire_ignores_attributes_it_does_not_know(self, server, client, galaxy):
+    def test_set_empire_refuses_attributes_the_client_may_not_change(self, server, client, galaxy):
+        # Fixed (SECURITY): any default attribute, including credits and the password, used to be settable.
         key, _ = client
-        assert server.xmlrpc_setEmpire(key, {'notAnAttribute': 5}) == 1
-        assert not hasattr(galaxy.empires['1'], 'notAnAttribute')
+        cr = galaxy.empires['1'].CR
+        assert server.xmlrpc_setEmpire(key, {'CR': 1.0e9}) == 'setEmpire: cannot set CR'
+        assert server.xmlrpc_setEmpire(key, {'password': 'x', 'ai': 1}) == 'setEmpire: cannot set ai, password'
+        assert galaxy.empires['1'].CR == cr
+        assert galaxy.empires['1'].password != 'x'
 
-    def test_set_empire_can_change_the_password_and_credits(self, server, client, galaxy):
-        # SECURITY: any default attribute is settable by the client, including money.
+    def test_set_empire_allows_the_settings_the_client_screens_use(self, server, client, galaxy):
         key, _ = client
-        assert server.xmlrpc_setEmpire(key, {'CR': 1.0e9}) == 1
-        assert galaxy.empires['1'].CR == 1.0e9
+        values = {'viewIndustry': 0, 'viewMilitary': 0, 'viewResources': 0, 'viewTradeRoutes': 0, 'simulationsLeft': 3}
+        assert server.xmlrpc_setEmpire(key, values) == 1
+        for name, value in values.items():
+            assert getattr(galaxy.empires['1'], name) == value
 
     def test_captain_rename(self, server, client, galaxy):
         key, _ = client
@@ -381,9 +415,12 @@ class TestEndOfTurn(object):
         key['round'] = 2
         assert server.xmlrpc_endEmpireTurn(key) == 19
 
-    def test_end_round_fails_when_the_neurojump_server_is_unreachable(self, server, client, galaxy, monkeypatch):
-        # xmlrpc_endRound calls end_round() on the remote accounts server first, unguarded.
+    def test_end_round_works_when_the_accounts_server_is_unreachable(self, server, client, galaxy, monkeypatch,
+                                                                       database):
+        # Fixed: xmlrpc_endRound used to call end_round() on the remote accounts server unguarded,
+        # so an unreachable server stopped the round from ending. Now it is best effort.
         key, _ = client
+        server.singleplayer = 0   # the notification is skipped entirely in single player
 
         class Unreachable(object):
             def __init__(self, address):
@@ -395,33 +432,58 @@ class TestEndOfTurn(object):
                 return call
 
         monkeypatch.setattr(anwserver, 'ServerProxy', Unreachable)
-        result = server.xmlrpc_endRound(key)
-        assert result.startswith('server->endRound error')
-        assert galaxy.currentRound == 6
+        server.xmlrpc_endRound(key)
+        assert galaxy.currentRound == 7
 
-    def test_end_round_advances_the_round_when_the_remote_server_answers(self, server, client, galaxy,
-                                                                          monkeypatch, database):
-        import os
+    def test_end_round_does_not_contact_the_accounts_server_in_single_player(self, server, client, galaxy,
+                                                                              monkeypatch, database):
         key, _ = client
+        calls = []
 
-        class Accepting(object):
+        class Recording(object):
             def __init__(self, address):
                 pass
 
             def __getattr__(self, name):
-                return lambda *args: 1
+                return lambda *args: calls.append(name)
 
-        monkeypatch.setattr(anwserver, 'ServerProxy', Accepting)
+        monkeypatch.setattr(anwserver, 'ServerProxy', Recording)
+        server.xmlrpc_endRound(key)
+        assert calls == []
+
+    def test_end_round_tells_the_accounts_server_in_multiplayer(self, server, client, galaxy, monkeypatch, database):
+        key, _ = client
+        server.singleplayer = 0
+        calls = []
+
+        class Recording(object):
+            def __init__(self, address):
+                pass
+
+            def __getattr__(self, name):
+                return lambda *args: calls.append((name, args))
+
+        monkeypatch.setattr(anwserver, 'ServerProxy', Recording)
+        server.xmlrpc_endRound(key)
+        assert calls == [('end_round', ('COSMICA1', 7))]
+
+    def test_end_round_saves_the_galaxy(self, server, client, galaxy, database):
+        import os
+        key, _ = client
         server.xmlrpc_endRound(key)
         assert galaxy.currentRound == 7
         assert os.path.exists(os.path.join(database, 'COSMICA1.anw'))
 
 
 class TestAdmin(object):
-    def test_default_admin_password_is_a_known_string(self):
-        # SECURITY: unless Server/main.py is started with -d (which writes a random key), the admin
-        # password stays this literal string.
-        assert game_globals.adminaccess == 'will be filled in by main'
+    def test_no_admin_key_means_admin_calls_are_denied(self, server):
+        # Fixed (SECURITY): the unset admin key used to be the literal string 'will be filled in by main',
+        # which anyone could send. Now an unset key denies everything, even an empty password.
+        assert game_globals.adminaccess == ''
+        for password in ('', 'will be filled in by main', None):
+            admin = {'adminPassword': password, 'galaxyName': 'COSMICA1'}
+            assert server.xmlrpc_getUserInformation(admin) is False
+            assert server.xmlrpc_vacationMode(admin, '1', 1) is False
 
     def test_wrong_admin_password_is_denied(self, server):
         admin = {'adminPassword': 'nope', 'galaxyName': 'COSMICA1'}

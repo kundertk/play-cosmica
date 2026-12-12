@@ -5,6 +5,7 @@
 # ---------------------------------------------------------------------------
 # This represents the root COSMICA class, common functions are stored 
 # ---------------------------------------------------------------------------
+import ast
 import types
 import funcs
 
@@ -40,9 +41,9 @@ class Root(object):
                 elif type(objAttr) == types.StringType and myType != types.StringType:
                     args[atr] = str(args[atr])
                 elif type(objAttr) == types.ListType and myType != types.ListType:
-                    args[atr] = eval(args[atr])
+                    args[atr] = ast.literal_eval(args[atr])
                 elif type(objAttr) == types.DictType and myType != types.DictType:
-                    args[atr] = eval(args[atr])
+                    args[atr] = ast.literal_eval(args[atr])
                 elif type(objAttr) == types.FloatType and myType != types.FloatType:
                     args[atr] = float(args[atr])
                 setattr(self, atr, args[atr])

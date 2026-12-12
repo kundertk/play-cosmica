@@ -102,11 +102,12 @@ Next steps:
 - Not yet run: the PyQt4 launcher (needs a display) and the Panda3D client.
 
 ## Tests
-`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/legacy test tests` (149 tests, about 3 s). They are written to run unchanged on Python 2.7 and Python 3: `from __future__ import print_function, division`, no `iteritems`/`has_key`, `tests/helpers.py` for str/bytes, JSON (not pickle) for any stored fixtures.
+`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/legacy test tests` (328 tests, about 45 s). They are written to run unchanged on Python 2.7 and Python 3: `from __future__ import print_function, division`, no `iteritems`/`has_key`, `tests/helpers.py` for str/bytes, JSON (not pickle) for any stored fixtures.
 - `test_funcs.py`: `anw.func.funcs` (geometry, sorting, counting, compression, weapon arc). Tests marked INTEGER DIVISION pin Python 2 `/` behavior (`getTransportsRequired`, `getPurchaseNumFromFunds`). I checked by mutation that they fail if those divisions become true division.
 - `test_storedata.py`: pickle save/load round trips and error returns.
 - `test_galaxy_generation.py`: generates four small maps and checks counts (empires, systems, round), AI flags, ownership, designs and the CSV data counts (69 components, 21 hulls, 9 drone hulls, 51 weapons, 30 regiments, 42 industries).
-- Not covered yet: economy and tech rules, end-of-round processing, the server API calls, battles.
+- `test_aw_system.py`, `test_aw_empire.py`, `test_aw_galaxy.py`: resources, industry, cities, shipyards, credits, diplomacy, ship designs, research, ship movement, trade routes, market, end of round. `test_server_api.py`: login and key validation, read calls, order calls, end of turn and round, admin calls (called in-process, not over the network).
+- Not covered yet: battles (`war/`), ground combat, the AI, mail text, and the Panda3D client.
 - Random output can't be pinned across Python 2 and 3 (`random.seed` gives different sequences), so tests assert counts, ranges and invariants.
 - **The game code must run from a directory that has `../Data`.** `aw/galaxy.py` line 692 reads `<cwd>/../Data/captain_names.txt`. If it's missing, `System.addShip` swallows the error and returns the string `'system->addShip error'`, and generation then fails with `AttributeError: 'str' object has no attribute 'setDesiredPosition'`. The test fixture builds `<tmp>/Data` (symlink) and `<tmp>/Server` and runs from the latter.
 - Many methods catch every exception and return an error string (`addShip`, the `xmlrpc_*` methods). A failure shows up far from its cause, so check the return type.
@@ -116,15 +117,28 @@ Next steps:
 ## Legacy behavior verified in the container
 Commands: `scripts/legacy server-test` (starts `Server/main.py` on a generated galaxy and probes it over XML-RPC) and `scripts/legacy battle-test [N]` (builds an N-per-side battle and runs it four times).
 - **Starting the server**: `Server/main.py -d COSMICA1 -o 8000 -e 0 -s 1` needs `~/.anw/server.config` with `[CosmicaServer]`, `serveruser` and `serverpass` (otherwise `UnboundLocalError`), and the galaxy at `../Database/COSMICA1/COSMICA1.anw`. `-e 0` skips the email test and `-s 1` is single player (no password check). Galaxy folders must contain `COSMICA` in the name to be auto-loaded.
-- **Empire IDs are strings** (`'1'`). An int `1` makes the error path in `_Log` raise `KeyError`, so the client sees `Fault 8002`.
-- **Login**: a wrong client version returns `{'error': 'This current game requires client version: 0.22'}`. A good login returns a compressed `str(dict)` of 16.8 KB with keys `allEmpires`, `allSystems`, `myGalaxy`, `myShips`, `myTech`, `tradeRoutes`, `marketOrders`, `shipDesignsDict`, `myCaptains`, `shipBattleDict` and others. The 20-digit session key is in `allEmpires['1']['key']`.
-- **The session key is not checked.** `getEmpireUpdate` with `key='bogus'` succeeds. Only a missing `key` field fails (as a generic error string). Any caller who knows the galaxy name, empire ID and current round is authenticated.
+- **Empire IDs are strings** (`'1'`). An int `1` is simply an unknown empire.
+- **Login**: a wrong client version returns `{'error': 'This current game requires client version: 0.22'}`. A good login returns a compressed `str(dict)` of 16.8 KB with keys `allEmpires`, `allSystems`, `myGalaxy`, `myShips`, `myTech`, `tradeRoutes`, `marketOrders`, `shipDesignsDict`, `myCaptains`, `shipBattleDict` and others. The session key (32 hex characters) is in `allEmpires['1']['key']`; the client sends it back as `clientKey['key']`.
 - **Argument order differs by method**: `getEmpireUpdate(clientKey, listAttr)`, `getGalaxyUpdate(listAttr, clientKey)`, `getSystemUpdate(listAttr, systemID, clientKey)`, `getMailUpdate(clientKey, listMailID)`. Errors come back as plain strings such as `'server->getEmpireUpdate error'`, not as XML-RPC faults.
-- **`endRound` fails when the neurojump server is unreachable.** Confirmed: it returns `server->endRound error: ... gaierror 'Name or service not known'` and the round is not ended. This affects single player too, if the client calls `endRound`.
 - **The battle simulator reads its game data from `./client.data`** in the working directory (`COSMICAGame.loadClientData`), which `genGalaxy` writes. It does not use the data attached to the `ShipBattle` by `setData`, as far as I can tell. A server started from a directory without a matching `client.data` would simulate with the wrong data or fail. Run the battle probe from `Server/` and keep `client.data` until it finishes.
 - **Battles write files**: `genShipBattle` pickles each battle to `../Database/<galaxy>/<id>.ship`, and the simulator writes `shipBattles<id>.log` in the working directory.
 - **Battle reproducibility (one scenario)**: a 3 vs 3 battle (Virie system, 2player-quickstart galaxy) gave identical tick counts, result log and final galaxy state in four runs, with the global `random` seeded differently each time (1, 1, 99, 12345). Empire 2's three ships were destroyed at counts 1022, 1738 and 2543, and empire 1 lost none. This only shows the simulator does not depend on the global `random` in this scenario. Boarding and ground combat were not exercised, so the `regiment.py` question is still open.
 - `ShipSimulator.count` ended at 40000 (`maxCount`) even when one side was wiped out much earlier. Not investigated.
+
+## Bugs found by the tests and fixed in the Python 2 code (commit after `932d8dd`)
+These were fixed in place so the Python 3 conversion starts from correct behavior. Tests now assert the fixed behavior.
+- **Session key was never compared** (`_ValidateKey`). Now the key must equal the one issued at login (constant-time compare, `hmac.compare_digest`); empty, missing or old keys are rejected. Keys are 32 hex characters from `os.urandom` (they were 20 digits from `random.Random()`).
+- **`setEmpire` ran `eval()` and allowed any attribute.** Now only `viewIndustry`, `viewMilitary`, `viewResources`, `viewTradeRoutes`, `simulationsLeft` and `help` can be set (these are what the old client sends), and `Root.setAttributes` plus the other server-side `eval` calls (`genMail`, `processTechOrder`, `ai.py`) use `ast.literal_eval`. `anwserver.py` line about 1537 (`eval(mail.body)`, end-of-round email) still uses `eval` on server-built text; not changed.
+- **Admin password defaulted to a known string.** `globals.adminaccess` now defaults to `''` and `_isAdmin` denies every admin call unless a key was generated at startup (`Server/main.py -d`, `Client/servermain.py`).
+- **Error paths raised.** `_Log` and `_ValidateKey` no longer raise for an unknown galaxy, unknown empire or missing `key` field, and a failed login returns a plain string (it returned a tuple containing a traceback, which XML-RPC cannot send).
+- **The login password was written to the server log.** Removed.
+- **`endRound` and `endRoundCounter` called the remote accounts server unguarded.** Now `_notifyAccountsServer` makes these calls best-effort, and skips them in single player. `end_empire_turn` uses the same helper. There is still no timeout on the remote call.
+- **`getShipBattleDict`** always errored (undefined name). Fixed.
+- **`cancelTechOrder`** returned an undefined name. Fixed (returns 1).
+- **`System.payResources`** returned 1 even when the credit withdrawal failed. It now returns the failure string, and pays nothing.
+- **Market buy orders** crashed when the buyer had no stats record for the current round. Fixed.
+- **`xmlrpc_surrender`** returned nothing for an invalid key and had a wrong error text. Fixed.
+- Not fixed: many methods still return an error string for a failure and `None` for some invalid-key paths (for example `sendMail` in single player); passwords are still stored and compared in plain text (`empire.password`); `Root.setAttributes` coerces types leniently.
 
 ## Conventions
 - Follow existing style. Keep header comments on existing files. Don't commit `Database/` or `.pyc`.

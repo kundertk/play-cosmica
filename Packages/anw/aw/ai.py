@@ -5,6 +5,7 @@
 # ---------------------------------------------------------------------------
 # An AI is a player controlled by the computer
 # ---------------------------------------------------------------------------
+import ast
 import random
 import string
 from anw.func import root, funcs, globals, storedata
@@ -569,7 +570,7 @@ class AIPlayer(root.Root):
         for myTech in myTechs:
             id = '%s-%d' % (myTech.id, self.round)
             if id in self.myEmpire.techOrders.keys():
-                remain = myTech.requiredPoints - eval(self.myEmpire.techOrders[id].value) - myTech.currentPoints
+                remain = myTech.requiredPoints - ast.literal_eval(self.myEmpire.techOrders[id].value) - myTech.currentPoints
             else:
                 remain = myTech.requiredPoints
             if remain > 0:

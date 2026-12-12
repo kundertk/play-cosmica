@@ -368,7 +368,7 @@ shipUpkeep = 5.0 #ship mass divided by this number
 armyUpkeep = 400.0
 cityupkeepMultiplier = 400.0 #upkeep based on cities in empire in relation to this number
 
-adminaccess = "will be filled in by main"
+adminaccess = "" # admin key, generated at startup by Server/main.py (-d) or Client/servermain.py. Empty = admin calls denied
 
 techDesciptions = {'Nuclear Age of Technology':'The Starting Age of Technology of all Empires',
 'Fortresses':'Allows an Empire to build Fortresses on planets. Fortresses will provide some automated renewable defence from ground invasion with or without marines on the planet',

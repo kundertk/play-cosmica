@@ -190,14 +190,24 @@ class TestResearch(object):
         assert empire.rpAvail == 150 and empire.rpUsed == 0
         assert empire.techOrders == {}
 
-    def test_cancel_tech_order_deletes_the_order_but_returns_an_error(self, empire):
-        # Current behavior (a bug): cancelTechOrder returns an undefined name, so the order is
-        # deleted, no refund is made here, and the caller sees an error string.
+    def test_cancel_tech_order_deletes_the_order_and_reports_success(self, empire):
+        # Fixed: it used to return an undefined name and so always reported an error. It does not
+        # refund (processTechOrder only calls it after a negative order already returned the points).
         tech = self.ready_tech(empire)
         empire.genTechOrder(self.order(empire, tech, 100))
-        assert empire.cancelTechOrder('%s-6' % tech.id) == 'empire->cancelTechOrder error'
+        assert empire.cancelTechOrder('%s-6' % tech.id) == 1
         assert empire.techOrders == {}
         assert empire.rpAvail == 50
+
+    def test_cancel_unknown_tech_order_is_an_error_string(self, empire):
+        assert empire.cancelTechOrder('nope') == 'empire->cancelTechOrder error'
+
+    def test_tech_order_value_is_never_evaluated_as_code(self, empire):
+        tech = self.ready_tech(empire)
+        empire.genTechOrder(self.order(empire, tech, 10))
+        empire.techOrders['%s-6' % tech.id].value = "__import__('os').getcwd()"
+        result = empire.genTechOrder(self.order(empire, tech, 5))
+        assert result == 'empire->genTechOrder error'
 
     def test_cannot_spend_more_than_available(self, empire):
         tech = self.ready_tech(empire)

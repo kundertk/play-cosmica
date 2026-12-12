@@ -178,9 +178,7 @@ class TestMarket(object):
         # filters on that). The trade happens at the SELLER's min price, and the buyer is
         # refunded the difference between the reserved max price and the price paid.
         enemy = [s for s in galaxy.systems.values() if s.myEmpireID == '2'][0]
-        # The buyer's stats record for the current round must exist (the seller side creates it
-        # on demand, the buyer side does not). Normal end-of-round processing creates it earlier.
-        enemy.myEmpire.genEmpireStat()
+        assert str(galaxy.currentRound) not in enemy.myEmpire.empireStats   # created on demand
         seller_cr, buyer_cr = capital.myEmpire.CR, enemy.myEmpire.CR = capital.myEmpire.CR, 100000.0
         seller_al, buyer_al = capital.AL, enemy.AL
         galaxy.genMarketOrder(self.order(capital, type='sell', min=5.0, max=0.0, amount=100.0))

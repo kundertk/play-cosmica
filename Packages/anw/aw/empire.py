@@ -5,6 +5,7 @@
 # ---------------------------------------------------------------------------
 # This represents an Empire in COSMICA
 # ---------------------------------------------------------------------------
+import ast
 import string
 import types
 import order
@@ -384,10 +385,11 @@ class Empire(root.Root):
     def cancelTechOrder(self, techOrderID):
         """Cancel Tech Order based on ID Provided"""
         try:             
-            # cancel order
+            # cancel order (the research points were already returned by the negative order
+            # that emptied it, see processTechOrder)
             del self.techOrders[techOrderID]
             
-            return result
+            return 1
         except:
             return 'empire->cancelTechOrder error'
 
@@ -539,7 +541,7 @@ class Empire(root.Root):
         """Generate a new mail message to this Empire:"""
         try:
             if type(mailDict['body']) == types.StringType:
-                body = eval(mailDict['body'])
+                body = ast.literal_eval(mailDict['body'])
             else:
                 body = mailDict['body']
             body.insert(0,'=================================================')
@@ -639,7 +641,7 @@ class Empire(root.Root):
         """Process the order, allow adding or removing from existing order"""
         if techOrderDict['id'] in self.techOrders.keys():
             myOrder = self.techOrders[techOrderDict['id']]
-            myOrder.value = str(eval(myOrder.value) + techOrderDict['value'])
+            myOrder.value = str(ast.literal_eval(myOrder.value) + techOrderDict['value'])
             if myOrder.value == '0':
                 self.cancelTechOrder(myOrder.id)
         else:

@@ -625,6 +625,8 @@ class Galaxy(root.Root):
                     if buySystem != None:
                         buySystemName = buySystem.name
                         buySystem.payResources(-refund,0,0,0)
+                        if round not in buySystem.myEmpire.empireStats.keys():
+                            buySystem.myEmpire.genEmpireStat()
                         myEmpireStat = buySystem.myEmpire.empireStats[round]
                         myEmpireStat.CRfromMarketSales += abs(refund)
                         buySystem.modifyResource(buyOrder.value, actualAmount)

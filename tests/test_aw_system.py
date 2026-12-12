@@ -38,11 +38,11 @@ class TestResources(object):
         assert capital.payResources(-100, 0, 0, 0) == 1
         assert empire.CR == cr + 100
 
-    def test_paying_more_credits_than_owned_returns_1_but_takes_nothing(self, capital, empire):
-        # Current behavior (arguably a bug): payResources ignores withdrawCR's failure.
+    def test_paying_more_credits_than_owned_fails_and_takes_nothing(self, capital, empire):
+        # Fixed: payResources used to report success (1) without paying anything.
         empire.CR = 50
         al = capital.AL
-        assert capital.payResources(100, 10, 0, 0) == 1
+        assert capital.payResources(100, 10, 0, 0) == 'not enough credits'
         assert empire.CR == 50
         assert capital.AL == al
 

@@ -351,13 +351,14 @@ class System(root.Root):
                 result = self.myEmpire.depositCR(abs(reqCR))
             else:
                 result = self.myEmpire.withdrawCR(reqCR)
-            if result == 1:
-                self.AL -= reqAL
-                self.myEmpire.AL -= reqAL
-                self.EC -= reqEC
-                self.myEmpire.EC -= reqEC
-                self.IA -= reqIA
-                self.myEmpire.IA -= reqIA
+            if result != 1:
+                return result   # e.g. 'not enough credits': nothing was paid
+            self.AL -= reqAL
+            self.myEmpire.AL -= reqAL
+            self.EC -= reqEC
+            self.myEmpire.EC -= reqEC
+            self.IA -= reqIA
+            self.myEmpire.IA -= reqIA
             return 1
         except:
             return 'system->payResources error'

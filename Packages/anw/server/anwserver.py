@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 import os
 import string, shutil
-import random, types, logging, xmlrpclib
+import random, types, logging, xmlrpclib, hmac, binascii
 from anw.func import storedata, globals, funcs
 
 from twisted.internet import reactor
@@ -19,6 +19,13 @@ import sys
 from anw.util.Injection import Services
 from anw.mail.sending import Email
 from xmlrpclib import ServerProxy
+
+# The only empire attributes a client may change through setEmpire (display preferences, the
+# simulation counter the design screen spends, and the help flags). Everything else, including
+# credits and the password, is server controlled.
+CLIENT_SETTABLE_EMPIRE_ATTRIBUTES = ('viewIndustry', 'viewMilitary', 'viewResources', 'viewTradeRoutes',
+                                     'simulationsLeft', 'help')
+
 
 class COSMICAServer(xmlrpc.XMLRPC):
     """The COSMICAServer maintains the state of various COSMICA galaxies at once
@@ -137,12 +144,31 @@ class COSMICAServer(xmlrpc.XMLRPC):
         # check adminPassword
         adminPassword = adminKey['adminPassword']
         galaxyName = adminKey['galaxyName']
-        if adminPassword == globals.adminaccess:
+        if self._isAdmin(adminPassword):
             #self.sendGlobalInternalMail(galaxyName, subject, message)
             #do stuff here because we've authenticated
             self.setVacationMode(galaxyName,empireID, awayMode)
             return True
         return False
+
+    def _notifyAccountsServer(self, method, *args):
+        """Tell the separate accounts and game list server (self.serverAddress) about a game event.
+        Best effort: skipped in single player, and a failure is logged but never stops the game."""
+        if self.singleplayer != 0:
+            return
+        try:
+            getattr(ServerProxy(self.serverAddress), method)(*args)
+            self._Log('accounts server notified: %s%s' % (method, str(args)))
+        except:
+            self._Log('could not notify accounts server (%s): %s' % (method, str(sys.exc_info()[:2])))
+
+    def _isAdmin(self, adminPassword):
+        """True only if an admin key was generated at startup (Server/main.py with -d) and matches.
+        With no key set (the default) every admin call is denied."""
+        key = globals.adminaccess
+        if not key or not isinstance(adminPassword, basestring):
+            return False
+        return hmac.compare_digest(str(adminPassword), str(key))
 
     def setVacationMode(self, galaxyName, empireID, mode):
         """Set empireID into AI (vacation) mode"""
@@ -156,7 +182,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         adminPassword = adminKey['adminPassword']
         galaxyName = adminKey['galaxyName']
 
-        if adminPassword == globals.adminaccess:
+        if self._isAdmin(adminPassword):
             returnDict = {}
             myGalaxy = self.galaxies[galaxyName]
             for empireID, myEmpire in myGalaxy.empires.iteritems():
@@ -184,7 +210,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         # check adminPassword
         adminPassword = adminKey['adminPassword']
         galaxyName = adminKey['galaxyName']
-        if adminPassword == globals.adminaccess:
+        if self._isAdmin(adminPassword):
             self.sendGlobalInternalMail(galaxyName, subject, message)
         return True
                 
@@ -221,7 +247,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             # check adminPassword
             adminPassword = adminKey['adminPassword']
             galaxyName = adminKey['galaxyName']
-            if adminPassword == globals.adminaccess:
+            if self._isAdmin(adminPassword):
                 return endRound(self, galaxyName)
             else:
                 s = 'server->ForceEndRound Permission Denied'
@@ -238,7 +264,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             # check adminPassword
             adminPassword = adminKey['adminPassword']
             galaxyName = adminKey['galaxyName']
-            if adminPassword == globals.adminaccess:
+            if self._isAdmin(adminPassword):
                 return saveAllGalaxies(self)
             else:
                 s = 'server->forceSave Permission Denied'
@@ -310,9 +336,9 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
-                d = myEmpire.getShipBattleDict()
+                result = myEmpire.getShipBattleDict()
                 if type(result) == types.DictType:
-                    self._Log('getShipBattleDict Success')
+                    self._Log('getShipBattleDict Success', clientKey)
                 else:
                     self._Log(result, clientKey)
                 return result
@@ -420,8 +446,12 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 self.sendGlobalInternalMail(myGalaxy.name, subject, [message])
                 myGalaxy.endEmpireTurn(myEmpire)
                 return 1
+            else:
+                s = 'invalid key: cannot surrender'
+                self._Log(s, clientKey)
+                return s
         except:
-            s = 'server->getMailUpdate error'
+            s = 'server->surrender error'
             self._Log(s, clientKey)
             return s
         
@@ -924,14 +954,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                     return 2
                 elif result == 0:
                     # update neurojump servers
-                    if self.singleplayer == 0:
-                        #self.writeGameStatus()
-                        try:
-                            server = ServerProxy(self.serverAddress)
-                            neuro_result = server.end_empire_turn(myGalaxy.name, myEmpire.id)
-                            self._Log('empire %s has logged turn end in Neurojump servers for %s' % (myEmpire.id, myGalaxy.name))
-                        except:
-                            pass   
+                    self._notifyAccountsServer('end_empire_turn', myGalaxy.name, myEmpire.id)
                 else:
                     self._Log(result, clientKey)
                 return result
@@ -951,10 +974,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         try:
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
-                server = ServerProxy(self.serverAddress)
-                newRoundNum = myGalaxy.currentRound + 1
-                neuro_result = server.end_round(myGalaxy.name, newRoundNum)
-                self._Log('%s has ended round %d with Neurojump servers' % (myGalaxy.name, myGalaxy.currentRound))
+                self._notifyAccountsServer('end_round', myGalaxy.name, myGalaxy.currentRound + 1)
                 return endRound(self, myGalaxy.name)
             else:
                 s = 'invalid key: cannot endRound'
@@ -1267,6 +1287,11 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
+                notAllowed = [name for name in dAttributes if name not in CLIENT_SETTABLE_EMPIRE_ATTRIBUTES]
+                if notAllowed:
+                    s = 'setEmpire: cannot set %s' % ', '.join(sorted(str(n) for n in notAllowed))
+                    self._Log(s, clientKey)
+                    return s
                 myEmpire.setAttributes(dAttributes)
                 self._Log('setEmpire Success: attr=%s' % str(dAttributes), clientKey)
                 return 1
@@ -1389,20 +1414,15 @@ class COSMICAServer(xmlrpc.XMLRPC):
             return 'server->backupGalaxy error'   
     
     def _generateKey(self):
-        """Generate a unique key"""
-        rand = random.Random()
-        key = ''
-        for i in range(20):
-            key += str(rand.randrange(0, 9))
-        return key
+        """Generate a unique, unguessable session key (32 hex characters from the OS random source)"""
+        return binascii.hexlify(os.urandom(16))
     
     def _Log(self, message, myKey = None):
         """Write a Message to the Server Log"""
         if type(myKey) == types.DictType:
-            galaxyName = myKey['galaxyName']
-            myGalaxy = self.galaxies[galaxyName]
-            myEmpire = myGalaxy.empires[myKey['empireID']]
-            message = '[galaxy=%s, empireID=%s, userIP=%s, round=%d] %s\n' % (myKey['galaxyName'], myKey['empireID'], myKey['ip'], myKey['round'], message)
+            # the key comes from the client: never trust it to be complete or valid
+            message = '[galaxy=%s, empireID=%s, userIP=%s, round=%s] %s\n' % (
+                myKey.get('galaxyName'), myKey.get('empireID'), myKey.get('ip'), myKey.get('round'), message)
         self.log.critical(message)
     
     def _LoadGalaxies(self, galaxyName):
@@ -1424,7 +1444,9 @@ class COSMICAServer(xmlrpc.XMLRPC):
         self._Log('Loading Galaxy:' + galaxy.name)
 
     def _ValidateKey(self, clientKey):
-        """All Server Requests have to have the client key verified"""
+        """All Server Requests have to have the client key verified.
+        Returns 1 = valid, 19 = the galaxy is in a new round, 0 = invalid"""
+        myKey = ''
         try:
             galaxyName = clientKey['galaxyName']
             empireID = clientKey['empireID']
@@ -1451,6 +1473,12 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 self._Log('Invalid key: empire not in galaxy', myKey)
                 return 0
             
+            # verify the session key handed out at login (constant time compare)
+            if (not isinstance(myKey, basestring) or myKey == '' or empire.key == '' or
+                    not hmac.compare_digest(str(myKey), str(empire.key))):
+                self._Log('Invalid key: session key does not match', myKey)
+                return 0
+
             # check if galaxy in a new round since player attempted to submit an action
             if round != self.galaxies[galaxyName].currentRound:
                 return 19
@@ -1467,7 +1495,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         empirePass = myKey['empirePass']
         version = myKey['version']
         ip = myKey['ip']
-        self._Log("Validate login: empire: %s, %s"%(empireID, empirePass), myKey)
+        self._Log("Validate login: empire: %s" % empireID, myKey)
         # verify galaxy
         s = 'Invalid Login: unknown error'
         try:
@@ -1503,7 +1531,8 @@ class COSMICAServer(xmlrpc.XMLRPC):
             return 1
            
         except:
-            return 'Invalid Login: general error',  sys.exc_info()
+            self._Log('Invalid Login: general error %s' % str(sys.exc_info()[:2]))
+            return 'Invalid Login: general error'
 
 def endRound(server, galaxyName):
     """End the round of galaxy given"""
@@ -1606,10 +1635,8 @@ def endRoundCounter(server):
     # go through each galaxy in server
     for galaxyName, myGalaxy in server.galaxies.iteritems():
         if myGalaxy.currentHoursLeft <= 0:
-            neuroServer = ServerProxy(server.serverAddress)
-            newRoundNum = myGalaxy.currentRound + 1
-            neuro_result = neuroServer.end_round(myGalaxy.name, newRoundNum)
-            server._Log('FORCE END ROUND - %s has ended round %d with Neurojump servers' % (myGalaxy.name, myGalaxy.currentRound))
+            server._notifyAccountsServer('end_round', myGalaxy.name, myGalaxy.currentRound + 1)
+            server._Log('FORCE END ROUND - %s ending round %d' % (myGalaxy.name, myGalaxy.currentRound))
             endRound(server, galaxyName)
         elif myGalaxy.currentHoursLeft <= 2:
             # email all players that round will end in one hour
