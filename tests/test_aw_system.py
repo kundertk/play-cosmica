@@ -81,18 +81,27 @@ class TestIndustryValidation(object):
 
 class TestIndustryTransactions(object):
     def remove_one(self, system):
-        """Remove one factory the way the server does: refund, then remove."""
+        """Remove one factory the way the server does (xmlrpc_removeIndustry): remove, then refund."""
         assert system.validateRemoveIndustry('1', 1, ALLOY_FACTORY) == 1
-        assert system.refundForRemoveIndustry(1, ALLOY_FACTORY) == 1
         assert system.removeIndustry(1, ALLOY_FACTORY) == 1
+        assert system.refundForRemoveIndustry(1, ALLOY_FACTORY) == 1
 
-    def test_removing_industry_frees_a_city_and_refunds_cost(self, capital, empire):
+    def test_removing_established_industry_frees_a_city_and_refunds_alloys_but_not_credits(self, capital, empire):
+        # CR is only refunded for industry that was added this round (see getCRToRefundToRemoveIndustry)
         cr, al = empire.CR, capital.AL
         self.remove_one(capital)
         assert capital.myIndustry[ALLOY_FACTORY] == 17
         assert capital.citiesUsed == 39
-        assert empire.CR == cr + 1000
+        assert empire.CR == cr
         assert capital.AL == al + 100
+
+    def test_credit_refund_rule(self, capital):
+        # refund CR only when the count (after any removal) is not below last round's count (18)
+        assert capital.getCRToRefundToRemoveIndustry(1, ALLOY_FACTORY) == 1   # 18 now, 18 before
+        capital.removeIndustry(1, ALLOY_FACTORY)
+        assert capital.getCRToRefundToRemoveIndustry(1, ALLOY_FACTORY) == 0   # 17 now: established industry
+        capital.addIndustry(3, ALLOY_FACTORY)
+        assert capital.getCRToRefundToRemoveIndustry(1, ALLOY_FACTORY) == 1   # 20 now: added this round
 
     def test_can_add_back_after_removing(self, capital):
         self.remove_one(capital)
