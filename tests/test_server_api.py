@@ -18,18 +18,6 @@ from helpers import to_text
 
 
 @pytest.fixture
-def database(game_cwd):
-    """An empty ../Database/COSMICA1 folder (saving a galaxy needs it to exist)."""
-    import os
-    import shutil
-    path = os.path.join('..', 'Database', 'COSMICA1')
-    if os.path.exists(path):
-        shutil.rmtree(path)
-    os.makedirs(path)
-    return path
-
-
-@pytest.fixture
 def server(galaxy):
     srv = anwserver.COSMICAServer()
     srv.singleplayer = 1

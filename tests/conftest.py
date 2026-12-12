@@ -72,3 +72,15 @@ def empire(galaxy):
 def capital(galaxy):
     """The human player's capital system."""
     return galaxy.getMyCaptialSystem('1')
+
+
+@pytest.fixture
+def database(game_cwd):
+    """An empty ../Database/COSMICA1 folder (saving a galaxy needs it to exist)."""
+    import os
+    import shutil
+    path = os.path.join('..', 'Database', 'COSMICA1')
+    if os.path.exists(path):
+        shutil.rmtree(path)
+    os.makedirs(path)
+    return path
