@@ -18,7 +18,7 @@ Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based
 - The code is **Python 2.7** (`print` statements, `xmlrpclib`, `ConfigParser`, `cPickle`, `iteritems`). Existing files must stay Python 2 until they are deliberately converted. New code for the port is Python 3.
 - This machine has Python 3.9.12, `2to3`, Node 17.8.0 and npm. It has **no Python 2**, so the current code cannot run here.
 - Original runtime (from `cosmica-python/anw/build`, unverified here): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0, zope.interface 4.6.0, gitpython, service_identity.
-- No tests exist in this repo and there is no requirements file, README or CI.
+- Tests live in `tests/` (see "Tests" below). There is no requirements file, README or CI.
 
 ## Layout (measured)
 Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`, `docs/`. There is no `Admin/`, `build/` or `pytest/`.
@@ -100,6 +100,18 @@ Next steps:
 - Verified: with `globals.serverMode = 1`, `anw.aw.galaxy`, `anw.server.anwserver`, `anw.war.shipsimulator` and `anw.client.app.Application` import, and `generate.GenerateGalaxy().genGalaxy(..., starMapFile='2player-quickstart.map', playerList=['singleplayer'])` builds a galaxy (3 empires, 31 systems) headless. Passing a real email in `playerList` needs `playerGenData`, otherwise `genEmpires` raises `UnboundLocalError`.
 - Running the code can leave files in the working directory (for example `Server/client.data`). Delete them and keep them out of commits.
 - Not yet run: the PyQt4 launcher (needs a display) and the Panda3D client.
+
+## Tests
+`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/legacy test tests` (149 tests, about 3 s). They are written to run unchanged on Python 2.7 and Python 3: `from __future__ import print_function, division`, no `iteritems`/`has_key`, `tests/helpers.py` for str/bytes, JSON (not pickle) for any stored fixtures.
+- `test_funcs.py`: `anw.func.funcs` (geometry, sorting, counting, compression, weapon arc). Tests marked INTEGER DIVISION pin Python 2 `/` behavior (`getTransportsRequired`, `getPurchaseNumFromFunds`). I checked by mutation that they fail if those divisions become true division.
+- `test_storedata.py`: pickle save/load round trips and error returns.
+- `test_galaxy_generation.py`: generates four small maps and checks counts (empires, systems, round), AI flags, ownership, designs and the CSV data counts (69 components, 21 hulls, 9 drone hulls, 51 weapons, 30 regiments, 42 industries).
+- Not covered yet: economy and tech rules, end-of-round processing, the server API calls, battles.
+- Random output can't be pinned across Python 2 and 3 (`random.seed` gives different sequences), so tests assert counts, ranges and invariants.
+- **The game code must run from a directory that has `../Data`.** `aw/galaxy.py` line 692 reads `<cwd>/../Data/captain_names.txt`. If it's missing, `System.addShip` swallows the error and returns the string `'system->addShip error'`, and generation then fails with `AttributeError: 'str' object has no attribute 'setDesiredPosition'`. The test fixture builds `<tmp>/Data` (symlink) and `<tmp>/Server` and runs from the latter.
+- Many methods catch every exception and return an error string (`addShip`, the `xmlrpc_*` methods). A failure shows up far from its cause, so check the return type.
+- Generation time per map (recorded): 1 to 40 s, except `4player-star.map` at 206 s (cause unknown, not investigated). The tests skip it.
+- Recorded galaxy sizes (empires including neutral `0`, systems): 1player-triangle 2/34, 1player-tutorial 3/65 (round 1), 2player-quickstart 3/31, 2player-slow 3/65, 2player-star 3/74, 3player-triangle 4/34, 4player-crossing 5/93, 4player-inverted 5/64, 4player-pigmiddle 5/34, 4player-quickstart 5/29, 4player-slow 5/117, 4player-small and small-speed 5/45, 4player-star 5/73, 4player-steve 5/49, 5player-quickstart 6/57, 6player-3v3 7/119, 6player-small 7/73, 8player-2v2v2v2 9/161, 8player-4v4 9/165. Round after generation is 6 for all except the tutorial.
 
 ## Legacy behavior verified in the container
 Commands: `scripts/legacy server-test` (starts `Server/main.py` on a generated galaxy and probes it over XML-RPC) and `scripts/legacy battle-test [N]` (builds an N-per-side battle and runs it four times).
