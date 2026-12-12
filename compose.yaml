@@ -1,0 +1,12 @@
+# Services for the Cosmica port. Run `docker compose --profile legacy run --rm legacy <cmd>`.
+services:
+  # Original Python 2.7 code, for baselines and characterization tests.
+  # Delete this service when the port is finished.
+  legacy:
+    profiles: ["legacy"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.legacy
+    volumes:
+      - .:/app
+    working_dir: /app

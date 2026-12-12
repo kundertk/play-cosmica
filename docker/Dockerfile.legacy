@@ -1,0 +1,20 @@
+# Python 2.7 environment for running the original Cosmica code.
+# Used only to get baselines for the Python 3 port. Not for deployment.
+FROM python:2.7.18-buster
+
+# Versions from cosmica-python/anw/build, except panda3d: 1.10.2 has no
+# Linux wheel for Python 2.7, so 1.10.6 is the nearest available.
+# PyQt4 (launcher) and gitpython (self-update) are left out on purpose.
+RUN pip install --no-cache-dir \
+        Twisted==18.9.0 \
+        zope.interface==4.6.0 \
+        service_identity \
+        panda3d==1.10.6 \
+        pytest==4.6.11
+
+ENV PYTHONPATH=/app/Packages \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+CMD ["python", "--version"]

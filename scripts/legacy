@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Run the original Python 2.7 Cosmica code in Docker.
+# Usage: scripts/legacy <build|shell|run|smoke|test> [args]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dc() { docker compose --profile legacy "$@"; }
+
+case "${1:-}" in
+  build) dc build legacy ;;
+  shell) dc run --rm legacy bash ;;
+  run)   shift; dc run --rm legacy "$@" ;;   # e.g. scripts/legacy run python script.py
+  smoke) dc run --rm -w /app/Server legacy python ../scripts/legacy_smoke.py ;;
+  test)  shift; dc run --rm legacy python -m pytest "${@:-.}" ;;
+  *)
+    echo "Usage: $0 <build|shell|run|smoke|test> [args]" >&2
+    echo "  build   build the Python 2.7 image" >&2
+    echo "  shell   open a bash shell in the container" >&2
+    echo "  run     run any command, e.g. run python myscript.py" >&2
+    echo "  smoke   import the main modules and generate a test galaxy" >&2
+    echo "  test    run pytest in the container (path args optional)" >&2
+    exit 1 ;;
+esac

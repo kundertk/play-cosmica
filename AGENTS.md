@@ -1,0 +1,109 @@
+# AGENTS.md
+
+Notes for AI agents working in `play-cosmica`. Facts marked "measured" were checked on this repo (Cosmica 0.22.19, commit `64af9b5`). Anything marked "unverified" was not run or read in full. Update this file as you learn more.
+
+Older survey notes (sibling repos, web port assessment, TypeScript test strategy) are in `docs/anw-era-notes.md`. They were written from `../anw` (ANW 0.13), so re-check numbers before relying on them.
+
+## What this is
+Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based multiplayer space strategy game. Written by Chris Lewis (`colshag`); this is `kundertk/play-cosmica`, 27 commits, version `0.22.19` (`globals.currentVersion` + `currentVersionTag`). File headers say "All rights reserved by NeuroJump Trademark 2018", and the upstream `colshag/cosmica-python` has no license. Ask the user before publishing or redistributing.
+
+## Decisions (from the user)
+- Port the client to a **web UI served by the game server**, with an admin interface.
+- Rewrite the **battle engine in TypeScript**. It is a functional port of the rules and need not match Python results. No backwards compatibility with old saves, seeds or pickles.
+- The server invokes the TS engine. The browser reuses it. **The client simulation must match the server result.**
+- Upgrade the server side to **Python 3**. Don't port the Panda3D client, PyQt4 launcher or old Admin GUI.
+- No Google App Engine. The old launcher repos (`anwlaunch`, `anwrelease`) are dropped.
+
+## Current state: Python 2 only
+- The code is **Python 2.7** (`print` statements, `xmlrpclib`, `ConfigParser`, `cPickle`, `iteritems`). Existing files must stay Python 2 until they are deliberately converted. New code for the port is Python 3.
+- This machine has Python 3.9.12, `2to3`, Node 17.8.0 and npm. It has **no Python 2**, so the current code cannot run here.
+- Original runtime (from `cosmica-python/anw/build`, unverified here): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0, zope.interface 4.6.0, gitpython, service_identity.
+- No tests exist in this repo and there is no requirements file, README or CI.
+
+## Layout (measured)
+Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`, `docs/`. There is no `Admin/`, `build/` or `pytest/`.
+
+`Packages/` must be on `PYTHONPATH`. Python lines per package in `Packages/anw/`:
+
+| Package | Lines | Role |
+|---|---|---|
+| `gui` | 9.7k | Panda3D widgets (+ `gui/media`, art and models). Not ported |
+| `aw` | 5.5k | Game logic: `galaxy`, `empire`, `system`, `ai`, `tech`, `traderoute`, `galacticmarket`, `diplomacy` |
+| `modes` | 4.6k | Panda3D client screens. Not ported |
+| `war` | 4.3k | Ships and battles |
+| `func` | 1.9k | `globals` (constants), `funcs`, `storedata`, `mapgenerator` |
+| `server` | 1.6k | `anwserver.py`, Twisted XML-RPC |
+| `client` | 0.5k | Panda3D app and networking |
+| `admin` | 0.5k | Map and galaxy generation helpers (`generate.py`) |
+| `mail`, `util` | 0.2k | SMTP, dependency injection (`Services`) |
+
+`Packages/pathfinding/` (about 1k lines) is a vendored A* library used by `aw/ai.py`. About 29.8k Python lines under `Packages/` in total.
+
+- `Server/main.py`: Twisted server. Options via `optparse`; profile in `~/.anw/server.config` (sections `[CosmicaServer]`, optional `[Email]`). It calls `reactor.listenTCP`. `Server/tools/admin.py` forces round ends. `Server/kill_anw.sh`.
+- `Client/`: `run.py` (game, `argparse`: `--galaxy`, `--empireid`, `--empirepass`, `--remoteserver` default `http://localhost:8000`, `--disableSound`), `servermain.py` (embedded server for single player), `launcher.py` + `design.ui` + `resources_rc.py` (PyQt4 launcher), `update.py` (self-update by `git fetch --all` and `git reset --hard origin/master`, so never run it in this working copy), `cosmica.sh`/`cosmica.bat`, `release.txt` (changelog).
+- `Data/`: 20 `.map` files (for example `1player-tutorial.map`, `4player-star.map`), CSV rules data (`componentdata`, `shiphulldata`, `dronehulldata`, `weapondata`, `regimentdata`, `industrydata`, `tech`), AI design files, name lists, `reader.py`. `Database/` is the runtime save location and is git-ignored.
+- `.gitignore`: `*.pyc`, `*.log`, `*.wpr`, `*.wpu`, `*.info`, `*.exe`, `Database/`.
+
+## Server API (measured)
+`server/anwserver.py` (class `COSMICAServer`) is a Twisted XML-RPC server with 53 `xmlrpc_*` methods. They take a `clientKey` dict and return dicts or strings. Groups:
+- Session: `login` (returns one compressed `str(dict)` snapshot of the empire's game state), `logout`, `getGalaxies`.
+- Read: `getEmpireUpdate`, `getGalaxyUpdate`, `getSystemUpdate`, `getMailUpdate`, `getEmpireOrders`, `getTradeRoutes`, `getMarketOrders`, `getShipBattle` (pickled `ShipBattle`), `getShipBattleDict`, `getUserInformation`.
+- Orders: `moveShips`, `moveReg`, `addIndustry`, `addIndustryOrder`, `addTechOrder`, `addTradeRoute`, `addMarketOrder`, `addShipDesign`, `addDroneDesign`, the matching `cancel*`/`remove*`, `modifyShipOrder`, `modifyRegimentOrder`, `setRegimentOrder`, `setCaptainName`, `swapCaptains`, `sortAllCaptains`, `sendMail`, `sendGlobalInternalMail`, `sendCredits`, `increaseDiplomacy`/`decreaseDiplomacy`, `surrender`, `vacationMode`.
+- Turn and admin: `endEmpireTurn`, `endRound`, `forceEndRound`, `forceSave`, `askForHelp`, `shareShipBattle`.
+- Server address default `http://neurojump.hopto.org:8090` (in `Client/launcher.py`, overridden by a local `neurojump.info` file). `emailFirstTimePlayers` sends SMTP mail.
+
+**Accounts and the game list are on a separate server that is not in this repo.** `Client/launcher.py` calls these XML-RPC methods on it: `register_new_player`, `login_player`, `request_active_multiplayer_games`, `request_my_active_servers`, `join_multiplayer_game`, `create_new_game`, `register_players_into_game`, `cont_multiplayer_server` (launcher lines about 276 to 460). The web port must implement these itself for multiplayer (accounts, game list, game creation, email). Argument and return shapes were not read in full.
+- **Single player does not need it.** The launcher starts a local server on `localhost:8000` with password `singleplayer` and never contacts the accounts service. `Client/run.py` and `client/game.py` don't call it either.
+- **The game server also calls it**, using `serverAddress` in `anwserver.py`: `end_empire_turn(galaxy, empireID)` in `xmlrpc_endEmpireTurn` (only when `singleplayer == 0`, errors swallowed), and `end_round(galaxy, roundNum)` in `xmlrpc_endRound` (line about 954) and in the hourly `endRoundCounter` (line about 1609). The `end_round` calls are not guarded by `singleplayer` or their own `try`, so an unreachable service probably makes `xmlrpc_endRound` return an error before `endRound` runs (unverified, cannot run Python 2 here). Remove or replace these calls in the port.
+
+## Graphical client (not ported, but shared code touches it)
+- `client/directapp.py` runs a Panda3D frame loop that calls the active `Mode.update`. `modes/` holds the screens (`modemap` is the main one). `gui/` holds widgets.
+- **`globals.serverMode`** is 0 on the client and 1 on the server. Panda3D imports and GUI calls in shared modules are guarded by `if globals.serverMode == 0:`. There are 43 `serverMode` references, mostly `war/shipsimulator.py` (14), `war/weapon.py` (7) and `modes/mode.py` (4). Keep the guard on any GUI call in code the server imports.
+
+## Battle engine (`Packages/anw/war/`, measured unless noted)
+- `shipsimulator.ShipSimulator` is a `Mode`. It is the viewer on the client and the headless simulator on the server. `aw/galaxy.py` `runShipBattle` builds a headless `Application`, creates a `ShipSimulator` from a `ShipBattle`, and loops `mode.update(globals.intervalValue)` (0.02) until it returns 0. The simulator writes results back to the galaxy (`updateMyGalaxy`). `maxCount` is 40000 ticks.
+- Input is `shipbattle.ShipBattle`: a snapshot of empires, ships, captains, designs, component/hull/weapon data and a `seed`. Rolls use `ShipSimulator.getNextD100()`, which uses `Random(seed)`.
+- File sizes: `ship.py` 1002, `shipsimulator.py` 812 (about half GUI), `shipdesign.py` 410, `weapon.py` 375, `quad.py` 228, `regiment.py` 212, `statistics.py` 172, `missile.py` 131, `captain.py` 113, `drone.py` 104, `kworld.py` 75.
+- Tick: `kworld.update` runs `checkCollide`, then `ship.update` for each ship, then `missile.update`. `processAssaults` runs every 10 ticks. `Ship.update` order: retarget, update weapons, power and shield regen, power and lock weapons, fire, rotate, move.
+- Damage: quadrants (`quad.py`). `takeHit(amount, type, enemyShip)` with type `energy` or `impact` goes through shields, then armor (with reflective or impact modifiers), then components. Direct fire rolls a D100 against the captain rank's `toHit` (`globals.rankMods`). Assault/boarding is resolved by regiment strength (`shallIAssault`, `processAssault`, `switchShipOwner`).
+- **Rule changes versus the older `anw`** (read earlier from a diff, not re-read now): carriers no longer circle targets, assault ships don't need a 1.5x strength advantage, person strength is `mass/100`, and assault and regiment damage ratios were scaled. Re-read `ship.py`, `regiment.py` and `shipsimulator.py` before writing the TS rules.
+- **Global `random` is still used in `war/regiment.py`**: `engageRegiment` calls `random.randint` (lines 89, 92, 102) for ground combat. Whether `engageRegiment` runs inside a ship battle is **unverified**. If it does, battles are not reproducible from the seed. In the TS engine every roll must go through the seeded generator.
+- `shipbattle.py` sets `seed = random.Random().random()`.
+- The invariant "client simulation equals server result" is **not verified** for the current code. Python 3 dict order is stable, but `/` on integers changes meaning.
+- TS engine risks: `Math.sin/cos/atan2` can differ between JS engines, so a browser could drift from the Node result over thousands of ticks. Options are custom deterministic trig, or a server-recorded playback. The JSON interface (snapshot in, galaxy effects and log out) is still to be defined.
+
+## Python 3 upgrade (measured scope, nothing converted yet)
+- `2to3` dry run on `Packages/` would modify 80 files. Counts: `iteritems`/`itervalues`/`iterkeys` 264 lines, `<>` 14, `has_key` 15, `print` statements in 10 files, `xmlrpclib` in 2 files, `cPickle` in 1 file.
+- `2to3` does not catch: integer `/` (damage code uses `/2`, each needs `/` or `//`), `round()` and `sorted()` changes, bytes vs str on the XML-RPC and pickle paths, `dict.keys()` views.
+- `func/storedata.py` pickles objects, and saves are Python 2 pickles that Python 3 can't load (no compatibility needed).
+- Port `aw`, `server`, `func`, `admin`, `mail`, `util`, the data classes in `war` that stay in use, and `pathfinding`. Skip `gui`, `modes`, `client` and the Qt launcher.
+- Suggested order: write tests for `aw`, `server` and `func` first (none exist), convert, then replace `war/` with the TS engine.
+
+## Later: round-turnover notifications
+Players need to be told when a round ends. This is a later item, not part of the first slices. Today the server does it by SMTP: `endRound` (`anwserver.py` line about 1508, mail at about 1546) and the "round will end in one hour" warning in `endRoundCounter` (about 1620) both call `sendSMTPMail`. The web port will need to keep this working, or add web push or in-page notices, once accounts exist.
+
+## Web port: state
+Nothing is built yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
+
+Next steps:
+1. Convert to Python 3 on a branch and get the server importing and running a single-player galaxy.
+2. Define the JSON API and the battle snapshot/result schema.
+3. Build the TS battle engine with rule tests (see the test strategy in `docs/anw-era-notes.md`).
+4. Build the web frontend in slices, starting with the galaxy map.
+5. Implement the accounts and game-list service that the launcher expects.
+
+## Running the legacy Python 2 code (Docker, verified)
+`compose.yaml` has a `legacy` service (profile `legacy`) built from `docker/Dockerfile.legacy`: Python 2.7.18, Twisted 18.9.0, zope.interface 4.6.0, service_identity, panda3d 1.10.6 (1.10.2 has no Linux wheel for Python 2.7), pytest 4.6.11. PyQt4 and gitpython are not installed. The repo is mounted at `/app` and `PYTHONPATH=/app/Packages`.
+- Wrapper: `scripts/legacy <build|shell|run|smoke|test>`. `smoke` runs `scripts/legacy_smoke.py` (imports plus a generated galaxy). `test` runs pytest, but no tests exist yet.
+- Build: `docker compose --profile legacy build legacy`
+- Run: `docker compose --profile legacy run --rm legacy python <script>` (add `-w /app/Server` to run from a subdirectory, since the code uses `../Data` and `../Database` paths).
+- Verified: with `globals.serverMode = 1`, `anw.aw.galaxy`, `anw.server.anwserver`, `anw.war.shipsimulator` and `anw.client.app.Application` import, and `generate.GenerateGalaxy().genGalaxy(..., starMapFile='2player-quickstart.map', playerList=['singleplayer'])` builds a galaxy (3 empires, 31 systems) headless. Passing a real email in `playerList` needs `playerGenData`, otherwise `genEmpires` raises `UnboundLocalError`.
+- Running the code can leave files in the working directory (for example `Server/client.data`). Delete them and keep them out of commits.
+- Not yet run: the server itself (`Server/main.py`), the `runShipBattle` loop, the PyQt4 launcher (needs a display).
+
+## Conventions
+- Follow existing style. Keep header comments on existing files. Don't commit `Database/` or `.pyc`.
+- Keep the `serverMode` guard on GUI code in shared modules.
+- Don't use the global `random` module in battle code.
+- Don't run `Client/update.py` here, since it hard-resets to `origin/master`.
+- Check the line endings before large diffs (`.gitattributes` exists).
