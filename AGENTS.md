@@ -85,6 +85,25 @@ Goal: the browser and the server simulate a battle with **identical results**, a
 - **A position-only recording is a possible lighter replay mode**, not the main design. Measured on the Python engine at 10 frames per second with ships only: 2.8 KB compressed for a 56 s, 6-ship battle and 42 KB for a 120 s, 52-ship battle. Missiles, drones, beams and hits would add to this.
 - **Speed**: the Python 3 engine runs about 4,100 ticks/s with 6 ships, 1,070 with 24 and 295 with 67 (single core, 2,000-tick runs). A full 40,000-tick battle is therefore 10 s to about 2 min. Collision and targeting check every pair of ships each tick, so use a spatial grid. Language: **TypeScript first**; **proposed, not yet agreed**: a one-day benchmark of the hot loop in TypeScript vs Rust compiled to WebAssembly at 100 ships (target 20,000 ticks/s) before committing. The engine core's interface stays small so it could move to Rust later.
 
+## Engine structure and interfaces (agreed with the user)
+Three separate interfaces; only the first two are designed now.
+1. **Python server to Node simulator**: input = battle snapshot (+ name of the rules version), output = effects to apply to the galaxy + battle log. Python starts **one Node child process per battle** (snapshot on stdin, result on stdout), so a round with many battles runs them in parallel.
+2. **Engine to storage and browser**: keyframes, event log and state hashes (see the design requirements above). The keyframe `state` is a versioned opaque blob; events use a small typed set of kinds. Contents are filled in while building the engine.
+3. **Python server to browser (web API)**: game state, orders, login. Later and separate; the browser never uses interfaces 1 or 2 directly.
+
+Layout (proposed, nothing created yet):
+```
+engine/        pure TypeScript engine and its tests (Vitest). No file, network, DOM or Node-only calls.
+engine-cli/    Node entry point: JSON snapshot on stdin, JSON result on stdout
+schema/        JSON Schema files and example fixtures (generated from real battles)
+web/           the frontend (later); runs the engine in a Web Worker
+```
+- Engine API: `init(snapshot, rules)`, `step(n)`, `runToEnd()`, `saveState()`, `loadState()`, plus getters for events and the state hash. Python uses `runToEnd`; the browser steps, scrubs and rewinds.
+- **JSON Schema is the source of truth.** TypeScript types are generated from it and Python validates against the same files.
+- **Rules data** (components, hulls, weapons, drone hulls) is one versioned JSON file, loaded once by Node and the browser; each snapshot names the version it needs, so an old battle replays under the rules it was fought with.
+- Node: this machine has Node 17.8, which is old. Run the engine in a Node 20 or 22 Docker service (like `py3`).
+- Open and deferred: frontend framework and bundler, the web API, Rust/WebAssembly for the engine core (the API above is small enough to swap later).
+
 ## Python 3 conversion: what was done
 Done with `2to3 -w` (without `-j`: parallel mode hung on this machine) plus these manual fixes. All are covered by the tests unless noted.
 - `2to3` turned `types.StringType` into `bytes`. Replaced with `str` everywhere (`Root.setAttributes` coerced attributes to the wrong type until fixed).
