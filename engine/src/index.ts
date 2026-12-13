@@ -17,3 +17,7 @@ export {
   newRetargetCounter, retargetDue, nearestTarget, assaultTarget, chooseMode, rotationDirection, mayAssault, addAlternateTarget, ESCAPE_STRUCTURE,
 } from './targeting.js';
 export type { Mode, RetargetCounter, TargetCandidate, ModeInput, RotateInput } from './targeting.js';
+export { availablePower, regenShields, powerWeapons, chargeBattery, lockStep } from './power.js';
+export type { PowerWeapon, ShieldQuad } from './power.js';
+export { weaponPosition, inRangeArc, acquireShipTarget, acquireMissileTarget, loadAmmo, preFireCheck } from './weapons.js';
+export type { WeaponState, WeaponShip, TargetView, Lookup, AmmoPool } from './weapons.js';
