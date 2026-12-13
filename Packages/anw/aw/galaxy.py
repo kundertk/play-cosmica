@@ -1575,6 +1575,7 @@ class Galaxy(root.Root):
                     self.genShipBattle(systemID)
             
             # go through all new shipBattle objects and resolve the battle at server level
+            engineBattles = []
             if self.currentRound > 0:
                 for battleID, battleDesc in self.shipBattles.items():
                     (round, name) = battleDesc.split('-')
@@ -1583,8 +1584,15 @@ class Galaxy(root.Root):
                         # load ship battle object for processing
                         myShipBattle = storedata.loadFromFile('../Database/%s/%s.ship' % (self.name, battleID))
                         resultslist.append('New Ship Battle at:%s' % myShipBattle.systemName)
-                        # run the battle at server level and update stats
-                        resultslist.append(self.runShipBattle(myShipBattle))
+                        if globals.battleEngineCommand and myShipBattle.shipsDict != {}:
+                            engineBattles.append(myShipBattle)      # the engine fights these together below
+                        else:
+                            # run the battle at server level and update stats
+                            resultslist.append(self.runShipBattle(myShipBattle))
+            if engineBattles:
+                from anw.war import engineio
+                rulesDir = globals.battleRulesDir or '../Database/%s/rules' % self.name
+                resultslist.extend(engineio.run_battles(self, engineBattles, globals.battleEngineCommand, rulesDir))
                     
             return str(resultslist)
         except:

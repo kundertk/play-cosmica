@@ -453,3 +453,77 @@ class TestRunningTheEngine(object):
         outcomes = engineio.run_engines([good, bad], lambda r: fake('ok' if r['battle']['id'] == 'good' else 'error'))
         assert isinstance(outcomes['good'], tuple)
         assert isinstance(outcomes['bad'], engineio.EngineFailed) and outcomes['bad'].code == 'badRequest'
+
+
+class TestRealEngineOutput(object):
+    """schema/fixtures/*.engine-result.json are answers of the TypeScript engine (scripts/make_engine_samples.sh).
+    They are applied to a galaxy built like the one the request came from, so the Python side is tested with
+    the real engine's output and not only with results made by the old simulator."""
+    SCENARIOS = {'even-2v2': {'even': True}, 'lopsided-with-transports': {'with_transports': True}}
+
+    @pytest.mark.parametrize('name', sorted(SCENARIOS))
+    def test_engine_result_matches_the_schema(self, name):
+        validate(fixture('%s.engine-result.json' % name), 'battle-result')
+
+    @pytest.mark.parametrize('name', sorted(SCENARIOS))
+    def test_engine_result_is_for_the_fixture_request(self, name):
+        request, result = fixture('%s.request.json' % name), fixture('%s.engine-result.json' % name)
+        assert result['battleId'] == request['battle']['id']
+        assert set(result['ships']) == set(request['battle']['ships'])
+        assert set(result['captains']) == set(request['battle']['captains'])
+        assert result['finalHash']
+
+    @pytest.mark.parametrize('name', sorted(SCENARIOS))
+    def test_the_galaxy_follows_the_engine_result(self, galaxy, database, name):
+        arena, battle = build_scenario(galaxy, **self.SCENARIOS[name])
+        result = fixture('%s.engine-result.json' % name)
+        assert battle.id == result['battleId']
+        engineio.apply_result(galaxy, battle, result)
+        for ship_id, ship in result['ships'].items():
+            if battle.shipsDict[ship_id].get('isTransport'):
+                continue                                  # transports are temporary ships, not in the galaxy
+            assert (ship_id in galaxy.ships) == ship['alive']
+        assert any(not s['alive'] for s in result['ships'].values())
+
+
+class TestRunningBattlesForTheGalaxy(object):
+    """Galaxy -> request -> engine processes -> results applied to the galaxy."""
+    ENGINE_RESULT = os.path.join(FIXTURES, 'even-2v2.engine-result.json')
+
+    def test_the_rules_file_is_written_once_under_its_version(self, galaxy, tmp_path):
+        rules = engineio.build_rules(galaxy)
+        path = engineio.write_rules(rules, str(tmp_path / 'rules'))
+        assert os.path.basename(path) == '%s.json' % rules['version']
+        validate(json.load(open(path)), 'rules')
+        stamp = os.path.getmtime(path)
+        assert engineio.write_rules(rules, str(tmp_path / 'rules')) == path
+        assert os.path.getmtime(path) == stamp
+        assert os.listdir(str(tmp_path / 'rules')) == [os.path.basename(path)]
+
+    def test_a_result_from_the_engine_is_applied_to_the_galaxy(self, galaxy, database, tmp_path):
+        arena, battle = build_scenario(galaxy, even=True)
+        result = json.load(open(self.ENGINE_RESULT))
+        dead = [sid for sid, s in result['ships'].items() if not s['alive']]
+        assert dead
+        messages = engineio.run_battles(galaxy, [battle], fake('file:%s' % self.ENGINE_RESULT), str(tmp_path / 'rules'))
+        assert messages == ['ShipBattle success']
+        assert all(sid not in galaxy.ships for sid in dead)
+        assert os.listdir(str(tmp_path / 'rules'))
+
+    def test_a_failing_engine_leaves_the_galaxy_alone_and_says_so(self, galaxy, database, tmp_path):
+        arena, battle = build_scenario(galaxy, even=True)
+        ships = sorted(galaxy.ships)
+        messages = engineio.run_battles(galaxy, [battle], fake('error'), str(tmp_path / 'rules'))
+        assert len(messages) == 1 and 'engine error' in messages[0] and 'no ships' in messages[0]
+        assert sorted(galaxy.ships) == ships
+
+    def test_a_result_that_does_not_fit_is_reported_not_raised(self, galaxy, database, tmp_path):
+        arena, battle = build_scenario(galaxy, even=True)
+        wrong = json.load(open(self.ENGINE_RESULT))
+        wrong['battleId'] = '999'
+        path = str(tmp_path / 'wrong.json')
+        json.dump(wrong, open(path, 'w'))
+        ships = sorted(galaxy.ships)
+        messages = engineio.run_battles(galaxy, [battle], fake('file:%s' % path), str(tmp_path / 'rules'))
+        assert len(messages) == 1 and 'result error' in messages[0]
+        assert sorted(galaxy.ships) == ships

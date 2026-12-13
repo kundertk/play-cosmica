@@ -152,7 +152,11 @@ if __name__ == '__main__':
                                        Option("-o", dest="port", default=8000),
                                        Option("-e", dest="testemail", default=1),
                                        Option("-s", dest="singleplayer", default=0),
-                                       Option("-c", dest="config", default="server")
+                                       Option("-c", dest="config", default="server"),
+                                       Option("--engine", dest="engine", default=None,
+                                              help="command of the battle engine, for example 'node /path/cli.bundle.mjs'; default: the old in-process simulator"),
+                                       Option("--rules-dir", dest="rulesdir", default=None,
+                                              help="where the engine's rules files go (default: Database/<galaxy>/rules)")
                                        ])
     (options, args) = parser.parse_args()
     
@@ -175,6 +179,11 @@ if __name__ == '__main__':
     
     config = loadConfigFromProfile(profile=config)
     globals.serverMode = 1
+    if options.engine:
+        import shlex
+        globals.battleEngineCommand = shlex.split(options.engine)
+        globals.battleRulesDir = options.rulesdir
+        logging.info("Ship battles run in the engine: %s" % options.engine)
 
     if singleplayer == 1:
         logging.info("Singleplayer mode activated")

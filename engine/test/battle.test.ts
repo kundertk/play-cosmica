@@ -144,3 +144,177 @@ describe('drones', () => {
     expect(Object.keys(battle.result().ships).sort()).toEqual(['1', '2']);
   });
 });
+
+// Rules inside the loop. These look at the state of a battle tick by tick, or call one step of the rules directly.
+type Internals = { takeHit(i: number, amount: number, type: 'energy' | 'impact', position: 'fore' | 'aft' | 'port' | 'star', enemy: number): void };
+const inside = (b: Battle) => b as unknown as Internals;
+const ALL_QUADS = {
+  fore: { components: ['1', '2', '3'] }, aft: { components: ['1', '2', '3'] }, port: { components: ['1', '2', '3'] }, star: { components: ['1', '2', '3'] },
+};
+
+describe('boarding in detail', () => {
+  const marines = { fore: { components: ['1', '2', '3', '7', '7', '7', '7'] } };
+  it('rounds of boarding happen every 11th tick and no other', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: marines, hullId: '2', x: -20, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ]), rules);
+    const changes: number[] = [];
+    let last = [0, 0];
+    let began = -1;
+    while (battle.step()) {
+      const [a, b] = [battle.state.ships[0]!, battle.state.ships[1]!];
+      if (a.underAssault && began < 0) { began = battle.state.tick; last = [a.currentAssault, b.currentAssault]; continue; }
+      if (a.underAssault && (a.currentAssault !== last[0] || b.currentAssault !== last[1])) {
+        changes.push(battle.state.tick);
+        last = [a.currentAssault, b.currentAssault];
+      }
+    }
+    expect(began).toBeGreaterThan(0);
+    expect(changes.length).toBeGreaterThan(2);
+    expect(changes.every((t) => t % 11 === 0)).toBe(true);
+  });
+  it('an assault ship with no marines loses, and the defender takes it', () => {
+    const r = run([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'] } }, hullId: '2', x: -20, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ]);
+    expect(r.ships['1']).toMatchObject({ takenOverBy: '2' });
+    expect(r.ships['2']).toMatchObject({ takenOverBy: '' });
+  });
+  it('a captured ship is friendly to its new side', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: marines, hullId: '2', x: -20, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ]), rules);
+    while (battle.step()) { /* run */ }
+    const [winner, captured] = [battle.state.ships[0]!, battle.state.ships[1]!];
+    expect(captured.takenOverBy).toBe(0);
+    expect(captured.empire).toBe(winner.empire);
+    expect(captured.collideMask).toBe(winner.collideMask);
+    expect(captured.targets).not.toContain(0);
+  });
+});
+
+describe('hits in the loop', () => {
+  it('a hit that destroys parts changes what the ship can do (power drops with the power plants)', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -30, facing: 90 },
+      { id: '2', empire: '2', parts: ALL_QUADS, x: 30, facing: 270 },
+    ]), rules);
+    battle.recordEvents();
+    const before = battle.state.ships[1]!.power;
+    expect(before).toBe(2000);
+    let lost = false;
+    while (!lost && battle.step()) lost = battle.takeEvents().some((e) => e.k === 'hit' && e.ship === 1 && e.lost.length > 0);
+    expect(lost).toBe(true);
+    expect(battle.state.ships[1]!.power).toBeLessThan(before);
+  });
+  it('destroying parts without touching the structure still changes what the ship can do', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -30 },
+      { id: '2', empire: '2', parts: ALL_QUADS, x: 30 },
+    ]), rules);
+    const ship = battle.state.ships[1]!;
+    expect(ship.power).toBe(2000);
+    inside(battle).takeHit(1, 300, 'energy', 'fore', 0);      // exactly the three parts of the fore quadrant
+    expect(ship.quads.fore.components).toEqual([]);
+    expect(ship.currentISP).toBe(20000);
+    expect(ship.power).toBe(1500);
+  });
+  it('a drone is hit on its only quadrant whatever side the shot comes from, and gives no experience', () => {
+    const drone = { ...makeDesign({ fore: { components: ['1', '2', '3'] } }, '1'), id: 'd', name: 'Drone' };
+    const request = makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'], weapons: ['5'] } }, x: -20, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ], { drones: { d: drone } });
+    request.battle.empires['1']!.shipDesigns['1']!.quads.fore!.weapons[0]!.droneDesignId = 'd';
+    const battle = new Battle(request, rules);
+    while (battle.state.ships.length < 3 && battle.step()) { /* until the drone is launched */ }
+    const d = battle.state.ships[2]!;
+    expect(d.isDrone).toBe(true);
+    const parts = d.quads.fore.components.length;
+    const exp = battle.state.captains.map((c) => c.experience);
+    inside(battle).takeHit(2, 150, 'energy', 'aft', 1);
+    expect(d.quads.fore.components.length).toBeLessThan(parts);
+    expect(battle.state.captains.map((c) => c.experience)).toEqual(exp);
+  });
+  it('damage that gets through gives both captains a 25th of it', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -30 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 30 },
+    ]), rules);
+    inside(battle).takeHit(1, 100, 'energy', 'fore', 0);
+    expect(battle.state.captains.map((c) => c.experience)).toEqual([4, 4]);
+  });
+  it('a ship destroyed takes its drones with it', () => {
+    const drone = { ...makeDesign({ fore: { components: ['1', '2', '3'] } }, '1'), id: 'd', name: 'Drone' };
+    const request = makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'], weapons: ['5'] } }, x: -20, facing: 90, currentISP: 100 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ], { drones: { d: drone } });
+    request.battle.empires['1']!.shipDesigns['1']!.quads.fore!.weapons[0]!.droneDesignId = 'd';
+    const battle = new Battle(request, rules);
+    while (battle.state.ships.length < 3 && battle.step()) { /* until the drone is launched */ }
+    expect(battle.state.ships[2]!.alive).toBe(true);
+    inside(battle).takeHit(0, 500000, 'energy', 'fore', 1);
+    expect(battle.state.ships[0]!.alive).toBe(false);
+    expect(battle.state.ships[2]!.alive).toBe(false);
+  });
+});
+
+describe('a ship each tick', () => {
+  it('works out its weapons longest range first', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'], weapons: ['2', '1'] } } },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 90 },
+    ]), rules);
+    const ship = battle.state.ships[0]!;
+    expect(ship.active.map((k) => ship.weapons[k]!.range)).toEqual([48, 24]);
+  });
+  it('keeps the leftover energy in its battery, up to the battery size', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'] } }, x: -90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 90 },
+    ]), rules);
+    const ship = battle.state.ships[0]!;
+    expect(ship.maxBattery).toBe(200);
+    ship.battery = 0;
+    battle.step();
+    expect(ship.battery).toBeCloseTo(10, 9);      // 500 kW for one tick of 0.02 s
+    for (let i = 0; i < 100; i++) battle.step();
+    expect(ship.battery).toBe(200);
+  });
+  it('recharges shields from spare energy', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['3', '4'] } }, x: -90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 90 },
+    ]), rules);
+    const quad = battle.state.ships[0]!.quads.fore;
+    expect(quad.maxSP).toBe(300);
+    quad.currentSP = 0;
+    battle.step();
+    expect(quad.currentSP).toBeGreaterThan(0);
+    expect(quad.currentSP).toBeLessThanOrEqual(300);
+  });
+  it('forgets which ships came near at the end of its tick', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: 0 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 2 },
+    ]), rules);
+    battle.step();
+    expect(battle.state.ships[0]!.alternateTargets).toEqual([]);
+  });
+});
+
+describe('the end of a battle', () => {
+  it('does not end because one empire has nothing to fight, while others still fight', () => {
+    const r = run([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -90, targets: [] },
+      { id: '2', empire: '2', parts: GUNSHIP, x: -20, facing: 90, targets: ['3'] },
+      { id: '3', empire: '3', parts: TARGET_DRONE, x: 20, facing: 270, targets: [] },
+    ]);
+    expect(r.ticks).toBeGreaterThan(50);
+    expect(r.ships['3']).toMatchObject({ alive: false });
+  });
+});

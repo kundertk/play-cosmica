@@ -63,6 +63,9 @@ export function weaponPosition(ship: Pick<WeaponShip, 'x' | 'y' | 'facing'>, w: 
 /** Distance to the target if it is within the weapon's range and arc, else 0. */
 export function inRangeArc(ship: WeaponShip, w: WeaponState, t: TargetView): number {
   if (!t.alive) return 0;
+  // too far away to matter (the weapon is at most `distance` from the ship's center): skip the trigonometry
+  const reach = w.range + w.distance;
+  if (Math.abs(t.x - ship.x) > reach || Math.abs(t.y - ship.y) > reach) return 0;
   const [x, y] = weaponPosition(ship, w);
   return targetInRangeArc(mod360(ship.facing + w.facing), x, y, t.x, t.y, w.range, w.arc);
 }
@@ -140,10 +143,12 @@ export function loadAmmo(w: WeaponState, pools: readonly AmmoPool[]): boolean {
  * The weapon looks for a new target when it has none, its target died, its target is not the ship's
  * (anti-missile weapons excepted) or the ship has ships nearby (`alternateTargets`).
  */
-export function preFireCheck(ship: WeaponShip, w: WeaponState, amsTargets: readonly number[], pools: readonly AmmoPool[], look: Lookup): boolean {
+export function preFireCheck(
+  ship: WeaponShip, w: WeaponState, amsTargets: readonly number[], pools: readonly AmmoPool[] | (() => readonly AmmoPool[]), look: Lookup,
+): boolean {
   if (!w.operational) return false;
   if (w.power < w.maxPower) return false;
-  if (w.needsAmmo && !w.ammoLoaded && !loadAmmo(w, pools)) return false;
+  if (w.needsAmmo && !w.ammoLoaded && !loadAmmo(w, typeof pools === 'function' ? pools() : pools)) return false;
   if (w.target === null || !look(w.target).alive || (w.target !== ship.target && !w.ams) || ship.alternateTargets.length > 0) {
     if (w.ams) acquireMissileTarget(ship, w, amsTargets, look);
     else acquireShipTarget(ship, w, look);

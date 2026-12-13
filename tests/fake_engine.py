@@ -4,6 +4,7 @@ Usage: python fake_engine.py <mode>
   ok        answer with an all-alive result       slow     wait 0.5 s, then answer like ok
   error     answer {"ok": false, ...}             crash    exit with status 1
   garbage   print text that is not JSON           hang     never finish
+  file:<path>  answer with the result stored in that JSON file
 """
 import json
 import sys
@@ -13,6 +14,11 @@ mode = sys.argv[1]
 request = json.load(sys.stdin)
 battle = request['battle']
 
+if mode.startswith('file:'):
+    with open(mode[5:]) as f:
+        stored = json.load(f)
+    print(json.dumps({'ok': True, 'result': stored, 'stats': {'elapsedMs': 1, 'ticks': stored['ticks']}}))
+    sys.exit(0)
 if mode == 'crash':
     sys.stderr.write('boom\n')
     sys.exit(1)

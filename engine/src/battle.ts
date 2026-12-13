@@ -453,14 +453,14 @@ export class Battle {
     const lookShip = (id: number): TargetView => this.state.ships[id]!;
     for (const k of ship.active) {
       const w = ship.weapons[k]!;
-      if (preFireCheck(view, w, ship.amsTargets, this.ammoPools(ship, w), lookShip)) ship.ready.push(k);
+      if (preFireCheck(view, w, ship.amsTargets, () => this.ammoPools(ship, w), lookShip)) ship.ready.push(k);
     }
     ship.alternateTargets = [];
     if (ship.amsTargets.length > 0) {
       const amsView: WeaponShip = { ...view, alternateTargets: [] };
       for (const k of ship.ams) {
         const w = ship.weapons[k]!;
-        if (preFireCheck(amsView, w, ship.amsTargets, this.ammoPools(ship, w), (id) => this.missileView(id))) ship.ready.push(k);
+        if (preFireCheck(amsView, w, ship.amsTargets, () => this.ammoPools(ship, w), (id) => this.missileView(id))) ship.ready.push(k);
       }
       ship.amsTargets = [];
     }

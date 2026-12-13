@@ -13,6 +13,11 @@ currentVersion = '0.22'
 currentVersionShort = 'master'
 currentVersionTag = '.19'
 serverMode = 0
+# Ship battles: None runs the old in-process simulator; a list of words, for example
+# ['node', '/path/to/cli.bundle.mjs'], runs the TypeScript engine as one process per battle.
+battleEngineCommand = None
+# where the engine finds its rules files (<version>.json); the server writes them there
+battleRulesDir = None
 bSinglePlayer= False
 
 maxShipsPerBattle = 120

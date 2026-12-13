@@ -1,6 +1,6 @@
 # Battle engine interface (protocol 1)
 
-Status: the interface is implemented on both sides and tested. The engine behind it is a **skeleton**: it validates the request and returns every ship alive after 0 ticks. The rules of battle are still to be written.
+Status: the interface is implemented on both sides and tested, and the engine behind it simulates battles (movement, targeting, weapons, missiles, drones, damage, boarding). Its results are not the same as the old Python simulator's: the random numbers differ and some rules were deliberately changed (see `AGENTS.md`, "Rule changes and open questions").
 The JSON Schema files in `schema/` are the contract; this document explains them.
 
 ## Who talks to whom
@@ -69,7 +69,7 @@ could answer, non-zero only for a crash. Error codes: `badRequest`, `unsupported
 
 The result holds, per ship: `alive`, `takenOverBy` (empire that captured it by boarding, or `""`),
 `currentISP` and the full `missingComponents` after the battle. Per captain: `experience`.
-Also: `ticks`, `endedBy` (`allEmpiresDone` or `maxTicks`), the `log` lines and a `finalHash`.
+Also: `ticks`, `endedBy` (`allEmpiresDone`: every empire has nothing left to shoot at, or one ship with enemies has none left; `maxTicks`), the `log` lines and a `finalHash`.
 
 ### Applying a result (`engineio.apply_result`)
 
@@ -177,3 +177,4 @@ Square root, floor, abs, min, max and `+ - * /` are exact in every engine and ar
 - `src/targeting.ts`: when a ship looks for a target (`retargetDue`), which one (`nearestTarget` with hull preferences, `assaultTarget`), its mode (`chooseMode`), which way it turns (`rotationDirection`) and when boarding may start (`mayAssault`). Checked against the real Python `Ship` methods (`engine/test/vectors/targeting.json`). Difference: no target, or finished boarding, gives mode `escape`; Python's assignment was a typo for a comparison.
 - `src/power.ts`, `src/weapons.ts`: a ship's energy each tick (shield regeneration, weapon charging, batteries, lock timer) and whether a weapon is ready to fire and at what (`preFireCheck`, target choice, ammunition). Checked against the real Python methods (`engine/test/vectors/weapons.json`). Difference: weapon charging conserves energy (Python lost the unused part of a share).
 - `src/damage.ts`, `src/fire.ts`: what a hit does (shields, armor, components, structure; `takeQuadHit`) and how a direct or anti-missile shot is rolled (`directShot`, `amsShot`). Checked against the real Python `Quad.takeHit` and `Weapon.fire*` (`engine/test/vectors/damage.json`). `derive.ts` takes `damagedComponents`: parts hurt in this battle keep their mass and count but do nothing.
+- `src/battle.ts` (+ `state.ts`, `missile.ts`, `events.ts`, `hash.ts`): the battle itself. `new Battle(request, rules)` builds the state, `step()` runs a tick, `result()` gives the effects for the galaxy. `saveState()` returns a JSON copy of the state (a keyframe); `new Battle(request, rules, state)` continues from it, so rewinding is "load the nearest keyframe, step forward". `hash()` fingerprints the state so two copies can be compared. `runBattle(battle, options, recorder)` runs to the end and calls a `Recorder` with keyframes (start, every `keyframeInterval` ticks, end), hashes (every `hashInterval` ticks, and the end) and each tick's events. The command's `--record-file <path>` writes them as JSON lines (`header`, `keyframe`, `hash`, `events`, `end`) when the request has `record: true`. The state holds only plain data (ships refer to each other by index), so a keyframe is the same on the server and in a browser; the request and the rules are not part of it.

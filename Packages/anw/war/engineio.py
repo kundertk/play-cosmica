@@ -18,6 +18,7 @@
 import concurrent.futures
 import hashlib
 import json
+import os
 import subprocess
 
 from anw.func import globals, funcs
@@ -356,3 +357,41 @@ def run_engines(requests, command, workers=4, timeout=600):
             except EngineFailed as e:
                 outcomes[futures[future]] = e
     return outcomes
+
+
+def write_rules(rules, directory):
+    """Make sure `directory` holds the rules file for this version. The file is written under a temporary
+    name and renamed, so an engine never reads half a file. Returns the path."""
+    if not os.path.isdir(directory):
+        os.makedirs(directory)
+    path = os.path.join(directory, '%s.json' % rules['version'])
+    if not os.path.exists(path):
+        temporary = '%s.%d.tmp' % (path, os.getpid())
+        with open(temporary, 'w') as f:
+            f.write(canonical_json(rules))
+        os.replace(temporary, path)
+    return path
+
+
+def run_battles(galaxy, battles, command, rules_dir, workers=4, options=None):
+    """Fight ship battles with the engine, several at the same time, then apply each result to the galaxy
+    (one after the other, in the order of `battles`). Returns one message per battle in the same order,
+    the same texts `Galaxy.runShipBattle` returns. A battle the engine fails on leaves the galaxy as it was."""
+    rules = build_rules(galaxy)
+    write_rules(rules, rules_dir)
+    requests = [build_request(battle, rules['version'], options) for battle in battles]
+    outcomes = run_engines(requests, list(command) + ['--rules-dir', rules_dir], workers=workers)
+    messages = []
+    for battle in battles:
+        outcome = outcomes[battle.id]
+        if isinstance(outcome, EngineFailed):
+            messages.append('galaxy->runShipBattle engine error at %s: %s' % (battle.systemName, outcome))
+            continue
+        result, stats = outcome
+        try:
+            apply_result(galaxy, battle, result)
+        except Exception as e:                      # a result that does not fit the galaxy must not stop the round
+            messages.append('galaxy->runShipBattle result error at %s: %s' % (battle.systemName, e))
+            continue
+        messages.append('ShipBattle success')
+    return messages
