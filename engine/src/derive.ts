@@ -96,7 +96,12 @@ export interface ShipStats {
 }
 
 export interface DeriveInput {
-  ship: Pick<Ship, 'currentISP' | 'isTransport'> & { missingComponents?: Ship['missingComponents'] };
+  ship: Pick<Ship, 'currentISP' | 'isTransport'> & {
+    missingComponents?: Ship['missingComponents'];
+    /** Component ids per quadrant that are on the ship but hurt (below full hit points) during a battle. They add mass and
+     *  count as components, but do nothing, and a weapon that has one is out of action. */
+    damagedComponents?: Partial<Record<Quadrant, readonly string[]>>;
+  };
   design: Design;
   rules: Rules;
   /** The captain's experience points. */
@@ -150,6 +155,7 @@ export function deriveShipStats(input: DeriveInput): ShipStats {
   for (const position of QUADRANTS) {
     const designQuad = design.quads[position];
     const lost = new Set(ship.missingComponents?.[position] ?? []);
+    const hurt = new Set(ship.damagedComponents?.[position] ?? []);
     const q: QuadStats = {
       position, components: 0, maxSP: 0, genSP: 0, maxAP: 0, typeAP: '', target: 0, maxPower: 0, maxBattery: 0,
       thrust: 0, rotation: 0, radar: 0, jamming: 0, repair: 0, maxAssault: 0, mass: 0,
@@ -164,7 +170,11 @@ export function deriveShipStats(input: DeriveInput): ShipStats {
       const data = rules.components[component.type];
       if (data === undefined) throw new RangeError(`unknown component ${component.type}`);
       q.components++;
-      // every component is at full hit points when a battle starts, so all of them count
+      if (hurt.has(component.id)) {
+        q.mass += data.mass;
+        continue;
+      }
+      // a component not listed as hurt is at full hit points, so it counts
       if (data.typeAP !== '') q.typeAP = data.typeAP;
       else if (data.assault > 0) q.maxAssault += data.assault;
       q.maxAP += data.maxAP;

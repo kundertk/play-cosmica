@@ -168,6 +168,25 @@ describe('components lost in earlier battles', () => {
   });
 });
 
+describe('components hurt in this battle', () => {
+  // The Python quadrant adds a component's mass and counts it, but only a component at full hit points does anything.
+  it('keep their mass and count, but add no thrust', () => {
+    const parts: Parts = { fore: { components: ['1', '1', '1', '3'] } };
+    const hurt = derive(parts, { ship: { damagedComponents: { fore: ['1', '2'] } } });
+    expect(hurt.thrust).toBe(100);
+    expect(hurt.quads.fore.components).toBe(4);
+    expect(hurt.mass).toBe(10000 + 3 * 2000 + 3000);
+    expect(hurt.strength).toBe(100);
+  });
+  it('switch off a weapon that has a hurt component', () => {
+    const parts: Parts = { fore: { components: ['1'], weapons: ['1', '2'] } };
+    const s = derive(parts, { ship: { damagedComponents: { fore: ['w1a'] } } });
+    expect(s.weapons.find((w) => w.key === 'fore-1')).toMatchObject({ operational: false, maxLock: 0 });
+    expect(s.weapons.find((w) => w.key === 'fore-2')).toMatchObject({ operational: true });
+    expect(s.activeWeapons).toEqual(['fore-2']);
+  });
+});
+
 describe('acceleration and turn rate', () => {
   it('acceleration is thrust over mass times 1000, capped at the maximum and rounded to 2 places', () => {
     expect(accelerationFor(0.0101, 3, rules)).toBe(3.37);

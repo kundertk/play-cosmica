@@ -21,3 +21,7 @@ export { availablePower, regenShields, powerWeapons, chargeBattery, lockStep } f
 export type { PowerWeapon, ShieldQuad } from './power.js';
 export { weaponPosition, inRangeArc, acquireShipTarget, acquireMissileTarget, loadAmmo, preFireCheck } from './weapons.js';
 export type { WeaponState, WeaponShip, TargetView, Lookup, AmmoPool } from './weapons.js';
+export { absorb, damageComponents, takeQuadHit, experienceFor } from './damage.js';
+export type { DamageType, Defences, HitComponent, HitOutcome, ArmorModifiers } from './damage.js';
+export { directShot, amsShot, quadrantHit, spendShot } from './fire.js';
+export type { Dice, ShotResult } from './fire.js';
