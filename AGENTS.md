@@ -16,7 +16,7 @@ Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based
 
 ## Current state: Python 3 (converted on branch `web-port`)
 - `Packages/anw` (all packages), `Server/main.py` and `Server/tools/admin.py` are now **Python 3** (tested on 3.9). The last Python 2 version is the git tag **`py2-baseline`** (commit `ab7975b`, 411 tests passing on Python 2.7). Check that tag out to run the old code (see "Running the old Python 2 code").
-- Run everything in Docker: `scripts/py3 test tests` (471 tests, about 47 s), `scripts/py3 server-test`, `scripts/py3 battle-test`, `scripts/py3 smoke`, `scripts/py3 shell`. Image: `docker/Dockerfile.py3` (Python 3.9, Twisted, zope.interface, service_identity, panda3d, pytest, jsonschema; service `py3`, profile `py3`).
+- Run everything in Docker: `scripts/py3 test tests` (481 tests, about 58 s), `scripts/py3 server-test`, `scripts/py3 battle-test`, `scripts/py3 smoke`, `scripts/py3 shell`. Image: `docker/Dockerfile.py3` (Python 3.9, Twisted, zope.interface, service_identity, panda3d, pytest, jsonschema; service `py3`, profile `py3`).
 - `gui/`, `modes/` and `client/` were converted mechanically by `2to3` (so they import and compile) but are **not run or tested** and are not maintained. `Client/` (run.py, launcher.py, servermain.py, update.py, the PyQt4 launcher) is **still Python 2 and untouched**. The old Panda3D client will not work against this server (it speaks the old `key` format and Python 2 pickles).
 - Original Python 2 runtime (from `cosmica-python/anw/build`): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0.
 - No requirements file, README or CI yet.
@@ -146,7 +146,7 @@ Players need to be told when a round ends. This is a later item, not part of the
 The Python 3 server and a test suite exist; no web API or frontend yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
 
 Next steps:
-1. (Done) Convert to Python 3: `Server/main.py` runs on Python 3, answers XML-RPC, and 462 tests pass.
+1. (Done) Convert to Python 3: `Server/main.py` runs on Python 3, answers XML-RPC (the Python tests now number 481).
 2. Define the JSON API and the battle snapshot/result schema.
 3. (Done, apart from speed and browser checks) Build the TS battle engine with rule tests. Left: the speed target (4,400 ticks/s at 100 ships, target 20,000), running the golden results and a battle in real browsers (Playwright), the browser stepping API (a Web Worker around `Battle`), writing `rules/<version>.json` from the server, and deciding the open questions in the follow-up list.
 4. Build the web frontend in slices, starting with the galaxy map.
