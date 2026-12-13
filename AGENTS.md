@@ -10,7 +10,7 @@ Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based
 ## Decisions (from the user)
 - Port the client to a **web UI served by the game server**, with an admin interface.
 - Rewrite the **battle engine in TypeScript**. It is a functional port of the rules and need not match Python results. No backwards compatibility with old saves, seeds or pickles.
-- The server invokes the TS engine. The browser reuses it. **The client simulation must match the server result.**
+- The server invokes the TS engine. The browser reuses it. **The client simulation must match the server result** (accurate simulation on both sides), and finished battles must be **replayable with rewind** (see "Battle engine design requirements").
 - Upgrade the server side to **Python 3**. Don't port the Panda3D client, PyQt4 launcher or old Admin GUI.
 - No Google App Engine. The old launcher repos (`anwlaunch`, `anwrelease`) are dropped.
 
@@ -72,7 +72,18 @@ Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`,
 - **Start positions of a battle come from the global `random`** when the snapshot is made (`Galaxy.setupShipsForBattle`: `random.randint`), and are stored in the snapshot. After that the simulation depends only on the snapshot and its seed (tested).
 - `shipbattle.py` sets `seed = random.Random().random()`.
 - The invariant "client simulation equals server result" is **not verified** for the current code. Python 3 dict order is stable, but `/` on integers changes meaning.
-- TS engine risks: `Math.sin/cos/atan2` can differ between JS engines, so a browser could drift from the Node result over thousands of ticks. Options are custom deterministic trig, or a server-recorded playback. The JSON interface (snapshot in, galaxy effects and log out) is still to be defined.
+- TS engine risks: `Math.sin/cos/atan2` can differ between JS engines (checked against public reports, not tested here), so the engine must use its own trig. The JSON interface (snapshot in, galaxy effects, log and keyframes out) is still to be defined.
+
+## Battle engine design requirements (agreed with the user)
+Goal: the browser and the server simulate a battle with **identical results**, and a stored battle can be **replayed and rewound**.
+- **All engine state is plain data** (typed arrays or plain objects): ships, quadrants, weapons, missiles, drones, assaults, the tick counter and the random generator's state. `saveState()` and `loadState()` must round-trip exactly. The Python engine keeps state in an object graph with hidden parts, which is why it is being rewritten, not translated.
+- **One tick depends only on the saved state**: no globals, no `Math.random`, no dependence on object iteration order. Fixed tick length.
+- **Own deterministic math**: own `sin`, `cos`, `atan2`, `pow`, `exp` (no `Math.*` for these) and an own seeded PRNG using integer operations. Basic `+ - * / sqrt` are exact in JS and WebAssembly. Avoid NaN. Reasons: [JS trig is implementation-defined](https://stackoverflow.com/questions/79944374/should-mathjs-give-the-same-value-for-sin2-5-in-all-browsers-and-in-nodejs); WebAssembly's [NaN bits and relaxed SIMD are not deterministic](https://github.com/WebAssembly/design/blob/main/Nondeterminism.md).
+- **Per battle, the server stores**: the input snapshot and seed (about 6 to 13 KB compressed in the cases measured), keyframes (full state every 200 to 500 ticks), an event log (shots, hits, kills), and a state hash every ~100 ticks plus the final result. Keyframe sizes are an estimate (a few KB to a few tens of KB each for 50 ships, so a few hundred KB typical and about 5 MB for a 40,000-tick battle); measure once the state layout exists.
+- **Rewind** = load the nearest keyframe at or before the target tick and simulate forward. The browser also records keyframes and events while simulating live (design test battles), so rewind works there too.
+- **Desync check**: whenever the browser simulates, it compares its state hash with the stored one. A mismatch means the two sides diverged; fall back to the stored keyframes and flag it.
+- **A position-only recording is a possible lighter replay mode**, not the main design. Measured on the Python engine at 10 frames per second with ships only: 2.8 KB compressed for a 56 s, 6-ship battle and 42 KB for a 120 s, 52-ship battle. Missiles, drones, beams and hits would add to this.
+- **Speed**: the Python 3 engine runs about 4,100 ticks/s with 6 ships, 1,070 with 24 and 295 with 67 (single core, 2,000-tick runs). A full 40,000-tick battle is therefore 10 s to about 2 min. Collision and targeting check every pair of ships each tick, so use a spatial grid. Language: **TypeScript first**; **proposed, not yet agreed**: a one-day benchmark of the hot loop in TypeScript vs Rust compiled to WebAssembly at 100 ships (target 20,000 ticks/s) before committing. The engine core's interface stays small so it could move to Rust later.
 
 ## Python 3 conversion: what was done
 Done with `2to3 -w` (without `-j`: parallel mode hung on this machine) plus these manual fixes. All are covered by the tests unless noted.
