@@ -4,11 +4,14 @@
   "private": true,
   "description": "Runs one battle: request JSON on stdin, response JSON on stdout",
   "type": "module",
-  "bin": {"cosmica-engine": "dist/cli.js"},
+  "bin": {
+    "cosmica-engine": "dist/cli.bundle.mjs"
+  },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && npm run bundle",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=esm --outfile=dist/cli.bundle.mjs --log-level=warning --banner:js=\"import {createRequire} from 'node:module'; const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@cosmica/engine": "*"

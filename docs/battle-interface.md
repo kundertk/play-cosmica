@@ -101,9 +101,12 @@ game, so it needs a decision from the game's designers.
 ## The command (`engine-cli`)
 
 ```
-node engine-cli/dist/cli.js --rules-dir <dir> < request.json > response.json
-node engine-cli/dist/cli.js --rules-file <file> < request.json
+node engine-cli/dist/cli.bundle.mjs --rules-dir <dir> < request.json > response.json
+node engine-cli/dist/cli.bundle.mjs --rules-file <file> < request.json
 ```
+`cli.bundle.mjs` is one self-contained file (about 410 KB, built by esbuild), so the server needs Node but not
+`node_modules`. It starts and answers in about 0.16 s; the unbundled build took about 1.1 s on the Docker bind mount
+because it loads hundreds of small files.
 - `--rules-dir`: the rules file is `<dir>/<rulesVersion>.json`. `--rules-file`: use that file whatever its name
   (its `version` must still match the request).
 - Prints exactly one line of JSON: the response envelope. Exit status 0 whenever a response was written
@@ -129,9 +132,31 @@ six 0.5 s battles finishing in under 2.5 s together, and the worker limit.
 - `src/generated/` (types and the embedded schemas) is **generated** from `schema/` by `npm run gen:types`
   (`scripts/gen-types.mjs`). Edit the schemas, not the generated files.
 - `validateRequest/Result/Rules/Response` (ajv), `checkReferences`, `simulate`, `EngineError`.
+- `src/math/`: the deterministic random numbers and trigonometry (next section).
 - Tests (Vitest) use the Python fixtures: schema validation of every fixture, broken ids found, `simulate` returns a
   schema-valid result, and the command's behavior (10 cases). Run: `scripts/node check` (generate types, build,
   typecheck, test). Passes on Node 26 and Node 24 (`NODE_VERSION=24 scripts/node build` first).
+
+## Deterministic math (`engine/src/math/`)
+
+The browser and the server must compute identical numbers, so the engine never uses `Math.sin`, `cos`, `atan2`,
+`pow`, `exp`, `log`, `hypot`, `Math.random`, `**` or the clock. A test scans `engine/src` and fails on any of them.
+Square root, floor, abs, min, max and `+ - * /` are exact in every engine and are fine.
+
+| Need | Used | Notes |
+|---|---|---|
+| Seeded random numbers | `pure-rand` 8.4.2, xoroshiro128+ (`Rng`) | State is four 32 bit integers (goes into keyframes). `int(lo, hi)` is unbiased; `d100()` is 1 to 100. |
+| `sin`, `cos`, `atan2` | `@stdlib/math-base-special-*` 0.3.1 | Pure JavaScript ports of fdlibm. Checked: no call to an engine-dependent `Math.*` anywhere in their code. |
+| Degrees | `sinDeg`, `cosDeg` (ours, on top of the above) | Game angles are degrees. Exact at multiples of 90; never returns -0. |
+
+- **Versions are pinned** (exact numbers, no `^`). `test/math.test.ts` compares 50 dice rolls, random states and 200 each of
+  `sin`, `cos`, `sinDeg`, `cosDeg` and `atan2` results **bit for bit** with `test/vectors/golden.json`. A library upgrade
+  or a different Node version or browser that changes one bit fails the test, because stored battles have to replay.
+  Regenerate on purpose with `UPDATE_GOLDEN=1 npm test` inside `engine/`. Passes on Node 26 and Node 24 (browsers still
+  to be checked, for example with Playwright).
+- Accuracy against `Math.sin/cos/atan2` is within 2 ulps; results are not identical to them, only to themselves.
+- Python's `round(x, 2)` and integer division have no direct equivalent: the engine will define its own rounding
+  helpers where the rules need them.
 
 ## Not designed yet
 
@@ -139,6 +164,7 @@ six 0.5 s battles finishing in under 2.5 s together, and the worker limit.
   part of the result. Its content depends on the engine's state layout. Plan: a versioned, opaque
   `state` blob per keyframe, and a small typed set of event kinds (shot, hit, destroyed, boarding, ...).
   The result's `finalHash` is empty until the engine provides one.
+- **Checking the golden results in real browsers** (Chrome, Firefox, Safari engines).
 - **Browser stepping API** (`init`, `step`, `saveState`, `loadState`); see AGENTS.md.
 - **Writing the rules file to disk** (`rules/<version>.json`) from the server when the data change.
 - **Versioning:** `protocol` is an integer. Additions that old readers can ignore keep the number;

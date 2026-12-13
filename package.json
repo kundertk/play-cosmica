@@ -2,8 +2,13 @@
   "name": "cosmica",
   "private": true,
   "description": "Cosmica web port: battle engine (TypeScript) and its command line",
-  "workspaces": ["engine", "engine-cli"],
-  "engines": {"node": ">=24"},
+  "workspaces": [
+    "engine",
+    "engine-cli"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "gen:types": "node scripts/gen-types.mjs",
     "build": "npm run build -w engine && npm run build -w engine-cli",
@@ -15,6 +20,7 @@
     "json-schema-to-typescript": "^15.0.0",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.2"
   }
 }

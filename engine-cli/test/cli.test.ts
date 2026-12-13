@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..');
-const cli = join(root, 'engine-cli', 'dist', 'cli.js');
+// the bundle is what gets deployed: one self-contained file, no node_modules needed
+const cli = join(root, 'engine-cli', 'dist', 'cli.bundle.mjs');
 const fixtures = join(root, 'schema', 'fixtures');
 
 function run(input: string, args: string[]) {
@@ -88,5 +89,14 @@ describe('cosmica-engine command', () => {
   it('writes exactly one line of JSON', () => {
     const out = run(JSON.stringify(request('lopsided-with-transports')), ['--rules-file', rulesFile]);
     expect(out.stdout.trim().split('\n')).toHaveLength(1);
+  });
+});
+
+describe('the bundle', () => {
+  it('starts and answers in under a second', () => {
+    const started = Date.now();
+    const out = run(JSON.stringify(request('even-2v2')), ['--rules-file', rulesFile]);
+    expect(out.json.ok).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
