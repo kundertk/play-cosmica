@@ -174,3 +174,4 @@ Square root, floor, abs, min, max and `+ - * /` are exact in every engine and ar
 - **Writing the rules file to disk** (`rules/<version>.json`) from the server when the data change.
 - **Versioning:** `protocol` is an integer. Additions that old readers can ignore keep the number;
   anything else increases it. The Schema files use `additionalProperties: false` so drift is caught.
+- `src/targeting.ts`: when a ship looks for a target (`retargetDue`), which one (`nearestTarget` with hull preferences, `assaultTarget`), its mode (`chooseMode`), which way it turns (`rotationDirection`) and when boarding may start (`mayAssault`). Checked against the real Python `Ship` methods (`engine/test/vectors/targeting.json`). Difference: no target, or finished boarding, gives mode `escape`; Python's assignment was a typo for a comparison.

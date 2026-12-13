@@ -13,3 +13,7 @@ export type { Motion } from './movement.js';
 export { SpatialGrid } from './grid.js';
 export { findContacts, findContactsAllPairs, collideMask } from './collide.js';
 export type { ContactShip, ContactHandlers } from './collide.js';
+export {
+  newRetargetCounter, retargetDue, nearestTarget, assaultTarget, chooseMode, rotationDirection, mayAssault, addAlternateTarget, ESCAPE_STRUCTURE,
+} from './targeting.js';
+export type { Mode, RetargetCounter, TargetCandidate, ModeInput, RotateInput } from './targeting.js';
