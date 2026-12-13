@@ -34,7 +34,18 @@ export const rulesSchema = {
         "impactArmorModifier",
         "maxAccel",
         "maxRotation",
-        "diplomacy"
+        "diplomacy",
+        "shipRank0",
+        "shipRank1",
+        "shipRank2",
+        "shipRank3",
+        "shipRank4",
+        "shipRank5",
+        "shipRank6",
+        "shipRank7",
+        "hardPoints",
+        "droneHardPoints",
+        "weaponComponent"
       ],
       "properties": {
         "intervalValue": {
@@ -55,45 +66,117 @@ export const rulesSchema = {
           "type": "number"
         },
         "rankMods": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "description": "Per rank name (captain and regiment ranks): toHit, retarget, targetLock, kWtoSPfactor, missileSpeed, droneDodge, bonus ..."
         },
         "diplomacy": {
           "type": "object"
+        },
+        "shipRank0": {
+          "type": "string",
+          "description": "Name of captain rank 0, the key into rankMods."
+        },
+        "shipRank1": {
+          "type": "string",
+          "description": "Name of captain rank 1, the key into rankMods."
+        },
+        "shipRank2": {
+          "type": "string",
+          "description": "Name of captain rank 2, the key into rankMods."
+        },
+        "shipRank3": {
+          "type": "string",
+          "description": "Name of captain rank 3, the key into rankMods."
+        },
+        "shipRank4": {
+          "type": "string",
+          "description": "Name of captain rank 4, the key into rankMods."
+        },
+        "shipRank5": {
+          "type": "string",
+          "description": "Name of captain rank 5, the key into rankMods."
+        },
+        "shipRank6": {
+          "type": "string",
+          "description": "Name of captain rank 6, the key into rankMods."
+        },
+        "shipRank7": {
+          "type": "string",
+          "description": "Name of captain rank 7, the key into rankMods."
+        },
+        "hardPoints": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/hardPoints"
+          },
+          "description": "Per ship hull abbreviation: where each weapon sits, key \"<quadrant>-<weapon id>\"."
+        },
+        "droneHardPoints": {
+          "$ref": "#/$defs/hardPoints",
+          "description": "Weapon positions on every drone hull."
+        },
+        "weaponComponent": {
+          "type": "string",
+          "description": "Component id of the generic component that makes up a weapon."
         }
       }
     },
     "components": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/row"
+        "$ref": "#/$defs/component"
       }
     },
     "shipHulls": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/row"
+        "$ref": "#/$defs/hull"
       }
     },
     "droneHulls": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/row"
+        "$ref": "#/$defs/hull"
       }
     },
     "weapons": {
       "type": "object",
       "additionalProperties": {
-        "$ref": "#/$defs/row"
+        "$ref": "#/$defs/weapon"
       }
     }
   },
   "$defs": {
-    "row": {
+    "component": {
       "type": "object",
+      "additionalProperties": false,
       "required": [
         "id",
         "name",
-        "abr"
+        "abr",
+        "maxAmmo",
+        "explosive",
+        "assault",
+        "engine",
+        "rotate",
+        "power",
+        "battery",
+        "repair",
+        "target",
+        "radar",
+        "genSP",
+        "maxSP",
+        "typeAP",
+        "maxAP",
+        "maxHP",
+        "mass",
+        "jamming"
       ],
       "properties": {
         "id": {
@@ -104,7 +187,198 @@ export const rulesSchema = {
         },
         "abr": {
           "type": "string"
+        },
+        "maxAmmo": {
+          "type": "integer"
+        },
+        "explosive": {
+          "type": "integer"
+        },
+        "assault": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "number"
+        },
+        "power": {
+          "type": "number"
+        },
+        "battery": {
+          "type": "number"
+        },
+        "repair": {
+          "type": "number"
+        },
+        "target": {
+          "type": "number"
+        },
+        "radar": {
+          "type": "number"
+        },
+        "genSP": {
+          "type": "number"
+        },
+        "maxSP": {
+          "type": "number"
+        },
+        "typeAP": {
+          "enum": [
+            "",
+            "energy",
+            "impact"
+          ]
+        },
+        "maxAP": {
+          "type": "number"
+        },
+        "maxHP": {
+          "type": "number"
+        },
+        "mass": {
+          "type": "number"
+        },
+        "jamming": {
+          "type": "number"
         }
+      }
+    },
+    "hull": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "abr",
+        "function",
+        "size",
+        "componentNum",
+        "maxISP",
+        "mass"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "abr": {
+          "type": "string"
+        },
+        "function": {
+          "type": "string"
+        },
+        "size": {
+          "enum": [
+            "tiny",
+            "small",
+            "large"
+          ]
+        },
+        "componentNum": {
+          "type": "integer"
+        },
+        "maxISP": {
+          "type": "number"
+        },
+        "mass": {
+          "type": "number"
+        }
+      }
+    },
+    "weapon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "abr",
+        "range",
+        "arc",
+        "damage",
+        "speed",
+        "tracking",
+        "maxLock",
+        "ammo",
+        "maxPower",
+        "ammoHP",
+        "maxCompHP",
+        "numComps",
+        "AMS",
+        "missile",
+        "direct"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "abr": {
+          "type": "string"
+        },
+        "range": {
+          "type": "number"
+        },
+        "arc": {
+          "type": "number"
+        },
+        "damage": {
+          "type": "number"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "tracking": {
+          "type": "number"
+        },
+        "maxLock": {
+          "type": "number"
+        },
+        "ammo": {
+          "type": "integer"
+        },
+        "maxPower": {
+          "type": "number"
+        },
+        "ammoHP": {
+          "type": "number"
+        },
+        "maxCompHP": {
+          "type": "number"
+        },
+        "numComps": {
+          "type": "integer"
+        },
+        "AMS": {
+          "type": "integer"
+        },
+        "missile": {
+          "type": "string"
+        },
+        "direct": {
+          "type": "string"
+        }
+      }
+    },
+    "hardPoints": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "number"
+          }
+        ],
+        "items": false,
+        "description": "[direction in degrees, distance in 1/100 ship units]"
       }
     }
   }

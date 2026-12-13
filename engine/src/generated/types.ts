@@ -15,34 +15,155 @@ reflectiveArmorModifier: number
 impactArmorModifier: number
 maxAccel: number
 maxRotation: number
+/**
+ * Per rank name (captain and regiment ranks): toHit, retarget, targetLock, kWtoSPfactor, missileSpeed, droneDodge, bonus ...
+ */
 rankMods: {
-
+[k: string]: {
+[k: string]: number
+}
 }
 diplomacy: {
 
 }
+/**
+ * Name of captain rank 0, the key into rankMods.
+ */
+shipRank0: string
+/**
+ * Name of captain rank 1, the key into rankMods.
+ */
+shipRank1: string
+/**
+ * Name of captain rank 2, the key into rankMods.
+ */
+shipRank2: string
+/**
+ * Name of captain rank 3, the key into rankMods.
+ */
+shipRank3: string
+/**
+ * Name of captain rank 4, the key into rankMods.
+ */
+shipRank4: string
+/**
+ * Name of captain rank 5, the key into rankMods.
+ */
+shipRank5: string
+/**
+ * Name of captain rank 6, the key into rankMods.
+ */
+shipRank6: string
+/**
+ * Name of captain rank 7, the key into rankMods.
+ */
+shipRank7: string
+/**
+ * Per ship hull abbreviation: where each weapon sits, key "<quadrant>-<weapon id>".
+ */
+hardPoints: {
+[k: string]: HardPoints
+}
+droneHardPoints: HardPoints1
+/**
+ * Component id of the generic component that makes up a weapon.
+ */
+weaponComponent: string
 }
 components: {
-[k: string]: Row
+[k: string]: Component
 }
 shipHulls: {
-[k: string]: Row
+[k: string]: Hull
 }
 droneHulls: {
-[k: string]: Row
+[k: string]: Hull
 }
 weapons: {
-[k: string]: Row
+[k: string]: Weapon
 }
 }
 /**
  * This interface was referenced by `Rules`'s JSON-Schema
- * via the `definition` "row".
+ * via the `definition` "hardPoints".
  */
-export interface Row {
+export interface HardPoints {
+/**
+ * [direction in degrees, distance in 1/100 ship units]
+ */
+[k: string]: never[]
+}
+/**
+ * Weapon positions on every drone hull.
+ */
+export interface HardPoints1 {
+/**
+ * [direction in degrees, distance in 1/100 ship units]
+ */
+[k: string]: never[]
+}
+/**
+ * This interface was referenced by `Rules`'s JSON-Schema
+ * via the `definition` "component".
+ */
+export interface Component {
 id: string
 name: string
 abr: string
+maxAmmo: number
+explosive: number
+assault: number
+engine: number
+rotate: number
+power: number
+battery: number
+repair: number
+target: number
+radar: number
+genSP: number
+maxSP: number
+typeAP: ("" | "energy" | "impact")
+maxAP: number
+maxHP: number
+mass: number
+jamming: number
+}
+/**
+ * This interface was referenced by `Rules`'s JSON-Schema
+ * via the `definition` "hull".
+ */
+export interface Hull {
+id: string
+name: string
+abr: string
+function: string
+size: ("tiny" | "small" | "large")
+componentNum: number
+maxISP: number
+mass: number
+}
+/**
+ * This interface was referenced by `Rules`'s JSON-Schema
+ * via the `definition` "weapon".
+ */
+export interface Weapon {
+id: string
+name: string
+abr: string
+range: number
+arc: number
+damage: number
+speed: number
+tracking: number
+maxLock: number
+ammo: number
+maxPower: number
+ammoHP: number
+maxCompHP: number
+numComps: number
+AMS: number
+missile: string
+direct: string
 }
 
 /**

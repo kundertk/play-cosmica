@@ -1723,6 +1723,24 @@
    }
   },
   "droneAccel": 5.0,
+  "droneHardPoints": {
+   "fore-1": [
+    0,
+    0
+   ],
+   "fore-2": [
+    90,
+    5
+   ],
+   "fore-3": [
+    180,
+    5
+   ],
+   "fore-4": [
+    270,
+    5
+   ]
+  },
   "droneRotation": 60.0,
   "hardPoints": {
    "BAS": {
@@ -3741,7 +3759,7 @@
    "size": "large"
   }
  },
- "version": "d1e53c91e4b26e73",
+ "version": "536f220a1edad0fb",
  "weapons": {
   "1": {
    "AMS": 0,

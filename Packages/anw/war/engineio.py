@@ -21,6 +21,7 @@ import json
 import subprocess
 
 from anw.func import globals, funcs
+from anw.war import shiphulldata
 
 PROTOCOL = 1
 
@@ -75,9 +76,11 @@ def _table(objects):
 
 def build_rules(galaxy):
     """The rules file: everything the engine needs that is the same for every battle."""
+    constants = dict((name, getattr(globals, name)) for name in RULE_CONSTANT_NAMES)
+    constants['droneHardPoints'] = shiphulldata.DroneHullData({'abr': 'DRN'}).hardPoints   # fixed in the class, not in globals
     rules = {
         'protocol': PROTOCOL,
-        'constants': jsonable(dict((name, getattr(globals, name)) for name in RULE_CONSTANT_NAMES)),
+        'constants': jsonable(constants),
         'components': _table(galaxy.componentdata),
         'shipHulls': _table(galaxy.shiphulldata),
         'droneHulls': _table(galaxy.dronehulldata),
