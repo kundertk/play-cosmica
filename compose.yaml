@@ -20,3 +20,15 @@ services:
     volumes:
       - .:/app
     working_dir: /app
+
+  # The battle engine (TypeScript). Node 26; use `NODE_VERSION=24` to build the 24 image.
+  node:
+    profiles: ["node"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.node
+      args:
+        NODE_VERSION: ${NODE_VERSION:-26}
+    volumes:
+      - .:/app
+    working_dir: /app

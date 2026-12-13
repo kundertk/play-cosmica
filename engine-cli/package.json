@@ -1,0 +1,16 @@
+{
+  "name": "@cosmica/engine-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Runs one battle: request JSON on stdin, response JSON on stdout",
+  "type": "module",
+  "bin": {"cosmica-engine": "dist/cli.js"},
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cosmica/engine": "*"
+  }
+}

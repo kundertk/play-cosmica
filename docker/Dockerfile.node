@@ -1,0 +1,6 @@
+# Node environment for the battle engine (TypeScript). Node 26 is the Active LTS.
+# Build with --build-arg NODE_VERSION=24 to test on the maintenance LTS.
+ARG NODE_VERSION=26
+FROM node:${NODE_VERSION}-slim
+WORKDIR /app
+CMD ["node", "--version"]

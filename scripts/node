@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run engine commands in the Node Docker service.
+# Usage: scripts/node <build|shell|run|install|test|check> [args]
+#   NODE_VERSION=24 scripts/node build   builds the image for Node 24 (default 26)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dc() { docker compose --profile node "$@"; }
+
+case "${1:-}" in
+  build)   dc build node ;;
+  shell)   dc run --rm node bash ;;
+  run)     shift; dc run --rm node "$@" ;;          # e.g. scripts/node run node engine-cli/dist/cli.js
+  install) dc run --rm node npm install ;;
+  check)   dc run --rm node npm run check ;;        # typecheck + build + tests
+  test)    shift; dc run --rm node npm test -- "$@" ;;
+  *)
+    echo "Usage: $0 <build|shell|run|install|test|check> [args]" >&2
+    echo "  build    build the Node image (NODE_VERSION=24 for Node 24)" >&2
+    echo "  install  npm install in the repo (creates node_modules)" >&2
+    echo "  check    typecheck, build and run all engine tests" >&2
+    echo "  test     run the tests only" >&2
+    echo "  run      run any command, e.g. run node --version" >&2
+    echo "  shell    open bash in the container" >&2
+    exit 1 ;;
+esac

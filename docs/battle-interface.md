@@ -1,6 +1,6 @@
 # Battle engine interface (protocol 1)
 
-Status: designed and tested on the Python side. The Node engine does not exist yet.
+Status: the interface is implemented on both sides and tested. The engine behind it is a **skeleton**: it validates the request and returns every ship alive after 0 ticks. The rules of battle are still to be written.
 The JSON Schema files in `schema/` are the contract; this document explains them.
 
 ## Who talks to whom
@@ -14,7 +14,7 @@ Python game server --(request JSON on stdin)--> Node engine process --(response 
 - One Node process per battle. A round with many battles starts them in parallel.
 - The same engine package also runs in the browser (in a Web Worker). That use is not covered
   here: it takes the same request and `rules` and steps the battle itself.
-- The Python side lives in `Packages/anw/war/engineio.py`.
+- The Python side lives in `Packages/anw/war/engineio.py`. The engine is `engine/` (pure TypeScript) and the command is `engine-cli/`.
 
 ## Files
 
@@ -98,14 +98,48 @@ game, so it needs a decision from the game's designers.
   identical whether the old simulator updated it in-process or the result went through JSON and
   `apply_result`. Breaking `apply_result` on purpose makes these tests fail.
 
+## The command (`engine-cli`)
+
+```
+node engine-cli/dist/cli.js --rules-dir <dir> < request.json > response.json
+node engine-cli/dist/cli.js --rules-file <file> < request.json
+```
+- `--rules-dir`: the rules file is `<dir>/<rulesVersion>.json`. `--rules-file`: use that file whatever its name
+  (its `version` must still match the request).
+- Prints exactly one line of JSON: the response envelope. Exit status 0 whenever a response was written
+  (also for `{"ok": false}`), 2 for bad usage (no rules option), 1 for a crash.
+- Checks, in order: JSON syntax, protocol number, request schema, rules file readable and valid and of the
+  right version, every id in the request points at something (`checkReferences`), then simulates, then
+  validates its own result against the schema before printing it.
+
+## Starting it from Python
+
+`engineio.run_engine(request, command, timeout)` starts one process, sends the request on stdin and returns
+`(result, stats)`, or raises `EngineFailed(code, message)` (the engine's error codes plus `processFailed`,
+`badResponse` and `timeout`). `engineio.run_engines(requests, command, workers)` runs several battles at once, at
+most `workers` processes at a time, and returns a dict battle id to `(result, stats)` or the `EngineFailed`; one
+failing battle does not stop the others. `command` may be a function of the request. Tested with a stand-in
+command (`tests/fake_engine.py`): good answer, error answer, crash, non-JSON output, missing command, timeout,
+six 0.5 s battles finishing in under 2.5 s together, and the worker limit.
+
+## Engine package (`engine/`)
+
+- Pure TypeScript: the build config has no Node or DOM types, so a file, network or DOM call in `engine/src`
+  does not compile. Runs unchanged in Node and in a browser worker.
+- `src/generated/` (types and the embedded schemas) is **generated** from `schema/` by `npm run gen:types`
+  (`scripts/gen-types.mjs`). Edit the schemas, not the generated files.
+- `validateRequest/Result/Rules/Response` (ajv), `checkReferences`, `simulate`, `EngineError`.
+- Tests (Vitest) use the Python fixtures: schema validation of every fixture, broken ids found, `simulate` returns a
+  schema-valid result, and the command's behavior (10 cases). Run: `scripts/node check` (generate types, build,
+  typecheck, test). Passes on Node 26 and Node 24 (`NODE_VERSION=24 scripts/node build` first).
+
 ## Not designed yet
 
 - **Keyframes, events, state hashes.** The recording is written to a file by the engine and is not
   part of the result. Its content depends on the engine's state layout. Plan: a versioned, opaque
   `state` blob per keyframe, and a small typed set of event kinds (shot, hit, destroyed, boarding, ...).
   The result's `finalHash` is empty until the engine provides one.
-- **How the command is started** (`node engine-cli/dist/cli.js --rules-dir rules < request.json`)
-  and how Python collects results from several parallel processes.
 - **Browser stepping API** (`init`, `step`, `saveState`, `loadState`); see AGENTS.md.
+- **Writing the rules file to disk** (`rules/<version>.json`) from the server when the data change.
 - **Versioning:** `protocol` is an integer. Additions that old readers can ignore keep the number;
   anything else increases it. The Schema files use `additionalProperties: false` so drift is caught.

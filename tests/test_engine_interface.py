@@ -377,3 +377,79 @@ class TestResponseEnvelope(object):
     def test_unknown_error_code_is_rejected(self):
         with pytest.raises(jsonschema.ValidationError):
             validate({'ok': False, 'error': {'code': 'oops', 'message': 'x'}}, 'engine-response')
+
+
+FAKE_ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fake_engine.py')
+
+
+def fake(mode):
+    import sys
+    return [sys.executable, FAKE_ENGINE, mode]
+
+
+class TestRunningTheEngine(object):
+    """The server starts one engine process per battle (here a stand-in for the Node command)."""
+
+    @pytest.fixture
+    def request_json(self):
+        return fixture('even-2v2.request.json')
+
+    def test_a_good_answer_is_returned_as_result_and_stats(self, request_json):
+        result, stats = engineio.run_engine(request_json, fake('ok'))
+        validate(result, 'battle-result')
+        assert result['battleId'] == request_json['battle']['id'] and stats['ticks'] == 0
+
+    def test_an_error_answer_raises_with_its_code(self, request_json):
+        with pytest.raises(engineio.EngineFailed) as raised:
+            engineio.run_engine(request_json, fake('error'))
+        assert raised.value.code == 'badRequest' and raised.value.message == 'no ships'
+
+    def test_a_crash_raises_processFailed(self, request_json):
+        with pytest.raises(engineio.EngineFailed) as raised:
+            engineio.run_engine(request_json, fake('crash'))
+        assert raised.value.code == 'processFailed' and 'boom' in raised.value.message
+
+    def test_output_that_is_not_json_raises_badResponse(self, request_json):
+        with pytest.raises(engineio.EngineFailed) as raised:
+            engineio.run_engine(request_json, fake('garbage'))
+        assert raised.value.code == 'badResponse'
+
+    def test_a_command_that_does_not_exist_raises_processFailed(self, request_json):
+        with pytest.raises(engineio.EngineFailed) as raised:
+            engineio.run_engine(request_json, ['/no/such/command'])
+        assert raised.value.code == 'processFailed'
+
+    def test_a_hung_engine_is_stopped_after_the_timeout(self, request_json):
+        with pytest.raises(engineio.EngineFailed) as raised:
+            engineio.run_engine(request_json, fake('hang'), timeout=1)
+        assert raised.value.code == 'timeout'
+
+    def test_several_battles_run_at_the_same_time(self, request_json):
+        import time
+        requests = []
+        for number in range(6):
+            r = copy.deepcopy(request_json)
+            r['battle']['id'] = str(number + 1)
+            requests.append(r)
+        started = time.time()
+        outcomes = engineio.run_engines(requests, fake('slow'), workers=6)
+        elapsed = time.time() - started
+        assert sorted(outcomes) == ['1', '2', '3', '4', '5', '6']
+        assert all(isinstance(o, tuple) for o in outcomes.values())
+        assert elapsed < 2.5       # six 0.5 s battles one after another would take 3 s or more
+
+    def test_worker_limit_is_respected(self, request_json):
+        import time
+        requests = [copy.deepcopy(request_json) for _ in range(4)]
+        for number, r in enumerate(requests):
+            r['battle']['id'] = str(number + 1)
+        started = time.time()
+        engineio.run_engines(requests, fake('slow'), workers=1)
+        assert time.time() - started >= 2.0     # four 0.5 s battles, one at a time
+
+    def test_one_failing_battle_does_not_stop_the_others(self, request_json):
+        good, bad = copy.deepcopy(request_json), copy.deepcopy(request_json)
+        good['battle']['id'], bad['battle']['id'] = 'good', 'bad'
+        outcomes = engineio.run_engines([good, bad], lambda r: fake('ok' if r['battle']['id'] == 'good' else 'error'))
+        assert isinstance(outcomes['good'], tuple)
+        assert isinstance(outcomes['bad'], engineio.EngineFailed) and outcomes['bad'].code == 'badRequest'

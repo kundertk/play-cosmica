@@ -15,8 +15,10 @@
 # Everything here is plain data (dict, list, str, int, float, bool, None) so it can be
 # written as JSON.
 # ---------------------------------------------------------------------------
+import concurrent.futures
 import hashlib
 import json
+import subprocess
 
 from anw.func import globals, funcs
 
@@ -294,3 +296,60 @@ def _destroy_regiments_on_transport(galaxy, battle, transport):
             if destroyed >= count:
                 galaxy.mailRegimentsLostInTransport(transport.empireID, body)
                 return
+
+
+# ---------------------------------------------------------------------------
+# Running the engine as a child process (one process per battle)
+# ---------------------------------------------------------------------------
+class EngineFailed(Exception):
+    """The engine answered with an error, or did not answer. The galaxy has not been changed;
+    the caller may retry. `code` is one of the schema's error codes, or 'processFailed' /
+    'badResponse' / 'timeout' when the engine process itself misbehaved."""
+
+    def __init__(self, code, message):
+        Exception.__init__(self, '%s: %s' % (code, message))
+        self.code = code
+        self.message = message
+
+
+def run_engine(request, command, timeout=600):
+    """Run the engine for one battle. `command` is the argument list, for example
+    ['node', 'engine-cli/dist/cli.js', '--rules-dir', 'rules']. Returns (result, stats).
+    Raises EngineFailed."""
+    try:
+        done = subprocess.run(command, input=json.dumps(request), stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, universal_newlines=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        raise EngineFailed('timeout', 'engine did not finish within %s seconds' % timeout)
+    except OSError as e:
+        raise EngineFailed('processFailed', 'cannot start %r: %s' % (command[0], e))
+    if done.returncode != 0:
+        raise EngineFailed('processFailed', 'exit status %d: %s' % (done.returncode, done.stderr.strip()[:500]))
+    try:
+        response = json.loads(done.stdout)
+        ok = response['ok']
+    except (ValueError, KeyError, TypeError):
+        raise EngineFailed('badResponse', 'engine output is not a response: %r' % done.stdout[:200])
+    if not ok:
+        error = response.get('error', {})
+        raise EngineFailed(error.get('code', 'engineError'), error.get('message', ''))
+    return response['result'], response.get('stats', {})
+
+
+def run_engines(requests, command, workers=4, timeout=600):
+    """Run several battles at the same time, at most `workers` processes at once.
+    `requests` is a list of requests. `command` is the argument list, or a function that takes a
+    request and returns one (the tests use that to give one battle a different engine).
+    Returns a dict battle id -> (result, stats) or the
+    EngineFailed that battle ended with. One failing battle does not stop the others."""
+    outcomes = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = dict((pool.submit(run_engine, request, command(request) if callable(command) else command,
+                                    timeout), request['battle']['id'])
+                       for request in requests)
+        for future in concurrent.futures.as_completed(futures):
+            try:
+                outcomes[futures[future]] = future.result()
+            except EngineFailed as e:
+                outcomes[futures[future]] = e
+    return outcomes
