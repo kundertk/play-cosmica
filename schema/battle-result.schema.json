@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cosmica.example/schema/battle-result.schema.json",
+  "title": "Battle result",
+  "description": "What the engine returns for one battle: the effects the game server applies to the galaxy, plus the battle log. Keyframes and events for replay are written separately (see docs/battle-interface.md).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "battleId", "ticks", "endedBy", "log", "ships", "captains", "finalHash"],
+  "properties": {
+    "protocol": {"const": 1},
+    "battleId": {"type": "string"},
+    "ticks": {"type": "integer", "minimum": 0, "description": "Ticks simulated."},
+    "endedBy": {"enum": ["allEmpiresDone", "maxTicks"]},
+    "log": {"type": "array", "items": {"type": "string"}, "description": "Battle log lines. The server mails them to every empire involved."},
+    "ships": {
+      "type": "object",
+      "description": "One entry per ship in the request.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alive", "takenOverBy", "currentISP"],
+        "properties": {
+          "alive": {"type": "boolean"},
+          "takenOverBy": {"type": "string", "description": "Empire id that captured the ship by boarding, or an empty string."},
+          "currentISP": {"type": "number", "minimum": 0},
+          "missingComponents": {
+            "type": "object",
+            "propertyNames": {"enum": ["fore", "aft", "port", "star"]},
+            "additionalProperties": {"type": "array", "items": {"type": "string"}},
+            "description": "All component ids, per quadrant, that are gone after the battle (earlier losses included)."
+          }
+        }
+      }
+    },
+    "captains": {
+      "type": "object",
+      "description": "Experience after the battle, by captain id.",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["experience"],
+        "properties": {"experience": {"type": "number", "minimum": 0}}
+      }
+    },
+    "finalHash": {"type": "string", "description": "Hash of the engine state at the end; empty when the engine does not provide one."}
+  }
+}

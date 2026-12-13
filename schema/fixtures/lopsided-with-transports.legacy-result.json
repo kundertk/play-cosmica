@@ -1,0 +1,130 @@
+{
+ "battleId": "1",
+ "captains": {
+  "223": {
+   "experience": 284.0
+  },
+  "224": {
+   "experience": 124.0
+  },
+  "225": {
+   "experience": 0.0
+  },
+  "226": {
+   "experience": 96.0
+  },
+  "227": {
+   "experience": 112.0
+  },
+  "228": {
+   "experience": 200.0
+  }
+ },
+ "endedBy": "allEmpiresDone",
+ "finalHash": "",
+ "log": [
+  "SHIP BATTLE 1 SUMMARY: Round:6, On: Ubi Seed:(0.300000000)",
+  "===========================================================",
+  "SHIP:HCO12-HCO1-HCO-1-228 DESTROYED, Count:1270",
+  "SHIP:HCO12-HCO1-HCO-1-227 DESTROYED, Count:1650",
+  "SHIP:HCO2-HCO11-Neutral Defender C-226 DESTROYED, Count:2128"
+ ],
+ "protocol": 1,
+ "ships": {
+  "223": {
+   "alive": true,
+   "currentISP": 20000.0,
+   "takenOverBy": ""
+  },
+  "224": {
+   "alive": true,
+   "currentISP": 20000.0,
+   "missingComponents": {
+    "fore": [
+     "1"
+    ],
+    "port": [
+     "1",
+     "2",
+     "3"
+    ]
+   },
+   "takenOverBy": ""
+  },
+  "225": {
+   "alive": true,
+   "currentISP": 20000.0,
+   "takenOverBy": ""
+  },
+  "226": {
+   "alive": false,
+   "currentISP": 300.0,
+   "missingComponents": {
+    "port": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   },
+   "takenOverBy": ""
+  },
+  "227": {
+   "alive": false,
+   "currentISP": 400.0,
+   "missingComponents": {
+    "aft": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ],
+    "fore": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   },
+   "takenOverBy": ""
+  },
+  "228": {
+   "alive": false,
+   "currentISP": 400.0,
+   "missingComponents": {
+    "fore": [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8",
+     "9",
+     "10"
+    ]
+   },
+   "takenOverBy": ""
+  }
+ },
+ "ticks": 2407
+}

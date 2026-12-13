@@ -56,8 +56,10 @@ def run_battle(galaxy, battle, max_ticks=None):
     mode = shipsimulator.ShipSimulator(app.game, battle, False, galaxy)
     if max_ticks is not None:
         mode.maxCount = max_ticks
+    ticks = 0
     while mode.update(game_globals.intervalValue) != 0:
-        pass
+        ticks += 1
+    mode.loopTicks = ticks          # calls to update(); `mode.count` is jumped to its maximum on early ends
     return mode
 
 

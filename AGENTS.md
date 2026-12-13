@@ -91,7 +91,7 @@ Three separate interfaces; only the first two are designed now.
 2. **Engine to storage and browser**: keyframes, event log and state hashes (see the design requirements above). The keyframe `state` is a versioned opaque blob; events use a small typed set of kinds. Contents are filled in while building the engine.
 3. **Python server to browser (web API)**: game state, orders, login. Later and separate; the browser never uses interfaces 1 or 2 directly.
 
-Layout (proposed, nothing created yet):
+Layout (only `schema/` exists so far; `schema/` and the Python side are described in `docs/battle-interface.md`):
 ```
 engine/        pure TypeScript engine and its tests (Vitest). No file, network, DOM or Node-only calls.
 engine-cli/    Node entry point: JSON snapshot on stdin, JSON result on stdout
@@ -102,6 +102,8 @@ web/           the frontend (later); runs the engine in a Web Worker
 - **JSON Schema is the source of truth.** TypeScript types are generated from it and Python validates against the same files.
 - **Rules data** (components, hulls, weapons, drone hulls) is one versioned JSON file, loaded once by Node and the browser; each snapshot names the version it needs, so an old battle replays under the rules it was fought with.
 - Node: this machine has Node 17.8, which is old. Run the engine in a Node 20 or 22 Docker service (like `py3`).
+- **Done (Python side of interface 1)**: `Packages/anw/war/engineio.py` (`build_rules`, `build_request`, `result_from_simulator`, `apply_result`), JSON Schemas in `schema/` (rules, request, result, response envelope), fixtures from real battles in `schema/fixtures/` (regenerate with `scripts/py3 run python scripts/make_battle_fixtures.py`), and 47 tests in `tests/test_engine_interface.py`. The legacy simulator stands in for the Node engine; applying its result through JSON leaves the galaxy identical to the old in-process update (four scenarios, including transports and component losses). Not done: the Node engine, the CLI, parallel process handling, keyframe/event/hash formats.
+- **Facts found while designing it** (all from reading `shipsimulator.py` and `ship.py`): at the start of every battle each quadrant is rebuilt with full shields, armor, component hit points and ammunition, so only *which components still exist* and the ship's `currentISP` carry over between battles. After a battle the old code copied the quadrants back to the galaxy ship but **never `currentISP`**, so structure damage was forgotten; kept as is behind `engineio.APPLY_STRUCTURE_DAMAGE = False` (needs a game design decision). Transports are temporary ships built per battle from regiments in flight (`createTransportsForBattle`, design id `'12'`); destroyed ones kill up to 10 exposed regiments each, which the server handles (the engine only reports `alive`). `ShipSimulator.count` is jumped to `maxCount` when a side runs out of targets, so it cannot tell how long a battle ran.
 - Open and deferred: frontend framework and bundler, the web API, Rust/WebAssembly for the engine core (the API above is small enough to swap later).
 
 ## Python 3 conversion: what was done
@@ -123,7 +125,7 @@ Players need to be told when a round ends. This is a later item, not part of the
 The Python 3 server and a test suite exist; no web API or frontend yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
 
 Next steps:
-1. (Done) Convert to Python 3: `Server/main.py` runs on Python 3, answers XML-RPC, and 415 tests pass.
+1. (Done) Convert to Python 3: `Server/main.py` runs on Python 3, answers XML-RPC, and 462 tests pass.
 2. Define the JSON API and the battle snapshot/result schema.
 3. Build the TS battle engine with rule tests (see the test strategy in `docs/anw-era-notes.md`).
 4. Build the web frontend in slices, starting with the galaxy map.
@@ -135,7 +137,7 @@ Python 2.7 service `legacy` (`docker/Dockerfile.legacy`, wrapper `scripts/legacy
 - Panda3D 1.10.2 has no Linux wheel for Python 2.7, so the legacy image uses 1.10.6.
 
 ## Tests
-`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/py3 test tests` (415 tests, about 35 s on Python 3). They were recorded on Python 2.7 and written in a Python 2/3 compatible style (`from __future__ import print_function, division`, `tests/helpers.py` for str/bytes). A few expectations changed with the Python 3 port (listed under "Python 3 conversion"); the original versions are at tag `py2-baseline`.
+`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/py3 test tests` (462 tests, about 45 s on Python 3). They were recorded on Python 2.7 and written in a Python 2/3 compatible style (`from __future__ import print_function, division`, `tests/helpers.py` for str/bytes). A few expectations changed with the Python 3 port (listed under "Python 3 conversion"); the original versions are at tag `py2-baseline`.
 - `test_funcs.py`: `anw.func.funcs` (geometry, sorting, counting, compression, weapon arc). Tests marked INTEGER DIVISION pin Python 2 `/` behavior (`getTransportsRequired`, `getPurchaseNumFromFunds`). I checked by mutation that they fail if those divisions become true division.
 - `test_storedata.py`: pickle save/load round trips and error returns.
 - `test_galaxy_generation.py`: generates four small maps and checks counts (empires, systems, round), AI flags, ownership, designs and the CSV data counts (69 components, 21 hulls, 9 drone hulls, 51 weapons, 30 regiments, 42 industries).

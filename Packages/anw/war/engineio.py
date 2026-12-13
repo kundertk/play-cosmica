@@ -1,0 +1,296 @@
+# ---------------------------------------------------------------------------
+# Cosmica - All rights reserved by NeuroJump Trademark 2018
+# engineio.py
+# ---------------------------------------------------------------------------
+# The interface between the Python game server and the battle engine
+# (see docs/battle-interface.md and the JSON Schema files in schema/).
+#
+#   build_rules(...)          -> rules file (components, hulls, weapons, constants)
+#   build_request(...)        -> what the server sends the engine for one battle
+#   result_from_simulator(..) -> a result in the new format, from the LEGACY Python simulator
+#                                (the reference implementation until the Node engine exists)
+#   apply_result(...)         -> applies an engine result to the galaxy (the work the old
+#                                ShipSimulator.updateMyGalaxy did)
+#
+# Everything here is plain data (dict, list, str, int, float, bool, None) so it can be
+# written as JSON.
+# ---------------------------------------------------------------------------
+import hashlib
+import json
+
+from anw.func import globals, funcs
+
+PROTOCOL = 1
+
+# Default options sent to the engine.
+DEFAULT_OPTIONS = {
+    'maxTicks': 40000,        # same limit as ShipSimulator.maxCount
+    'keyframeInterval': 300,  # ticks between saved states (0 = none)
+    'hashInterval': 100,      # ticks between state hashes (0 = none)
+    'record': False,          # write keyframes and events (the engine decides where)
+}
+
+# Names in anw.func.globals that the battle rules use. They are copied into the rules file.
+RULE_CONSTANT_NAMES = [
+    'intervalValue', 'rankMods', 'shipRank0', 'shipRank1', 'shipRank2', 'shipRank3', 'shipRank4',
+    'shipRank5', 'shipRank6', 'shipRank7', 'reflectiveArmorModifier', 'impactArmorModifier',
+    'targetPreference', 'quadAngles', 'midQuadDistance', 'maxRotation', 'maxAccel',
+    'battlemapQuadSize', 'battlemapQuadrants', 'weaponLimitations', 'componentLimitations',
+    'weaponComponent', 'missileHitDroneMultiplier', 'hardPoints', 'droneRotation', 'droneAccel',
+    'alternateTargetRadius', 'diplomacy', 'armyRank0', 'armyRank1', 'armyRank2', 'armyRank3',
+    'armyRank4',
+]
+
+# Fields of the data tables that cost, description or tech tree handling use but the engine does not.
+_NOT_FOR_ENGINE = ('description', 'techReq', 'costCR', 'costAL', 'costEC', 'costIA')
+
+
+def jsonable(value):
+    """Convert to plain JSON types: dict keys become strings, tuples become lists."""
+    if isinstance(value, dict):
+        return dict((str(k), jsonable(v)) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return [jsonable(v) for v in value]
+    if isinstance(value, bool) or value is None or isinstance(value, (int, float, str)):
+        return value
+    raise TypeError('cannot convert %r to JSON' % (value,))
+
+
+def canonical_json(value):
+    """The one text form used for hashing: sorted keys, no spaces."""
+    return json.dumps(value, sort_keys=True, separators=(',', ':'))
+
+
+def _table(objects):
+    rows = {}
+    for key, obj in objects.items():
+        row = obj.getMyInfoAsDict()
+        for name in _NOT_FOR_ENGINE:
+            row.pop(name, None)
+        rows[str(key)] = jsonable(row)
+    return rows
+
+
+def build_rules(galaxy):
+    """The rules file: everything the engine needs that is the same for every battle."""
+    rules = {
+        'protocol': PROTOCOL,
+        'constants': jsonable(dict((name, getattr(globals, name)) for name in RULE_CONSTANT_NAMES)),
+        'components': _table(galaxy.componentdata),
+        'shipHulls': _table(galaxy.shiphulldata),
+        'droneHulls': _table(galaxy.dronehulldata),
+        'weapons': _table(galaxy.weapondata),
+    }
+    rules['version'] = rules_version(rules)
+    return rules
+
+
+def rules_version(rules):
+    """A short fingerprint of the rules content (the 'version' field itself is left out)."""
+    content = dict((k, v) for k, v in rules.items() if k != 'version')
+    return hashlib.sha256(canonical_json(content).encode('utf-8')).hexdigest()[:16]
+
+
+def seed_to_int(seed):
+    """ShipBattle.seed is a float in [0, 1); the engine takes an unsigned 32 bit integer."""
+    if isinstance(seed, int):
+        return seed & 0xFFFFFFFF
+    return int(seed * 4294967296.0) & 0xFFFFFFFF
+
+
+def _sorted_ids(ids):
+    return funcs.sortStringList(list(ids))
+
+
+def _design(design_info):
+    """A ship or drone design in primary data only (no derived totals)."""
+    quads = {}
+    for position, quad in design_info['quads'].items():
+        components = []
+        for component_id in _sorted_ids(quad['components'].keys()):
+            component = quad['components'][component_id]
+            row = {'id': component['id'], 'type': component['type']}
+            if component['weaponID'] != '':
+                row['weaponId'] = component['weaponID']
+            components.append(row)
+        weapons = []
+        for weapon_id in _sorted_ids(quad['weapons'].keys()):
+            weapon = quad['weapons'][weapon_id]
+            row = {'id': weapon['id'], 'type': weapon['type'], 'facing': float(weapon['facing'])}
+            if weapon['droneID'] != '':
+                row['droneDesignId'] = weapon['droneID']
+            weapons.append(row)
+        quads[position] = {'components': components, 'weapons': weapons}
+    return {'id': design_info['id'], 'name': design_info['name'],
+            'hullId': design_info['shipHullID'], 'quads': quads}
+
+
+def _missing_components(ship_info, design_info):
+    """Component ids a ship has lost compared with its design (destroyed in earlier battles)."""
+    missing = {}
+    for position, design_quad in design_info['quads'].items():
+        have = set(ship_info['quads'][position]['components'].keys())
+        lost = [cid for cid in _sorted_ids(design_quad['components'].keys()) if cid not in have]
+        if lost:
+            missing[position] = lost
+    return missing
+
+
+def build_request(battle, rules_version_name, options=None):
+    """The request for one battle: snapshot + rules version + options.
+    `battle` is a war.shipbattle.ShipBattle."""
+    merged = dict(DEFAULT_OPTIONS)
+    merged.update(options or {})
+    empires = {}
+    for empire_id, empire in battle.empiresDict.items():
+        empires[empire_id] = {
+            'id': empire_id, 'name': empire['name'], 'color1': empire['color1'], 'color2': empire['color2'],
+            'shipDesigns': dict((did, _design(d)) for did, d in empire['shipDesigns'].items()),
+            'droneDesigns': dict((did, _design(d)) for did, d in empire['droneDesigns'].items()),
+        }
+    ships = {}
+    for ship_id, ship in battle.shipsDict.items():
+        design_info = battle.empiresDict[ship['empireID']]['shipDesigns'][ship['designID']]
+        row = {'id': ship['id'], 'name': ship['name'], 'designId': ship['designID'],
+               'captainId': ship['captainID'], 'empireId': ship['empireID'],
+               'fromSystem': ship['fromSystem'], 'isTransport': bool(ship['isTransport']),
+               'currentISP': float(ship['currentISP']),
+               'x': float(ship['posX']), 'y': float(ship['posY']), 'facing': float(ship['facing']),
+               'targets': list(ship['targets'])}
+        missing = _missing_components(ship, design_info)
+        if missing:
+            row['missingComponents'] = missing
+        ships[ship_id] = row
+    captains = {}
+    for captain_id, captain in battle.captainsDict.items():
+        captains[captain_id] = {'id': captain['id'], 'name': captain['name'],
+                                'empireId': captain['empireID'], 'experience': float(captain['experience'])}
+    return {
+        'protocol': PROTOCOL,
+        'rulesVersion': rules_version_name,
+        'options': merged,
+        'battle': {
+            'id': battle.id, 'round': battle.round, 'systemId': battle.systemID,
+            'systemName': battle.systemName, 'seed': seed_to_int(battle.seed),
+            'empires': empires, 'ships': ships, 'captains': captains,
+        },
+    }
+
+
+def result_from_simulator(mode, battle, ticks, max_ticks):
+    """Build a result in the new format from a FINISHED legacy `ShipSimulator`.
+    Used as the reference until the Node engine exists. `ticks` is how many times the caller
+    called `mode.update` (the simulator's own `count` is set to its maximum when a side runs out
+    of targets, so it cannot tell how long the battle really was). `mode.updateMyGalaxy` should
+    not have changed the galaxy (run the simulator with it disabled) if the result is applied
+    afterwards."""
+    ships = {}
+    captains = {}
+    for ship_id in battle.shipsDict:
+        sim_ship = mode.ships[ship_id]
+        design_info = battle.empiresDict[battle.shipsDict[ship_id]['empireID']]['shipDesigns'][
+            battle.shipsDict[ship_id]['designID']]
+        missing = {}
+        for position, design_quad in design_info['quads'].items():
+            have = set(sim_ship.quads[position].components.keys())
+            lost = [cid for cid in _sorted_ids(design_quad['components'].keys()) if cid not in have]
+            if lost:
+                missing[position] = lost
+        row = {'alive': bool(sim_ship.alive), 'takenOverBy': sim_ship.takenOverByEmpire,
+               'currentISP': float(sim_ship.currentISP)}
+        if missing:
+            row['missingComponents'] = missing
+        ships[ship_id] = row
+        captains[sim_ship.captainID] = {'experience': float(sim_ship.myCaptain.experience)}
+    return {
+        'protocol': PROTOCOL,
+        'battleId': battle.id,
+        'ticks': int(ticks),
+        'endedBy': 'maxTicks' if ticks >= max_ticks else 'allEmpiresDone',
+        'log': list(mode.resultList),
+        'ships': ships,
+        'captains': captains,
+        'finalHash': '',
+    }
+
+
+# Whether surviving ships keep the structure damage (currentISP) they took. The old code never
+# copied it back to the galaxy ship (only the quadrants), so damage to the hull's internal
+# structure was forgotten after a battle. Kept as it was; flip to True to make it persist.
+APPLY_STRUCTURE_DAMAGE = False
+
+
+def apply_result(galaxy, battle, result):
+    """Apply an engine result to the galaxy: remove destroyed ships, keep lost components,
+    set captain experience, hand over captured ships, destroy regiments on destroyed transports
+    and mail the battle log to every empire involved. Mirrors the old ShipSimulator.updateMyGalaxy."""
+    if result.get('protocol') != PROTOCOL:
+        raise ValueError('unsupported protocol %r' % (result.get('protocol'),))
+    if result.get('battleId') != battle.id:
+        raise ValueError('result is for battle %r, not %r' % (result.get('battleId'), battle.id))
+
+    ships = result['ships']
+    # first pass: mark destroyed ships (as updateShipsInGalaxy did)
+    for ship_id, row in ships.items():
+        if ship_id in galaxy.ships and not row['alive']:
+            galaxy.ships[ship_id].alive = 0
+
+    for ship_id in _sorted_ids(ships.keys()):
+        row = ships[ship_id]
+        if ship_id not in galaxy.ships:
+            continue
+        galaxy_ship = galaxy.ships[ship_id]
+        if not row['alive']:
+            if battle.shipsDict[ship_id]['isTransport'] == 1:
+                _destroy_regiments_on_transport(galaxy, battle, galaxy_ship)
+            else:
+                galaxy.removeShip(ship_id)
+            continue
+        captain_id = galaxy_ship.captainID
+        if captain_id in result['captains']:
+            galaxy.captains[captain_id].setExperience(result['captains'][captain_id]['experience'])
+        for position, lost_ids in row.get('missingComponents', {}).items():
+            quad = galaxy_ship.quads[position]
+            for component_id in lost_ids:
+                quad.components.pop(component_id, None)
+            quad.setMyStatus()
+        if APPLY_STRUCTURE_DAMAGE:
+            galaxy_ship.currentISP = row['currentISP']
+        galaxy_ship.setMyStatus()
+        galaxy_ship.setRepairCost()
+        if row['takenOverBy'] != '':
+            galaxy.switchShiptoNewEmpire(ship_id, row['takenOverBy'])
+
+    subject = 'SHIP BATTLE RESULTS ON:%s, Round:%d' % (battle.systemName, battle.round)
+    for empire_id in battle.empiresDict:
+        galaxy.empires[empire_id].genMail({
+            'fromEmpire': empire_id, 'round': galaxy.currentRound + 1, 'messageType': 'fleet',
+            'subject': subject, 'body': str(result['log'])})
+
+
+def _destroy_regiments_on_transport(galaxy, battle, transport):
+    """A destroyed transport kills up to 10 of the regiments exposed aboard it."""
+    key = '%s-%s' % (transport.empireID, transport.fromSystem)
+    exposed = battle.regimentsExposed
+    if key not in exposed:
+        return
+    if exposed[key] > 10:
+        count = 10
+        exposed[key] -= 10
+    else:
+        count = exposed[key]
+        del exposed[key]
+    body = ['%s -> %s was DESTROYED in Battle ON %s' % (
+        transport.name, galaxy.systems[transport.fromSystem].name, galaxy.systems[battle.systemID].name),
+        '%d Marine Regiments were on board %s:' % (count, transport.name)]
+    destroyed = 0
+    for regiment_id in list(galaxy.regiments.keys()):
+        regiment = galaxy.regiments[regiment_id]
+        if (regiment.empireID == transport.empireID and regiment.fromSystem == transport.fromSystem
+                and regiment.toSystem == battle.systemID and regiment.fromSystem != regiment.toSystem):
+            body.append('%s DESTROYED' % regiment.name)
+            galaxy.removeRegiment(regiment_id)
+            destroyed += 1
+            if destroyed >= count:
+                galaxy.mailRegimentsLostInTransport(transport.empireID, body)
+                return

@@ -6,7 +6,8 @@ RUN pip install --no-cache-dir \
         zope.interface \
         service_identity \
         panda3d \
-        pytest
+        pytest \
+        jsonschema
 
 ENV PYTHONPATH=/app/Packages \
     PYTHONDONTWRITEBYTECODE=1 \
