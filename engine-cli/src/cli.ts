@@ -3,13 +3,15 @@
 //
 //   cosmica-engine --rules-dir <dir>      rules file is <dir>/<rulesVersion>.json
 //   cosmica-engine --rules-file <file>    use this rules file whatever its name
+//   cosmica-engine ... --record-file <f>  when the request asks to record, write the recording here
+//                                         (JSON lines: header, keyframe, hash, events, end)
 //
 // Exit status 0 whenever a response was written (including {"ok": false, ...}); 2 for bad usage;
 // 1 for a crash.
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EngineError, PROTOCOL, simulate, validateRequest, validateResult, validateRules } from '@cosmica/engine';
-import type { EngineResponse } from '@cosmica/engine';
+import type { EngineResponse, Recorder } from '@cosmica/engine';
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -53,8 +55,21 @@ function run(): EngineResponse {
   const rules = validateRules(rulesRaw);
   if (!rules.ok) return fail('unknownRules', `rules file ${rulesFile} is not valid: ${rules.errors.slice(0, 5).join('; ')}`);
 
+  const recordFile = arg('--record-file');
+  const lines: string[] = [];
+  const recorder: Recorder | undefined = recordFile !== undefined && request.options.record ? {
+    keyframe: (tick, state) => lines.push(JSON.stringify({ kind: 'keyframe', tick, state })),
+    hash: (tick, hash) => lines.push(JSON.stringify({ kind: 'hash', tick, hash })),
+    events: (tick, events) => lines.push(JSON.stringify({ kind: 'events', tick, events })),
+  } : undefined;
   try {
-    const result = simulate(request, rules.value);
+    const result = simulate(request, rules.value, recorder);
+    if (recorder !== undefined && recordFile !== undefined) {
+      const header = { kind: 'header', protocol: PROTOCOL, battleId: request.battle.id, rulesVersion: request.rulesVersion, options: request.options };
+      lines.unshift(JSON.stringify(header));
+      lines.push(JSON.stringify({ kind: 'end', ticks: result.ticks, endedBy: result.endedBy, finalHash: result.finalHash }));
+      writeFileSync(recordFile, lines.join('\n') + '\n');
+    }
     const own = validateResult(result);
     if (!own.ok) return fail('engineError', `engine produced an invalid result: ${own.errors.slice(0, 5).join('; ')}`);
     return { ok: true, result, stats: { elapsedMs: Math.round((performance.now() - started) * 100) / 100, ticks: result.ticks } };

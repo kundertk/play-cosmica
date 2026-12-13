@@ -36,6 +36,33 @@ describe('cosmica-engine command', () => {
     expect(out.json.ok).toBe(true);
   });
 
+  it('writes a recording when the request asks for it and a file is named', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    const file = join(dir, 'battle.jsonl');
+    const req = request('even-2v2');
+    req.options = { maxTicks: 40000, keyframeInterval: 500, hashInterval: 100, record: true };
+    const out = run(JSON.stringify(req), ['--rules-file', rulesFile, '--record-file', file]);
+    expect(out.json.ok).toBe(true);
+    const lines = readText(file).trim().split('\n').map((l) => JSON.parse(l));
+    expect(lines[0]).toMatchObject({ kind: 'header', battleId: req.battle.id, rulesVersion: req.rulesVersion });
+    const last = lines[lines.length - 1];
+    expect(last).toMatchObject({ kind: 'end', ticks: out.json.result.ticks, finalHash: out.json.result.finalHash });
+    const kinds = new Set(lines.map((l) => l.kind));
+    expect([...kinds].sort()).toEqual(['end', 'events', 'hash', 'header', 'keyframe']);
+    const keyframes = lines.filter((l) => l.kind === 'keyframe');
+    expect(keyframes[0].tick).toBe(0);
+    expect(keyframes[keyframes.length - 1].tick).toBe(out.json.result.ticks);
+    expect(keyframes[0].state.ships.length).toBe(Object.keys(req.battle.ships).length);
+  });
+
+  it('writes no recording unless the request asks for it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    const file = join(dir, 'battle.jsonl');
+    const out = run(JSON.stringify(request('even-2v2')), ['--rules-file', rulesFile, '--record-file', file]);
+    expect(out.json.ok).toBe(true);
+    expect(() => readText(file)).toThrow();
+  });
+
   it('reports unknownRules when the version has no file', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rules-'));
     const out = run(JSON.stringify(request('even-2v2')), ['--rules-dir', dir]);
