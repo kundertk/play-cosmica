@@ -82,6 +82,8 @@ tutorialGoBackDisabled = True
 marinesPerTransport = 10
 
 alternateTargetRadius = 4
+battleWorldWidth = 200 # ship battles happen in a box from -this to +this in x
+battleWorldHeight = 200 # and from -this to +this in y; ships outside slow down and turn back
 
 # simulator interval value
 intervalValue = 0.02

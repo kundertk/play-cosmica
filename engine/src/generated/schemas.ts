@@ -45,7 +45,10 @@ export const rulesSchema = {
         "shipRank7",
         "hardPoints",
         "droneHardPoints",
-        "weaponComponent"
+        "weaponComponent",
+        "alternateTargetRadius",
+        "battleWorldWidth",
+        "battleWorldHeight"
       ],
       "properties": {
         "intervalValue": {
@@ -124,6 +127,18 @@ export const rulesSchema = {
         "weaponComponent": {
           "type": "string",
           "description": "Component id of the generic component that makes up a weapon."
+        },
+        "alternateTargetRadius": {
+          "type": "number",
+          "description": "A ship notices enemy ships within this distance of it (a box, not a circle) and may switch to them."
+        },
+        "battleWorldWidth": {
+          "type": "number",
+          "description": "The battle area runs from -this to +this in x. Ships outside it slow down and turn back."
+        },
+        "battleWorldHeight": {
+          "type": "number",
+          "description": "The same for y."
         }
       }
     },

@@ -40,7 +40,7 @@ RULE_CONSTANT_NAMES = [
     'targetPreference', 'quadAngles', 'midQuadDistance', 'maxRotation', 'maxAccel',
     'battlemapQuadSize', 'battlemapQuadrants', 'weaponLimitations', 'componentLimitations',
     'weaponComponent', 'missileHitDroneMultiplier', 'hardPoints', 'droneRotation', 'droneAccel',
-    'alternateTargetRadius', 'diplomacy', 'armyRank0', 'armyRank1', 'armyRank2', 'armyRank3',
+    'alternateTargetRadius', 'battleWorldWidth', 'battleWorldHeight', 'diplomacy', 'armyRank0', 'armyRank1', 'armyRank2', 'armyRank3',
     'armyRank4',
 ]
 

@@ -69,6 +69,18 @@ droneHardPoints: HardPoints1
  * Component id of the generic component that makes up a weapon.
  */
 weaponComponent: string
+/**
+ * A ship notices enemy ships within this distance of it (a box, not a circle) and may switch to them.
+ */
+alternateTargetRadius: number
+/**
+ * The battle area runs from -this to +this in x. Ships outside it slow down and turn back.
+ */
+battleWorldWidth: number
+/**
+ * The same for y.
+ */
+battleWorldHeight: number
 }
 components: {
 [k: string]: Component

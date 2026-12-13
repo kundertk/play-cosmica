@@ -1526,6 +1526,8 @@
   "armyRank2": "Veteran",
   "armyRank3": "Elite",
   "armyRank4": "Legend",
+  "battleWorldHeight": 200,
+  "battleWorldWidth": 200,
   "battlemapQuadSize": 66.66666666666667,
   "battlemapQuadrants": {
    "1": [
@@ -3759,7 +3761,7 @@
    "size": "large"
   }
  },
- "version": "536f220a1edad0fb",
+ "version": "6f2e7d45571d504d",
  "weapons": {
   "1": {
    "AMS": 0,

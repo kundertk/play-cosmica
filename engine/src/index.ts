@@ -7,3 +7,9 @@ export type { BattleRequest, BattleResult, EngineResponse, Rules, Design, Ship, 
 export { QUADRANTS, deriveShipStats, rankFor, accelerationFor, rotationRateFor, round2, NO_WEAPON_RANGE } from './derive.js';
 export type { DeriveInput, ShipStats, QuadStats, WeaponStats, Quadrant } from './derive.js';
 export * as math from './math/index.js';
+export * as geometry from './geometry.js';
+export { stepMotion, isOutsideBorder, ACCEL_STEP, BORDER_DRAG } from './movement.js';
+export type { Motion } from './movement.js';
+export { SpatialGrid } from './grid.js';
+export { findContacts, findContactsAllPairs, collideMask } from './collide.js';
+export type { ContactShip, ContactHandlers } from './collide.js';

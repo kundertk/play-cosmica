@@ -65,8 +65,8 @@ class ShipSimulator(mode.Mode, root.Root):
         self.jamming = {}
         
         # create the world
-        self.worldWidth = 200
-        self.worldHeight = 200
+        self.worldWidth = globals.battleWorldWidth
+        self.worldHeight = globals.battleWorldHeight
         
         #if globals.serverMode == 0:
             #self.createBorders()
