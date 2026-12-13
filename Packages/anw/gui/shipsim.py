@@ -21,7 +21,7 @@ import string
 class ShipSim(warsim.WarSim):
     """The shipsim represents one Ship Sim object in shipsimulator mode"""
     def __init__(self, path, mode, myShip):
-        texture=string.lower(myShip.myShipHull.abr)
+        texture=myShip.myShipHull.abr.lower()
         warsim.WarSim.__init__(self, path, mode, myShip, texture)
         self.textAssault = None
         self.deathCount = 250

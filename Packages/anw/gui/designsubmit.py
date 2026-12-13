@@ -109,7 +109,7 @@ class DesignSubmit(rootbutton.RootButton):
             self.enableRemoveShipDesign()
     
     def enableRemoveDroneDesign(self):
-        for designID, realDesign in self.mode.game.droneDesignObjects.iteritems():
+        for designID, realDesign in self.mode.game.droneDesignObjects.items():
             if self.myDesign.name == realDesign.name:
                 self.enableButton('removedesign')
                 self.actualDesignID = designID
@@ -117,7 +117,7 @@ class DesignSubmit(rootbutton.RootButton):
         self.disableButton('removedesign')
             
     def enableRemoveShipDesign(self):
-        for designID, realDesign in self.mode.game.shipDesignObjects.iteritems():
+        for designID, realDesign in self.mode.game.shipDesignObjects.items():
             if self.myDesign.name == realDesign.name:
                 self.enableButton('removedesign')
                 self.actualDesignID = designID
@@ -125,7 +125,7 @@ class DesignSubmit(rootbutton.RootButton):
         self.disableButton('removedesign')
     
     def enableSimulateSubmit(self):
-        if (self.simulationsLeft > 0 and 'aft' in self.myDesign.quads.keys() and self.isValidForSimulation() == 1):
+        if (self.simulationsLeft > 0 and 'aft' in list(self.myDesign.quads.keys()) and self.isValidForSimulation() == 1):
             self.enableButton('simulatedesign')
         else:
             self.disableButton('simulatedesign')

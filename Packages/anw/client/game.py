@@ -6,7 +6,7 @@
 # This is representation of one game of COSMICA
 # ---------------------------------------------------------------------------
 import sys
-from xmlrpclib import ServerProxy
+from xmlrpc.client import ServerProxy
 import socket
 import random
 import os
@@ -79,7 +79,7 @@ class COSMICAGame:
             
     def setMyTech(self, myTechDict):
         """Build My Tech based on Dict given from server"""
-        for id, techDict in myTechDict.iteritems():
+        for id, techDict in myTechDict.items():
             myTech = tech.Tech(techDict)
             self.myTech[id] = myTech
     
@@ -94,13 +94,13 @@ class COSMICAGame:
     
     def createShipDesigns(self):
         """Create all Ship Design Objects that Player currently uses"""
-        for designID, designInfo in self.shipDesigns.iteritems():
+        for designID, designInfo in self.shipDesigns.items():
             myDesign = self.getShipDesign(designID, designInfo[1],designInfo[2],designInfo[3],designInfo[0])
             self.shipDesignObjects[designID] = myDesign
                 
     def createDroneDesigns(self):
         """Create all Drone Design Objects that Player currently uses"""
-        for designID, designInfo in self.droneDesigns.iteritems():
+        for designID, designInfo in self.droneDesigns.items():
             myDesign = self.getDroneDesign(designID, designInfo[1],designInfo[2],designInfo[3],designInfo[0])
             self.droneDesignObjects[designID] = myDesign
 
@@ -185,7 +185,7 @@ class COSMICAGame:
             if result == {'error':'Cannot Login, Galaxy currently ending Round, please wait for email'}:
                 result = self.waitForRoundToEnd()
                 self.processSuccessfulLogin(result)
-            elif type(result) == types.DictType:
+            elif type(result) == dict:
                 self.gotoErrorMode(result['error'])
             else:
                 self.processSuccessfulLogin(result)
@@ -210,7 +210,7 @@ class COSMICAGame:
     def gotoErrorMode(self, errorMessage):
         """Goto Login mode and display Error"""
         import sys
-        print errorMessage
+        print(errorMessage)
         self.app.quit()
             
     def processLoginInfo(self, data):
@@ -275,7 +275,7 @@ class COSMICAGame:
     def createWarpLines(self):
         """Create the Space Map System Connection Lines once in the game object"""
         # create warp lines list
-        for systemID, systemDict in self.allSystems.iteritems():
+        for systemID, systemDict in self.allSystems.items():
             for itemID in systemDict['connectedSystems']:
                 if itemID > systemID:
                     # store line
@@ -289,7 +289,7 @@ class COSMICAGame:
     def createTechLines(self):
         """Create the Tech Tree Connection Lines once in the game object"""
         # create tech lines list
-        for techID, myTech in self.myTech.iteritems():
+        for techID, myTech in self.myTech.items():
             for itemID in myTech.preTechs:
                 myTech2 = self.myTech[itemID]
                 if myTech.id != myTech2.id:
@@ -331,10 +331,10 @@ class COSMICAGame:
     def enterMode(self, newMode):
         """Exit existing mode, enter new mode"""
         if self.mode:
-            print 'Exiting mode:', self.mode.name
+            print('Exiting mode:', self.mode.name)
             self.mode.exitMode()
         self.mode = newMode
-        print 'Entering mode:', newMode.name        
+        print('Entering mode:', newMode.name)        
         self.mode.enterMode()
     
     def getRegInfo(self, regID):

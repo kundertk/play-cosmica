@@ -118,17 +118,17 @@ class ShipyardBuildShips(rootsystem.RootSystem):
     
     def populateShipDesignList(self):
         """Fill the list with Ship designs"""
-        for shipDesignID in funcs.sortStringList(self.mode.game.shipDesigns.keys()):
+        for shipDesignID in funcs.sortStringList(list(self.mode.game.shipDesigns.keys())):
             myShipDesign = self.mode.game.shipDesignObjects[shipDesignID]
             if myShipDesign.hasAllTech == 1:
                 self.shipdesignList.myScrolledList.addItem(text=myShipDesign.name, extraArgs=shipDesignID)
     
     def populateShipBuildList(self):
         """Fill the list with Ship Build Orders"""
-        for industryID in funcs.sortStringList(self.mode.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.mode.game.myEmpire['industryOrders'].keys())):
             myOrder = self.mode.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Add Ship' and myOrder['round'] == self.mode.game.currentRound and myOrder['system'] == self.mySystemDict['id']:
-                (amount,shipDesignID) = string.split(myOrder['value'],'-')
+                (amount,shipDesignID) = myOrder['value'].split('-')
                 self.cadetsNeeded += int(amount)
                 myShipDesign = self.mode.game.shipDesignObjects[shipDesignID]
                 self.shipbuildList.myScrolledList.addItem(text='Add %s %s' % (amount, myShipDesign.name), extraArgs=industryID)
@@ -137,7 +137,7 @@ class ShipyardBuildShips(rootsystem.RootSystem):
         """Ship Order Selected for cancellation/modification"""
         self.mode.playSound('beep01')
         myOrder = self.mode.game.myEmpire['industryOrders'][orderID]
-        (amount, designID) = string.split(myOrder['value'], '-')
+        (amount, designID) = myOrder['value'].split('-')
         self.createShipDesignInfo(designID)
         amount = int(amount)
         min = -amount

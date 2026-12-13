@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to swap ship captains
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class SwapCaptainButton(RootButton):
     """The Swap Captain Button, shipList is list of ships that could swap"""

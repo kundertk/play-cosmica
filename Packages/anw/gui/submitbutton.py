@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to Submit to Server
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class SubmitToMultiSimButton(RootButton):
     """Submit To do a Multi Simulation"""

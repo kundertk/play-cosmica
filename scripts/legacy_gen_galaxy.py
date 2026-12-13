@@ -1,3 +1,4 @@
+from __future__ import print_function
 # Generate a single-player test galaxy into ../Database/<name>. Run from Server/ (or Client/).
 import os, sys
 from anw.func import globals, storedata

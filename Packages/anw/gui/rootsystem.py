@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # This gui common system gui information
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class RootSystem(RootButton):
     """The Root System Industry Gui"""

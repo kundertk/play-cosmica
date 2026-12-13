@@ -53,8 +53,8 @@ class ModifyIndustryValue(scrollvalue.ScrollValue):
     
     def setMyIndustryData(self, prefix):
         """Based on prefix and key determine industry being modified"""
-        abr = string.upper(prefix + self.key)
-        for id, myIndustryData in self.myParent.industrydata.iteritems():
+        abr = (prefix + self.key).upper()
+        for id, myIndustryData in self.myParent.industrydata.items():
             if myIndustryData.abr == abr:
                 self.myIndustryData = myIndustryData
                 return

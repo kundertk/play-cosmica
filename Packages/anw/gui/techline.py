@@ -11,7 +11,9 @@ from anw.func import funcs, globals
 
 class TechLine(line.Line):
     """A Tech Line"""
-    def __init__(self, path, (x1,z1), (x2,z2), complete):
+    def __init__(self, path, xxx_todo_changeme, xxx_todo_changeme1, complete):
+        (x1,z1) = xxx_todo_changeme
+        (x2,z2) = xxx_todo_changeme1
         self.complete = complete
         line.Line.__init__(self, path, (x1,z1), (x2,z2), 'square', width=0.05)
     

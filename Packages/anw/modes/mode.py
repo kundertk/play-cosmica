@@ -98,12 +98,12 @@ class Mode(object):
         
     def clearAllCanSelectFlags(self):
         """Clear any selection flags"""
-        for key in self.canSelectFlags.keys():
+        for key in list(self.canSelectFlags.keys()):
             self.canSelectFlags[key] = 0
      
     def isAnyFlagSelected(self):
         """Return 1 if any flags are selected"""
-        for key in self.canSelectFlags.keys():
+        for key in list(self.canSelectFlags.keys()):
             if self.canSelectFlags[key] == 1:
                 return 1
         return 0
@@ -347,7 +347,7 @@ class Mode(object):
         """Ask the Server to analyse Player and provide help"""
         try:
             serverResult = self.game.server.askForHelp(self.game.authKey)
-            if type(serverResult) == types.ListType:
+            if type(serverResult) == list:
                 self.help = serverResult
                 self.displayHelpMessage()
             else:
@@ -408,10 +408,10 @@ class Mode(object):
         """Ask the Server for updated Empire info"""
         try:
             serverResult = self.game.server.getEmpireUpdate(self.game.authKey, listAttr)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
-                for key, value in serverResult.iteritems():
+                for key, value in serverResult.items():
                     self.game.myEmpire[key] = value
         except:
             self.modeMsgBox('getEmpireUpdate->Connection to Server Lost')
@@ -420,11 +420,11 @@ class Mode(object):
         """Ask the Server for any updated mail"""
         try:
             myMailDict = self.game.myEmpire['mailBox']
-            serverResult = self.game.server.getMailUpdate(self.game.authKey, myMailDict.keys())
-            if type(serverResult) == types.StringType:
+            serverResult = self.game.server.getMailUpdate(self.game.authKey, list(myMailDict.keys()))
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
-                for key, value in serverResult.iteritems():
+                for key, value in serverResult.items():
                     myMailDict[key] = value
         except:
             self.modeMsgBox('getMailUpdate->Connection to Server Lost')
@@ -433,10 +433,10 @@ class Mode(object):
         """Ask the Server for updated Galaxy info"""
         try:
             serverResult = self.game.server.getGalaxyUpdate(listAttr, self.game.authKey)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
-                for key, value in serverResult.iteritems():
+                for key, value in serverResult.items():
                     self.game.myGalaxy[key] = value
         except:
             self.modeMsgBox('getGalaxyUpdate->Connection to Server Lost')
@@ -445,11 +445,11 @@ class Mode(object):
         """Ask the Server for updated System info"""
         try:
             serverResult = self.game.server.getSystemUpdate(listAttr, systemID, self.game.authKey)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 mySystemDict = self.game.allSystems[systemID]
-                for key, value in serverResult.iteritems():
+                for key, value in serverResult.items():
                     mySystemDict[key] = value
         except:
             self.modeMsgBox('getSystemUpdate->Connection to Server Lost')
@@ -648,7 +648,7 @@ class Mode(object):
                     self.modeMsgBox('Your turn has been ended, thankyou')
                     self.game.myEmpire['roundComplete'] = 1
                 self.mainmenu.writeTextRoundEnds()
-            elif type(result) == types.StringType:
+            elif type(result) == str:
                 self.modeMsgBox(result)
             else:
                 """End Turn and wait for it to end"""
@@ -670,7 +670,7 @@ class Mode(object):
                 d[item] = self.game.myEmpire[item]
             serverResult = self.game.server.setEmpire(clientKey, d)
             if serverResult == 1:
-                print 'Setup Empire Defaults Success'
+                print('Setup Empire Defaults Success')
             else:
                 self.modeMsgBox(serverResult)
         except:
@@ -682,9 +682,9 @@ class Mode(object):
         try:
             serverResult = self.game.server.setEmpire(self.game.authKey, dValues)
             if serverResult == 1:
-                for key, value in dValues.iteritems():
+                for key, value in dValues.items():
                     self.game.myEmpire[key] = value
-                print 'Empire Update Success'
+                print('Empire Update Success')
             else:
                 self.modeMsgBox(serverResult)
         except:
@@ -695,7 +695,7 @@ class Mode(object):
         try:
             serverResult = self.game.server.logout(clientKey)
             if serverResult == 1:
-                print 'Logout Successful, Exit Program'
+                print('Logout Successful, Exit Program')
             else:
                 self.modeMsgBox(serverResult)
         except:
@@ -707,7 +707,7 @@ class Mode(object):
         dOrder = {'name':name, 'hullID':hullID, 'compDict':compDict, 'weaponDict':weaponDict}
         try:
             serverResult = self.game.server.addShipDesign(self.game.authKey, dOrder)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 # design has been accepted by server, retrieve design ID and add to client
@@ -889,7 +889,7 @@ class Mode(object):
         # check that steps complete
         mySystemFrom = self.game.allSystems['40']
         mySystemTo = self.game.allSystems['21']
-        if mySystemFrom['name'] == 'Iphameda' and mySystemTo['name'] == 'Onatarin' and '40-21-REG' in self.game.tradeRoutes.keys():
+        if mySystemFrom['name'] == 'Iphameda' and mySystemTo['name'] == 'Onatarin' and '40-21-REG' in list(self.game.tradeRoutes.keys()):
             myTradeRouteDict = self.game.tradeRoutes['40-21-REG']
             if myTradeRouteDict['oneTime'] == 1 and myTradeRouteDict['AL'] == 1600 and myTradeRouteDict['EC'] == 0 and myTradeRouteDict['IA'] == 0 and globals.tutorialGoBackDisabled:
                 globals.tutorialStep += 1
@@ -905,7 +905,7 @@ class Mode(object):
         # check that steps complete
         mySystemFrom = self.game.allSystems['40']
         mySystemTo = self.game.allSystems['53']
-        if mySystemFrom['name'] == 'Iphameda' and mySystemTo['name'] == 'Strig' and '40-53-GEN' in self.game.tradeRoutes.keys() and globals.tutorialGoBackDisabled:
+        if mySystemFrom['name'] == 'Iphameda' and mySystemTo['name'] == 'Strig' and '40-53-GEN' in list(self.game.tradeRoutes.keys()) and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()
             return
@@ -917,7 +917,7 @@ class Mode(object):
     
     def tutorial13(self):
         # check that steps complete
-        if '53-40-GEN' in self.game.tradeRoutes.keys() and '21-40-GEN' in self.game.tradeRoutes.keys() and '41-40-GEN' in self.game.tradeRoutes.keys() and globals.tutorialGoBackDisabled:
+        if '53-40-GEN' in list(self.game.tradeRoutes.keys()) and '21-40-GEN' in list(self.game.tradeRoutes.keys()) and '41-40-GEN' in list(self.game.tradeRoutes.keys()) and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()
             return
@@ -992,7 +992,7 @@ class Mode(object):
 
     def tutorial22(self):
         # check that steps complete
-        for industryID in funcs.sortStringList(self.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.game.myEmpire['industryOrders'].keys())):
             myOrder = self.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Add Regiment' and myOrder['round'] == self.game.currentRound and globals.tutorialGoBackDisabled:
                 globals.tutorialStep += 1
@@ -1011,7 +1011,7 @@ class Mode(object):
 
     def tutorial24(self):
         # check that steps complete
-        if len(self.game.myShips.keys()) > 0 and len(self.game.myArmies.keys()) > 0 and globals.tutorialGoBackDisabled:
+        if len(list(self.game.myShips.keys())) > 0 and len(list(self.game.myArmies.keys())) > 0 and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()                
             return
@@ -1033,7 +1033,7 @@ class Mode(object):
           
     def tutorial27(self):
         # check that steps complete
-        if len(self.game.warpedArmadas.keys()) > 0 and globals.tutorialGoBackDisabled:
+        if len(list(self.game.warpedArmadas.keys())) > 0 and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()                
             return
@@ -1045,7 +1045,7 @@ class Mode(object):
 
     def tutorial28(self):
         # check that steps complete
-        if len(self.game.warpedArmies.keys()) > 0 and globals.tutorialGoBackDisabled:
+        if len(list(self.game.warpedArmies.keys())) > 0 and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()                
             return
@@ -1058,7 +1058,7 @@ class Mode(object):
 
     def tutorial29(self):
         # check that steps complete
-        if len(self.game.shipBattleDict.keys()) > 0 and globals.tutorialGoBackDisabled:
+        if len(list(self.game.shipBattleDict.keys())) > 0 and globals.tutorialGoBackDisabled:
             globals.tutorialStep += 1
             self.displayTutorialMessage()                
             return            

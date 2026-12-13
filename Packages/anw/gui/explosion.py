@@ -73,7 +73,7 @@ class Explosion(rootsim.RootSim):
     
     def moveBits(self):
         """Make the bit move in a random direction"""
-        for bit, (x,z,facing,dx,dz,dfacing) in self.bits.iteritems():
+        for bit, (x,z,facing,dx,dz,dfacing) in self.bits.items():
             if self.doParticle == 1:
                 particle, size = self.particles[bit]
             newPos = bit.getPos()
@@ -104,7 +104,7 @@ class Explosion(rootsim.RootSim):
     
     def destroy(self):
         """remove all bits"""
-        for bit in self.bits.keys():
+        for bit in list(self.bits.keys()):
             bit.removeNode()
             if self.doParticle == 1:
                 self.particles[bit][0].cleanup()

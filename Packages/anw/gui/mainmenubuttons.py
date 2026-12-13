@@ -11,7 +11,7 @@ import types
 
 import direct.directbase.DirectStart
 from anw.gui import textonscreen
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.func import globals
 
 

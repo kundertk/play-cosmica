@@ -7,7 +7,7 @@
 # in map mode
 # ---------------------------------------------------------------------------
 import string
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import systemindustry, modifyindustry, cityindustry
 from anw.gui import futureindustry, tradevalue, systemresources, mibuildmarines
 from anw.gui import buttonlist, shipyardmenu, shipyardbuildships, mimenu
@@ -168,7 +168,7 @@ class SystemMenu(RootButton):
         """Fill the newtradelist with systems that can be traded with"""
         mySystemTradeDict = self.getSystemTradeData()
         self.newtradelist.myScrolledList.clear()
-        for systemID, systemName in mySystemTradeDict.iteritems():
+        for systemID, systemName in mySystemTradeDict.items():
             mySystem = self.mode.game.allSystems[systemID]
             name = funcs.getSystemName(mySystem)
             color = self.mode.game.allEmpires[mySystem['myEmpireID']]['color1']
@@ -204,7 +204,7 @@ class SystemMenu(RootButton):
     def createTradeValueGui(self, systemID, index, button):
         """Show System that is to be traded with, create Trade Gui"""
         tradeKey = '%s-%s-REG' % (self.mySystemDict['id'], systemID)
-        if tradeKey in self.mode.game.tradeRoutes.keys():
+        if tradeKey in list(self.mode.game.tradeRoutes.keys()):
             myTradeRoute = self.mode.traderoutes[tradeKey]
             self.mode.clearAllCanSelectFlags()
             self.mode.traderoutesSelected(myTradeRoute, 1)
@@ -224,13 +224,13 @@ class SystemMenu(RootButton):
         """Fill the market order list with current market orders"""
         mySystemTradeDict = self.getSystemTradeData()
         self.marketorderslist.myScrolledList.clear()
-        for id, marketDict in self.mode.game.marketOrders.iteritems():
+        for id, marketDict in self.mode.game.marketOrders.items():
             if marketDict['type'] == 'sell':
                 price = marketDict['min']
             else:
                 price = marketDict['max']
             name = '%s to %s %d %s AT %d CREDITS' % (self.mode.game.allSystems[marketDict['system']]['name'],
-                                                                string.upper(marketDict['type']),
+                                                                marketDict['type'].upper(),
                                                                 marketDict['amount'],
                                                                 marketDict['value'],
                                                                 price)

@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to setup tech choices and hull type for ship and drone design
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class DesignMenu(RootButton):
     """The Design Menu Gui"""
@@ -30,11 +30,11 @@ class DesignMenu(RootButton):
         self.mode.allTech = 0
         shipHullDicts = {}
         droneHullDicts = {}
-        for id, myDict in self.mode.game.shiphulldata.iteritems():
+        for id, myDict in self.mode.game.shiphulldata.items():
             if self.mode.game.myTech[myDict.techReq].complete == 1:
                 shipHullDicts[id] = myDict
         self.mode.createShipHulls(shipHullDicts)
-        for id, myDict in self.mode.game.dronehulldata.iteritems():
+        for id, myDict in self.mode.game.dronehulldata.items():
             if self.mode.game.myTech[myDict.techReq].complete == 1:
                 droneHullDicts[id] = myDict
         self.mode.createDroneHulls(droneHullDicts)

@@ -19,7 +19,7 @@ class ModifyIndustry(rootsystem.RootSystem):
         self.myOldIndustry = mySystemDict['myOldIndustry']
         self.cities = mySystemDict['cities']
         self.citiesUsed = mySystemDict['citiesUsed']
-        self.keyList = funcs.sortStringList(self.industrydata.keys())
+        self.keyList = funcs.sortStringList(list(self.industrydata.keys()))
         self.createTitleCard('modifyindustryTitle1','Select Industry to Modify:',
                          40,self.posInitX-0.24,self.posInitY+0.04)
         self.createIndustryBars(mode)

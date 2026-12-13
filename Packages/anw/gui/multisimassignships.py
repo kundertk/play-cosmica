@@ -8,7 +8,7 @@
 # ---------------------------------------------------------------------------
 import copy
 
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import valuebar, textonscreen
 from anw.func import globals
 
@@ -107,7 +107,7 @@ class MultiSimAssignShips(RootButton):
         """Submit value to server"""
         self.disableSubmitButtons()
         d = self.mode.multisim[self.selected]
-        if self.shipDesignID not in d.keys():
+        if self.shipDesignID not in list(d.keys()):
             d[self.shipDesignID] = self.shipCount
         else:
             d[self.shipDesignID] += self.shipCount

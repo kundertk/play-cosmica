@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 import random
 
-import mode
+from . import mode
 from anw.func import storedata, globals, root, funcs
 from anw.gui import buttonlist
 from anw.war import shipsimulator
@@ -47,7 +47,7 @@ class ModeHistory(mode.Mode, root.Root):
         
     def populateBattleInfo(self):
         """Fill Battle Info with all past battles"""
-        for key in funcs.sortStringList(self.game.shipBattleDict.keys()):
+        for key in funcs.sortStringList(list(self.game.shipBattleDict.keys())):
             name = self.game.shipBattleDict[key]
             self.battleInfo.myScrolledList.addItem(text=name,extraArgs=key)
     

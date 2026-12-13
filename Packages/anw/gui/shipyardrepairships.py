@@ -133,7 +133,7 @@ class ShipyardRepairShips(rootsystem.RootSystem):
     
     def populateDamagedFrom(self):
         self.damagedFrom = []
-        for shipID in funcs.sortStringList(self.mode.game.myShips.keys()):
+        for shipID in funcs.sortStringList(list(self.mode.game.myShips.keys())):
             myShip = self.mode.game.myShips[shipID]
             if (myShip['fromSystem'] == myShip['toSystem'] and
                 myShip['fromSystem'] == self.mySystemDict['id'] and
@@ -222,7 +222,7 @@ class ShipyardRepairShips(rootsystem.RootSystem):
     
     def populateRepairFrom(self):
         self.repairFrom = []
-        for industryID in funcs.sortStringList(self.mode.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.mode.game.myEmpire['industryOrders'].keys())):
             myOrder = self.mode.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Repair Starship' and myOrder['round'] == self.mode.game.currentRound and myOrder['system'] == self.mySystemDict['id']:
                 self.repairFrom.append(myOrder)

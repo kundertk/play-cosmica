@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 import types
 
-import mode
+from . import mode
 from anw.gui import techbeaker, scrollvalue, techline, valuebar
 from anw.func import globals
 import textwrap
@@ -37,7 +37,7 @@ class ModeTech(mode.Mode):
     def centerCameraOnRecentTech(self):
         """Find the most recent tech and center camera on it"""
         maxID = 0
-        for techID, myTech in self.game.myTech.iteritems():
+        for techID, myTech in self.game.myTech.items():
             if myTech.complete == 1 and int(techID) > maxID:
                 maxID = int(techID)
         self.selectedBeaker = self.beakers[str(maxID)]
@@ -60,7 +60,7 @@ class ModeTech(mode.Mode):
     def createTechBeakers(self):
         """Populate all tech beakers"""
         for techID in range(1000):
-            if str(techID) in self.game.myTech.keys():
+            if str(techID) in list(self.game.myTech.keys()):
                 myTech = self.game.myTech[str(techID)]
                 #print '\'%s\':\' \',' % myTech.name
                 myTechBeaker = techbeaker.TechBeaker(self.guiMediaPath, myTech, self.game)
@@ -140,7 +140,7 @@ class ModeTech(mode.Mode):
         """Ask the Server for an updated Tech Orders list"""
         try:
             serverResult = self.game.server.getEmpireOrders(self.game.authKey, 'techOrders')
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.game.myEmpire['techOrders'] = serverResult

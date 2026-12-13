@@ -11,12 +11,12 @@ import logging
 import copy
 
 from anw.func import root, funcs, globals
-import kobj
-import quad
-import component
-import weapon
-import shield
-import statistics
+from . import kobj
+from . import quad
+from . import component
+from . import weapon
+from . import shield
+from . import statistics
 
 class Ship(root.Root, kobj.KObj):
     """A StarShip contains quads, components, weapons, and a captain"""
@@ -122,7 +122,7 @@ class Ship(root.Root, kobj.KObj):
     def tellNewFriendsToStopTargeting(self, empireID):
         """Ship has changed sides, tell new friends to stop shooting at ship"""
         self.shipsTargetingMe = []
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.empireID == empireID:
                 if self.id in myShip.targets:
                     myShip.targets.remove(self.id)
@@ -134,13 +134,13 @@ class Ship(root.Root, kobj.KObj):
         
     def copyWhoTargetsMe(self, winningShipID):
         """Ship has changed sides, make all ships target this ship same as winningShip"""
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if self.id in myShip.targets:
                 myShip.targets.remove(self.id)
             if self.id in myShip.alternateTargets:
                 myShip.alternateTargets.remove(self.id)
                 
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if winningShipID in myShip.targets:
                 myShip.targets.append(self.id)
             if winningShipID in myShip.alternateTargets:
@@ -191,7 +191,7 @@ class Ship(root.Root, kobj.KObj):
     def createFriendlyEmpireList(self):
         """Return empireID list of all friendly empires"""
         friends = []
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if shipID not in self.targets and myShip.empireID not in friends:
                 friends.append(myShip.empireID)
         return friends
@@ -415,7 +415,7 @@ class Ship(root.Root, kobj.KObj):
 
     def getNearestTarget(self):
         """Look for nearest target of target type"""
-        if self.myShipHull.abr in globals.targetPreference.keys():
+        if self.myShipHull.abr in list(globals.targetPreference.keys()):
             closestShip = self.getNearestPreference(self.myShipHull.abr)
             if closestShip != None:
                 return closestShip
@@ -470,7 +470,7 @@ class Ship(root.Root, kobj.KObj):
         if self.myGalaxy.shipSelected == self:
             for position in self.positions:
                 myQuad = self.quads[position] 
-                for id in funcs.sortStringList(myQuad.weapons.keys()):
+                for id in funcs.sortStringList(list(myQuad.weapons.keys())):
                     myWeapon = myQuad.weapons[id]
                     self.updateMyGUIValue('%sweapon%sStatus' % (position,id), myWeapon.operational)
                     self.updateMyGUIValue('%sweapon%sLock' % (position,id), myWeapon.currentLock)
@@ -531,9 +531,9 @@ class Ship(root.Root, kobj.KObj):
         """Power all available weapons, then return any unused power"""
         if self.allWeaponsPowered == 0:
             weaponList = []
-            for position, myQuad in self.quads.iteritems():
+            for position, myQuad in self.quads.items():
                 weaponIDList = []
-                weaponIDList.extend(funcs.sortStringList(myQuad.weapons.keys()))
+                weaponIDList.extend(funcs.sortStringList(list(myQuad.weapons.keys())))
                 for wID in weaponIDList:
                     weaponList.append(myQuad.weapons[wID])
 
@@ -588,7 +588,7 @@ class Ship(root.Root, kobj.KObj):
         remainder = availPower 
         if availPower != 0:
             toCharge = []
-            for position, myQuad in self.quads.iteritems():
+            for position, myQuad in self.quads.items():
                 if myQuad.maxSP > 0:
                     toCharge.append(myQuad)
             if len(toCharge) != 0:
@@ -747,14 +747,14 @@ class Ship(root.Root, kobj.KObj):
         self.maxAssault = designAttrDict['maxAssault']
         self.mass = self.myShipHull.mass
 
-        for position, dQuad in designObject.quads.iteritems():
+        for position, dQuad in designObject.quads.items():
             newQuad = quad.Quad(dQuad.getMyInfoAsDict())
             newQuad.setMyParent(self)
             # weapons have to be created first
-            for id, weap in dQuad.weapons.iteritems():
+            for id, weap in dQuad.weapons.items():
                 newWeap = weapon.Weapon(weap.getMyInfoAsDict())
                 newWeap.setMyQuad(newQuad)
-            for id, comp in dQuad.components.iteritems():
+            for id, comp in dQuad.components.items():
                 newComp = component.Component(comp.getMyInfoAsDict())
                 newComp.setMyQuad(newQuad)
             newQuad.setMyStatus()
@@ -779,14 +779,14 @@ class Ship(root.Root, kobj.KObj):
         designAttrDict = designObject.getMyInfoAsDict()
         self.currentISP = myShipDict['currentISP']
 
-        for position, dQuad in myShipDict['quads'].iteritems():
+        for position, dQuad in myShipDict['quads'].items():
             newQuad = quad.Quad(dQuad)
             newQuad.setMyParent(self)
             # weapons have to be created first
-            for id, dWeap in dQuad['weapons'].iteritems():
+            for id, dWeap in dQuad['weapons'].items():
                 newWeap = weapon.Weapon(dWeap)
                 newWeap.setMyQuad(newQuad)
-            for id, dComp in dQuad['components'].iteritems():
+            for id, dComp in dQuad['components'].items():
                 newComp = component.Component(dComp)
                 newComp.setMyQuad(newQuad)
             newQuad.setMyStatus()
@@ -802,9 +802,9 @@ class Ship(root.Root, kobj.KObj):
         ispRatio = float(self.currentISP/self.myShipHull.maxISP)
         myComponents = 0
         designComponents = 0
-        for position, myQuad in self.quads.iteritems():
+        for position, myQuad in self.quads.items():
             myComponents += len(myQuad.components)
-        for position, myQuad in self.myDesign.quads.iteritems():
+        for position, myQuad in self.myDesign.quads.items():
             designComponents += len(myQuad.components)
 
         self.strength = (ispRatio * float(myComponents)/float(designComponents))*100.0
@@ -813,7 +813,7 @@ class Ship(root.Root, kobj.KObj):
         """Set the status of all calculated attributes"""
         self.clearMyStatus()
         self.mass = self.myShipHull.mass
-        for position, myQuad in self.quads.iteritems():
+        for position, myQuad in self.quads.items():
             self.maxBattery += myQuad.maxBattery
             self.currentPower += myQuad.maxPower
             self.thrust += myQuad.thrust
@@ -858,11 +858,11 @@ class Ship(root.Root, kobj.KObj):
         IA = int(self.myShipHull.costIA*ratio)
 
         # compare to ship design, add costs of replacement
-        for position, myQuad in self.quads.iteritems():
+        for position, myQuad in self.quads.items():
             designQuad = self.myDesign.quads[position]
             weaponsInQuad = []
             # look for missing components
-            for componentID in designQuad.components.keys():
+            for componentID in list(designQuad.components.keys()):
                 if componentID not in myQuad.components:
                     missingComponent = designQuad.components[componentID]
                     if missingComponent.weaponID == '':
@@ -929,8 +929,8 @@ class Ship(root.Root, kobj.KObj):
         self.amsWeapons = []
         weaponValues = {}
         self.externalRadius = self.radius
-        for position, myQuad in self.quads.iteritems():
-            for id, myWeapon in myQuad.weapons.iteritems():
+        for position, myQuad in self.quads.items():
+            for id, myWeapon in myQuad.weapons.items():
                 if myWeapon.operational == 1:
                     if myWeapon.myWeaponData.AMS == 0:
                         weaponValue = myWeapon.getMyValue()

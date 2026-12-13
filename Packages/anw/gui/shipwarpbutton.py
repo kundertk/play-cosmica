@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to warp ships
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class ShipWarpButton(RootButton):
     """The Ship Warp Button"""

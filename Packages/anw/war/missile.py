@@ -10,7 +10,7 @@ import random
 import types
 
 from anw.func import funcs, globals
-import kobj
+from . import kobj
 
 class Missile(kobj.KObj):
     """A Missile is fired from a ship at another ship, it moves until 
@@ -82,7 +82,7 @@ class Missile(kobj.KObj):
 
     def hit(self, other):
         """Called when I hit another object within collision system"""
-        if type(other) == types.IntType:
+        if type(other) == int:
             self.destroyMe()
         elif other.__module__ == 'anw.war.ship':
             if other.alive == 1:

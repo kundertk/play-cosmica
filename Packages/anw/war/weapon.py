@@ -10,7 +10,7 @@ import types
 import copy
 
 from anw.func import root, globals, funcs
-import direct
+from . import direct
 
 class Weapon(root.Root):
     """A Ship Weapon contains the basic attributes of any ship weapon"""
@@ -115,7 +115,7 @@ class Weapon(root.Root):
         elif self.myWeaponData.missile != '':
             self.fireMissile()
         else:
-            print 'Nothing to fire'
+            print('Nothing to fire')
         self.currentLock=0;
 
     def fireAMS(self):
@@ -233,7 +233,7 @@ class Weapon(root.Root):
 
     def getMyValue(self):
         """Return the weapons value in comparison to all other weapons"""
-        if type(self.myWeaponData) == types.StringType:
+        if type(self.myWeaponData) == str:
             return 0
         if self.myWeaponData.AMS == 1:
             return 0
@@ -242,7 +242,7 @@ class Weapon(root.Root):
 
     def loadAmmo(self):
         """Load Ammunition into weapon chamber, only grab proper ammo from same quadrant"""
-        if type(self.myWeaponData) == types.StringType:
+        if type(self.myWeaponData) == str:
             return 1
         if self.currentAmmo == 1:
             return 1
@@ -251,7 +251,7 @@ class Weapon(root.Root):
             self.availAmmo = 0
             for position in self.myQuad.myParent.positions:
                 myQuad = self.myQuad.myParent.quads[position]
-                componentIDList = funcs.sortStringList(myQuad.components.keys())
+                componentIDList = funcs.sortStringList(list(myQuad.components.keys()))
                 for componentID in componentIDList:
                     myComponent = myQuad.components[componentID]
                     if (myComponent.myComponentData.abr == (self.myWeaponData.abr+'A') and
@@ -289,7 +289,7 @@ class Weapon(root.Root):
             return 0
         
         # deal with drone possibility
-        if type(self.myWeaponData) == types.StringType:
+        if type(self.myWeaponData) == str:
             droneType = self.myShip.myGalaxy.dronehulldata[self.myWeaponData]
             powerReq = droneType.mass*5.0
             ammoReq = 0
@@ -336,7 +336,7 @@ class Weapon(root.Root):
             self.clearMyStatus()
             self.maxHP = self.myWeaponData.maxCompHP * self.myWeaponData.numComps
             # set weapon HP based on total component HP
-            for compID, myComponent in self.myQuad.components.iteritems():
+            for compID, myComponent in self.myQuad.components.items():
                 if myComponent.weaponID == self.id:
                     self.currentHP += myComponent.currentHP
             # determine if weapon is operational

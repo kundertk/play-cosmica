@@ -195,19 +195,19 @@ class AIPlayer(root.Root):
         #create a list of systems where I have ships to give them orders
         try:
             myFleetLocations = []
-            for shipID, myShip in self.myGalaxy.ships.iteritems():
+            for shipID, myShip in self.myGalaxy.ships.items():
                 if myShip.empireID == self.myEmpireID and myShip.toSystem not in myFleetLocations and myShip.fromSystem == myShip.toSystem:
                     myFleetLocations.append(myShip.toSystem)
             
             for mySystemID in myFleetLocations:
                 mySystem = self.myGalaxy.systems[mySystemID]
                 targetSystems = self.findTargetSystems(mySystem)
-                if targetSystems <> []:
+                if targetSystems != []:
                     targetSystem = random.choice(targetSystems)
                     if targetSystem.id not in mySystem.connectedSystems:
                         # not on the border so just pick a system to get closer
                         closestSystem = self.moveCloserToTargetSystem(mySystem, targetSystem)
-                        if closestSystem <> mySystem:
+                        if closestSystem != mySystem:
                             self.warpEverythingToSystem(closestSystem)
                     else:
                         # on the border so be careful what we warp to the system
@@ -239,30 +239,30 @@ class AIPlayer(root.Root):
         """Warp everything to the target system"""
         shipDict = {}
         regDict = {}
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.empireID == self.myEmpireID and myShip.toSystem == myShip.fromSystem and myShip.fromSystem in targetSystem.connectedSystems:
-                if myShip.fromSystem not in shipDict.keys():
+                if myShip.fromSystem not in list(shipDict.keys()):
                     shipDict[myShip.fromSystem] = [shipID]
                 else:
                     shipDict[myShip.fromSystem].append(shipID)
         
-        for regID, myReg in self.myGalaxy.regiments.iteritems():
+        for regID, myReg in self.myGalaxy.regiments.items():
             if myReg.empireID == self.myEmpireID and myReg.toSystem == myReg.fromSystem and myReg.fromSystem in targetSystem.connectedSystems:
-                if myReg.fromSystem not in regDict.keys():
+                if myReg.fromSystem not in list(regDict.keys()):
                     regDict[myReg.fromSystem] = [regID]
                 else:
                     regDict[myReg.fromSystem].append(regID)
         
-        if shipDict <> {}:
-            for fromSystemID, shipList in shipDict.iteritems():
+        if shipDict != {}:
+            for fromSystemID, shipList in shipDict.items():
                 result = self.myGalaxy.moveShips(shipList, self.myEmpireID, targetSystem.id)
                 if result == 1:
                     self.setLog('MOVED %d SHIPS to %s, round:%d' % (len(shipList), targetSystem.name, self.round))
                 else:
                     self.setLog('ERROR moving ships to %s, round:%d, Error: %s' % (targetSystem.name, self.round, result))
                 
-        if regDict <> {}:
-            for fromSystemID, regList in regDict.iteritems():
+        if regDict != {}:
+            for fromSystemID, regList in regDict.items():
                 result = self.myGalaxy.moveReg(regList, self.myEmpireID, targetSystem.id)
                 if result == 1:
                     self.setLog('MOVED %d MARINES to %s, round:%d' % (len(regList), targetSystem.name, self.round))
@@ -273,9 +273,9 @@ class AIPlayer(root.Root):
         """Find a target system to move to"""
         shortestPath = 9999
         closestSystems = []
-        for systemID, targetSystem in self.myGalaxy.systems.iteritems():
+        for systemID, targetSystem in self.myGalaxy.systems.items():
             otherEmpire = self.myGalaxy.empires[targetSystem.myEmpireID]
-            if (otherEmpire.id == '0' or otherEmpire.ai == 0) and otherEmpire.id <> self.myEmpire.id:
+            if (otherEmpire.id == '0' or otherEmpire.ai == 0) and otherEmpire.id != self.myEmpire.id:
                 grid = Grid(matrix=self.myGalaxy.galaxyMaze)
                 finder = AStarFinder(diagonal_movement=DiagonalMovement.always)
                 start = grid.node(self.getSystemGridX(mySystem), self.getSystemGridY(mySystem))
@@ -283,7 +283,7 @@ class AIPlayer(root.Root):
                 path, runs = finder.find_path(start, end, grid)
                 self.setLog('FIND TARGET SYSTEMS=====> mySystem=%s, targetSystem=%s, path length=%d, shortest path=%d' % (mySystem.name, targetSystem.name, len(path), shortestPath))
                 self.setLog(str(grid.grid_str(path=path, start=start, end=end)))
-                if path <> []:
+                if path != []:
                     if len(path) == shortestPath:
                         closestSystems.append(targetSystem)
                         self.setLog('===>append %s to closest Systems List' % targetSystem.name)
@@ -318,21 +318,21 @@ class AIPlayer(root.Root):
     
     def calcFleetStrength(self, chosenSystem, calcMyStrength=True):
         strength = 0
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.toSystem == chosenSystem.id:
-                if (calcMyStrength == True and myShip.empireID == self.myEmpireID) or (calcMyStrength == False and myShip.empireID <> self.myEmpireID):
+                if (calcMyStrength == True and myShip.empireID == self.myEmpireID) or (calcMyStrength == False and myShip.empireID != self.myEmpireID):
                     strength += myShip.myDesign.myShipHull.mass
         return strength
     
     def calcMarineStrength(self, chosenSystem, calcMyStrength=True):
         strength = 0
-        for regID, myReg in self.myGalaxy.regiments.iteritems():
+        for regID, myReg in self.myGalaxy.regiments.items():
             if myReg.toSystem == chosenSystem.id:
-                if (calcMyStrength == True and myReg.empireID == self.myEmpireID) or (calcMyStrength == False and myReg.empireID <> self.myEmpireID):
+                if (calcMyStrength == True and myReg.empireID == self.myEmpireID) or (calcMyStrength == False and myReg.empireID != self.myEmpireID):
                     strength += 1
         
         if calcMyStrength == False:
-            for dataID, amount in chosenSystem.myIndustry.iteritems():
+            for dataID, amount in chosenSystem.myIndustry.items():
                 myIndustryData = self.myGalaxy.industrydata[dataID]
                 if myIndustryData.abr[1:] == 'MF':
                     strength += (myIndustryData.output * amount)
@@ -341,7 +341,7 @@ class AIPlayer(root.Root):
 
     def buildShips(self):
         if self.round > 6:
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 100000:
                     result = 1
                     while result == 1:
@@ -354,7 +354,7 @@ class AIPlayer(root.Root):
     
     def getValidDesignsToBuild(self):
         designs = []
-        for designID, myShipDesign in self.myEmpire.shipDesigns.iteritems():
+        for designID, myShipDesign in self.myEmpire.shipDesigns.items():
             myShipDesign.setMyStatus()
             if myShipDesign.hasAllTech == 1 and myShipDesign.id in ['2','3','4','6','7','8','17','18','19']:
                 designs.append(myShipDesign.id)
@@ -362,7 +362,7 @@ class AIPlayer(root.Root):
                 
     def buildMarines(self):
         if self.round > 6 and self.myEmpire.CR > 200000:
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 200000:
                     result = 1
                     while result == 1:
@@ -384,7 +384,7 @@ class AIPlayer(root.Root):
         """The AI Empire always needs a homeworld, set it if there is none"""
         if self.myHomeworldID == '' or self.myGalaxy.systems[self.myHomeworldID].myEmpireID != self.myEmpireID:
             max = 0
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if mySystem.myEmpireID == self.myEmpireID and mySystem.cities > max:
                     max = mySystem.cities
                     self.myHomeworldID = mySystem.id
@@ -392,9 +392,9 @@ class AIPlayer(root.Root):
     def resetMySystems(self):
         """Reset dict of my current systems under control, key = system id, value = dict"""
         self.mySystemOrders = {}
-        for systemID, mySystem in self.myGalaxy.systems.iteritems():
+        for systemID, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.myEmpireID:
-                if systemID in self.mySystemOrders.keys():
+                if systemID in list(self.mySystemOrders.keys()):
                     self.mySystemOrders[systemID]['tobuild']=''
                     self.mySystemOrders[systemID]['threat']=0.0
                     self.mySystemOrders[systemID]['myValue']=1.0
@@ -443,7 +443,7 @@ class AIPlayer(root.Root):
     def resetTopIndustry(self):
         """Reset the dict of topIndustry to see what is available to build based on current tech"""
         self.topIndustry = {}
-        for dataID in funcs.sortStringList(self.myGalaxy.industrydata.keys()):
+        for dataID in funcs.sortStringList(list(self.myGalaxy.industrydata.keys())):
             myIndustryData = self.myGalaxy.industrydata[dataID]
             if self.myEmpire.techTree[myIndustryData.techReq].complete == 1: 
                 id = myIndustryData.abr[1:]
@@ -452,7 +452,7 @@ class AIPlayer(root.Root):
     def assessSituation(self):
         """Scan the system with all legal means and fill up information for later decisions"""
         # system - threat level, build for research, build for defence, build for economy, build marine depot, build ship depot
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             mySystem = self.myGalaxy.systems[systemID]
             if self.myHomeworldID in mySystem.connectedSystems:
                 self.setToBuildCluster(orderDict)
@@ -483,7 +483,7 @@ class AIPlayer(root.Root):
     
     def doAllSystemsHaveOrders(self):
         """Do all AI controlled systems have an assignment, ie cluster-x, defence, etc"""
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             if orderDict['tobuild'] == '':
                 return 0
         return 1
@@ -492,7 +492,7 @@ class AIPlayer(root.Root):
         """return a list of systems that have at least 3 connections to systems that have no build order yet"""
         systems = []
         centers = {}
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             if orderDict['tobuild'] == '':
                 systems.append(systemID)
         for systemID in systems:
@@ -506,7 +506,7 @@ class AIPlayer(root.Root):
         """Return number of free connections for system to systems that have no orders yet"""
         count = 0
         for otherSystemID in mySystem.connectedSystems:
-            if otherSystemID in self.mySystemOrders.keys():
+            if otherSystemID in list(self.mySystemOrders.keys()):
                 if self.mySystemOrders[otherSystemID]['tobuild'] == '':
                     count += 1
         return count
@@ -531,7 +531,7 @@ class AIPlayer(root.Root):
         myCenterSystem = self.myGalaxy.systems[centerID]
         self.setToBuildCluster(self.mySystemOrders[centerID])
         for systemID in myCenterSystem.connectedSystems:
-            if systemID in self.mySystemOrders.keys():
+            if systemID in list(self.mySystemOrders.keys()):
                 if self.mySystemOrders[systemID]['tobuild'] == '':
                     self.setToBuildCluster(self.mySystemOrders[systemID])
     
@@ -541,7 +541,7 @@ class AIPlayer(root.Root):
         for systemID in mySystem.connectedSystems:
             borderSystem = self.myGalaxy.systems[systemID]
             otherEmpire = self.myGalaxy.empires[borderSystem.myEmpireID]
-            if borderSystem.myEmpireID != mySystem.myEmpireID and otherEmpire.ai == 0 and borderSystem.myEmpireID <> '0':
+            if borderSystem.myEmpireID != mySystem.myEmpireID and otherEmpire.ai == 0 and borderSystem.myEmpireID != '0':
                 borderFleetStrength = self.calcFleetStrength(borderSystem, calcMyStrength=False)
                 borderArmyStrength = self.calcMarineStrength(borderSystem, calcMyStrength=False)
                 myFleetStrength = self.calcFleetStrength(mySystem, calcMyStrength=True)
@@ -569,7 +569,7 @@ class AIPlayer(root.Root):
         """If all current tech is set to max research then end tech researching"""
         for myTech in myTechs:
             id = '%s-%d' % (myTech.id, self.round)
-            if id in self.myEmpire.techOrders.keys():
+            if id in list(self.myEmpire.techOrders.keys()):
                 remain = myTech.requiredPoints - ast.literal_eval(self.myEmpire.techOrders[id].value) - myTech.currentPoints
             else:
                 remain = myTech.requiredPoints
@@ -580,7 +580,7 @@ class AIPlayer(root.Root):
     def getAvailTechToResearch(self):
         """Return a list of technology that is available to research this round"""
         myTechs = []
-        for id, myTech in self.myEmpire.techTree.iteritems():
+        for id, myTech in self.myEmpire.techTree.items():
             if myTech.complete == 0:
                 avail = 1
                 for preTechID in myTech.preTechs:
@@ -611,9 +611,9 @@ class AIPlayer(root.Root):
 
     def isDesignValidToResearch(self, myDesign):
         """This check is for carrier designs which depend on drone designs being researched first"""
-        for key, value in myDesign[3].iteritems():
-            if 'dronedesign' in value.keys():
-                if value['dronedesign'] not in self.myEmpire.droneDesigns.keys():
+        for key, value in myDesign[3].items():
+            if 'dronedesign' in list(value.keys()):
+                if value['dronedesign'] not in list(self.myEmpire.droneDesigns.keys()):
                     return 0
         return 1
                 
@@ -629,14 +629,14 @@ class AIPlayer(root.Root):
         clusters = {}
         for i in range(1,100):
             clusters[i] = []
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             mySystem = self.myGalaxy.systems[systemID]
             space = mySystem.cities - mySystem.citiesUsed
-            if space <> 0 or (self.myGalaxy.currentRound % 5) == 0:         
+            if space != 0 or (self.myGalaxy.currentRound % 5) == 0:         
                 if 'cluster' in orderDict['tobuild']:
-                    (clusterName, clusterID) = string.split(orderDict['tobuild'], '-')
+                    (clusterName, clusterID) = orderDict['tobuild'].split('-')
                     clusters[int(clusterID)].append(systemID)
-        for clusterID, systemIDList in clusters.iteritems():
+        for clusterID, systemIDList in clusters.items():
             if systemIDList != []:
                 self.setMyClusterBuildOrder(systemIDList)
             
@@ -678,8 +678,8 @@ class AIPlayer(root.Root):
 
     def doMySystemBuilds(self):
         """Every system needs to go through its system build orders based on earlier assessments"""
-        for systemID, orderDict in self.mySystemOrders.iteritems():
-            if orderDict['tobuild'] != '' and orderDict['tobuild'] in ai_builds_techreq.keys():
+        for systemID, orderDict in self.mySystemOrders.items():
+            if orderDict['tobuild'] != '' and orderDict['tobuild'] in list(ai_builds_techreq.keys()):
                 mySystem = self.myGalaxy.systems[systemID]
                 self.removeAllIndustry(mySystem)
                 ##mySystem.name = '%s-%d' % (orderDict['tobuild'], orderDict['cluster'])## DEBUG
@@ -691,7 +691,7 @@ class AIPlayer(root.Root):
         if self.mySystemOrders[mySystem.id]['tobuild'] == 'depot':
             return
         else:
-            for systemID, orderDict in self.mySystemOrders.iteritems():
+            for systemID, orderDict in self.mySystemOrders.items():
                 if (orderDict['cluster'] == self.mySystemOrders[mySystem.id]['cluster'] and
                     orderDict['tobuild'] == 'depot'):
                     self.addGenTradeRoute(mySystem.id, systemID)
@@ -699,7 +699,7 @@ class AIPlayer(root.Root):
     
     def updateCityFocus(self):
         """City focus should change if system builds have changed"""
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             if orderDict['tobuild'] != '':
                 mySystem = self.myGalaxy.systems[systemID]
                 if 'energy' in orderDict['tobuild']:
@@ -714,7 +714,7 @@ class AIPlayer(root.Root):
         result1 = 'error'
         result2 = 'error'
         result3 = 'error'
-        for dataID, number in mySystem.myIndustry.iteritems():
+        for dataID, number in mySystem.myIndustry.items():
             myOldIndustryData = self.myGalaxy.industrydata[dataID]
             if number > 0:
                 result1 = mySystem.validateRemoveIndustry(self.myEmpireID, number, myOldIndustryData.id)
@@ -742,7 +742,7 @@ class AIPlayer(root.Root):
         order = self.getOrderBasedOnTech(order)
         buildList = ai_builds[order][mySystem.cities]
         for buildOrder in buildList:
-            (num, type) = string.split(buildOrder, '-')
+            (num, type) = buildOrder.split('-')
             num = int(num)
             try:
                 myIndustryData = self.topIndustry[type]
@@ -783,7 +783,7 @@ class AIPlayer(root.Root):
         """Setup a GEN trade route from one system to another"""
         result1 = 'error'
         id = '%s-%s-GEN' % (fromSystemID, toSystemID)
-        if id in self.myGalaxy.tradeRoutes.keys():
+        if id in list(self.myGalaxy.tradeRoutes.keys()):
             return
         tradeRouteDict = {'AL':0,'EC':0,'IA':0,'fromSystem':fromSystemID,
                           'toSystem':toSystemID, 'id':id,
@@ -793,13 +793,13 @@ class AIPlayer(root.Root):
     
     def depotOrders(self):
         """Each depot system has has special tasks to perform"""
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             if 'depot' in orderDict['tobuild']:
                 self.depotGiveResForIndustry(systemID)
     
     def depotGiveResForIndustry(self, depotID):
         """Depot System should distribute its resources to its systems in need for industry building"""
-        for systemID, orderDict in self.mySystemOrders.iteritems():
+        for systemID, orderDict in self.mySystemOrders.items():
             if orderDict['myDepot'] == depotID:
                 self.addREGTradeRoute(depotID, systemID, orderDict['ALwanted'],
                                       orderDict['ECwanted'],orderDict['IAwanted'])
@@ -810,7 +810,7 @@ class AIPlayer(root.Root):
             return
         result1 = 'error'
         id = '%s-%s-REG' % (fromSystemID, toSystemID)
-        if id in self.myGalaxy.tradeRoutes.keys():
+        if id in list(self.myGalaxy.tradeRoutes.keys()):
             return
         tradeRouteDict = {'AL':AL,'EC':EC,'IA':IA,'fromSystem':fromSystemID,
                           'toSystem':toSystemID, 'id':id,

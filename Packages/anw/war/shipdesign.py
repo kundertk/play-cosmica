@@ -9,9 +9,9 @@ import copy
 import string
 
 from anw.func import datatype, funcs, globals
-import component
-import quad
-import weapon
+from . import component
+from . import quad
+from . import weapon
 
 class ShipDesign(datatype.DataType):
     """A StarShip Design contains quads, components, and weapons"""
@@ -66,7 +66,7 @@ class ShipDesign(datatype.DataType):
                 return '%s cannot be added to %s' % (myComponentData.name, self.myShipHull.name)
             elif myComponentData.typeAP != '':
                 # check if trying to add armor to quadrant that has armor of different type
-                for id, myComponent in myQuad.components.iteritems():
+                for id, myComponent in myQuad.components.items():
                     if myComponent.myComponentData.typeAP != myComponentData.typeAP and myComponent.myComponentData.typeAP != '':
                         return 'You cannot add %s armor to a Quadrant with %s armor in it' % (myComponentData.typeAP, myComponent.myComponentData.typeAP)
             # create component
@@ -137,16 +137,16 @@ class ShipDesign(datatype.DataType):
     
     def getImageFileName(self):
         """Return the ship design image filename"""
-        return '%s_%s_%s' % (string.lower(self.myShipHull.abr), self.myEmpire.color1, self.myEmpire.color2)
+        return '%s_%s_%s' % (self.myShipHull.abr.lower(), self.myEmpire.color1, self.myEmpire.color2)
     
     def getMyDesign(self):
         """Return the ship design attributes in the form of (hullID, compDict, weaponDict)"""
         compDict = {}
         weaponDict = {}
         hullID = self.myShipHull.id
-        for position, myQuad in self.quads.iteritems():
+        for position, myQuad in self.quads.items():
             compList = []
-            for compID, myComponent in myQuad.components.iteritems():
+            for compID, myComponent in myQuad.components.items():
                 # check if it is a weapon component
                 if myComponent.weaponID != '':
                     compList.append('W%s' % myComponent.weaponID)
@@ -156,7 +156,7 @@ class ShipDesign(datatype.DataType):
             compList.sort()
             compDict[position] = compList
             d = {}
-            for weaponID, myWeapon in myQuad.weapons.iteritems():
+            for weaponID, myWeapon in myQuad.weapons.items():
                 key = '%s-%s' % (position, weaponID)
                 d = {'id':myWeapon.id, 'type':myWeapon.type, 'facing':myWeapon.facing}
                 if myWeapon.droneID != '':
@@ -170,8 +170,8 @@ class ShipDesign(datatype.DataType):
         self.totalWeapPower = 0.0
         self.amsFireRate = 0.0
         self.weapFireRate = 0.0
-        for position, myQuad in self.quads.iteritems():
-            for weaponID, myWeapon in myQuad.weapons.iteritems():
+        for position, myQuad in self.quads.items():
+            for weaponID, myWeapon in myQuad.weapons.items():
                 if myWeapon.myWeaponData.AMS == 1:
                     self.totalAMSPower += myWeapon.myWeaponData.maxPower
                 else:
@@ -197,13 +197,13 @@ class ShipDesign(datatype.DataType):
         upgradeSlots = 0
         
         # compare to ship design, add costs of replacement
-        for position, newQuad in newDesign.quads.iteritems():
+        for position, newQuad in newDesign.quads.items():
             myQuad = self.quads[position]
             weaponsInQuad = []           
             # go through components
-            for componentID, newComponent in newQuad.components.iteritems():
+            for componentID, newComponent in newQuad.components.items():
                 missingComponent = 0
-                if componentID in myQuad.components.keys():
+                if componentID in list(myQuad.components.keys()):
                     myComponent = myQuad.components[componentID]
                     if myComponent.myComponentData.id != newComponent.myComponentData.id:
                         missingComponent = 1
@@ -242,7 +242,7 @@ class ShipDesign(datatype.DataType):
             self.setMyShipHull(hullID)
             result = 1
             # build components
-            for position, compTypesList in compDict.iteritems():
+            for position, compTypesList in compDict.items():
                 # create quad
                 myQuad = quad.Quad({'position':position})
                 myQuad.setMyParent(self)
@@ -254,10 +254,10 @@ class ShipDesign(datatype.DataType):
                     if type[0] == 'W':
                         weaponID = type[1:]
                         weaponKey = '%s-%s' % (position, weaponID)
-                        if weaponDict.has_key(weaponKey):
+                        if weaponKey in weaponDict:
                             # weapon has not been added yet
                             d = weaponDict[weaponKey]
-                            if d.has_key('dronedesign'):
+                            if 'dronedesign' in d:
                                 dronedesign = d['dronedesign']
                             else:
                                 dronedesign = ''
@@ -311,7 +311,7 @@ class ShipDesign(datatype.DataType):
         self.costEC += self.myShipHull.costEC
         self.costIA += self.myShipHull.costIA
         
-        for quad in self.quads.keys():
+        for quad in list(self.quads.keys()):
             myQuad = self.quads[quad]
             myQuad.setMyStatus()
             self.maxBattery += myQuad.maxBattery
@@ -325,7 +325,7 @@ class ShipDesign(datatype.DataType):
             self.mass += myQuad.mass
             self.maxAssault += myQuad.maxAssault
             # weapons
-            weaponKeys = funcs.sortStringList(self.quads[quad].weapons.keys())
+            weaponKeys = funcs.sortStringList(list(self.quads[quad].weapons.keys()))
             for key in weaponKeys:
                 myWeapon = myQuad.weapons[key]
                 myWeaponData = self.weapondata[myWeapon.type]
@@ -348,7 +348,7 @@ class ShipDesign(datatype.DataType):
                 self.costIA += myWeaponData.costIA
             
             # components
-            for compID, myComp in myQuad.components.iteritems():
+            for compID, myComp in myQuad.components.items():
                 if myComp.type != '':
                     myCompData = self.componentdata[myComp.type]
                     if myCompData.name != 'Weapon Component':

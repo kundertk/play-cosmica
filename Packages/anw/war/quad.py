@@ -75,7 +75,7 @@ class Quad(root.Root):
     def setMyStatus(self):
         """Go through the components of Quad and set its general attributes"""
         self.clearMyStatus()
-        for id, myComponent in self.components.iteritems():
+        for id, myComponent in self.components.items():
             self.currentComps += 1
             if myComponent.type != '':
                 compData = self.componentdata[myComponent.type]
@@ -99,12 +99,12 @@ class Quad(root.Root):
                 self.mass += compData.mass
         
         # tell weapons in quad to recalc their status
-        for id, myWeapon in self.weapons.iteritems():
+        for id, myWeapon in self.weapons.items():
             myWeapon.setMyStatus()
     
     def reloadAmmo(self):
         """reload Ammo in any weapons in quad"""
-        for componentID, myComponent in self.components.iteritems():
+        for componentID, myComponent in self.components.items():
             if myComponent.myComponentData.maxAmmo > 0:
                 myComponent.currentAmount = myComponent.myComponentData.maxAmmo
     
@@ -194,7 +194,7 @@ class Quad(root.Root):
         componentDamage = 0
         if amount > 0 and self.components != {}:
             while amount > 0:
-                keyList = funcs.sortStringList(self.components.keys())
+                keyList = funcs.sortStringList(list(self.components.keys()))
                 componentDamage = 1
                 for componentID in keyList:
                     component = self.components[componentID]

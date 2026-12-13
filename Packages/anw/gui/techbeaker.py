@@ -158,7 +158,7 @@ class TechBeaker(rootsim.RootSim):
         """Parse through all tech orders and retreive any already set for this technology"""
         myTechOrdersDict = self.game.myEmpire['techOrders']
         myOrderID = '%s-%d' % (self.id, self.game.currentRound)
-        if myOrderID in myTechOrdersDict.keys():
+        if myOrderID in list(myTechOrdersDict.keys()):
             myOrder = myTechOrdersDict[myOrderID]
             self.currentTechOrder = int(myOrder['value'])
             self.writeCurrentOrder()

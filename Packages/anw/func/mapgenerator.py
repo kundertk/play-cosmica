@@ -123,7 +123,7 @@ genSystemsData =[
     def genHomeSystems(self):
         self.homeworlds = []##[(self.width/2, self.height/2)]
         while 1:
-            positions = self.grid.keys()
+            positions = list(self.grid.keys())
             random.shuffle(positions)
             myPosition = positions[0]
             if myPosition not in self.homeworlds:
@@ -199,6 +199,6 @@ if __name__ == "__main__":
     #mapgen = MapGenerator(width=10,height=9,empireNum=6,minDist=4, supportNum=4)
     #mapgen = MapGenerator(width=14,height=10,empireNum=8,minDist=4, supportNum=4)
     mapgen = MapGenerator(width=8,height=6,empireNum=3,minDist=4, supportNum=4)
-    print mapgen.getSystemsData()
+    print(mapgen.getSystemsData())
     
     

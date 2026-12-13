@@ -117,7 +117,7 @@ class Regiment(root.Root):
         self.strength = 100 # regiment starts at 100% strength
         self.setMyRegimentData(self.typeID)
         myEmpire = self.myGalaxy.empires[self.empireID]
-        self.name = '%s-%s-%s-%s' % (string.upper(myEmpire.name[:3]), self.myRegimentData.abr, name, self.id)
+        self.name = '%s-%s-%s-%s' % ((myEmpire.name[:3]).upper(), self.myRegimentData.abr, name, self.id)
 
     def setRank(self):
         """Set the Rank"""

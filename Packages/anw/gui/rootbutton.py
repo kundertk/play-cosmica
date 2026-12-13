@@ -149,7 +149,7 @@ class RootButton(DirectObject):
     def setAcceptOnButton(self, key):
         """Map button to key"""
         if key not in self.ignoreShortcutButtons:
-            self.accept(string.lower(key), self.pressButton, [key])
+            self.accept(key.lower(), self.pressButton, [key])
     
     def destroy(self):
         """Destroy gui"""

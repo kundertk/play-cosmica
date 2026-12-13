@@ -55,6 +55,7 @@ class ComponentData(datatype.DataType):
                             ('Ship Construction','repair'),
                             ('Max Ammo','maxAmmo')]:
             value = getattr(self,attr)
-            if value > 0 and value != '':
+            # numbers must be positive; the armor type is text (Python 2 compared text > 0 as True)
+            if value != '' and (not isinstance(value, (int, float)) or value > 0):
                 s = s + '\n%s=%s' % (desc, value)
         self.description = s

@@ -106,7 +106,7 @@ class MIBuildMarines(rootsystem.RootSystem):
     def populateRegimentList(self):
         """Fill the list with available regiments"""      
         for (regType,color) in [('A',globals.resourceColors['EC']),('M',globals.resourceColors['AL']),('I',globals.resourceColors['IA'])]:
-            for regimentdataID in funcs.sortStringList(self.mode.game.regimentdata.keys(),reverse=1):
+            for regimentdataID in funcs.sortStringList(list(self.mode.game.regimentdata.keys()),reverse=1):
                 myRegimentData = self.mode.game.regimentdata[regimentdataID]
                 if (self.mode.game.myTech[myRegimentData.techReq].complete == 1 and myRegimentData.abr[2] != 'L' and myRegimentData.abr[2] == regType):
                     self.regimentList.myScrolledList.addItem(text=myRegimentData.name, extraArgs=regimentdataID,textColorName=color)
@@ -127,10 +127,10 @@ class MIBuildMarines(rootsystem.RootSystem):
     def populateRegimentBuildList(self):
         """Fill the list with Regiment Build Orders"""
         color = {'M':globals.resourceColors['AL'], 'A':globals.resourceColors['EC'], 'I':globals.resourceColors['IA']}
-        for industryID in funcs.sortStringList(self.mode.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.mode.game.myEmpire['industryOrders'].keys())):
             myOrder = self.mode.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Add Regiment' and myOrder['round'] == self.mode.game.currentRound and myOrder['system'] == self.mySystemDict['id']:
-                (amount,regimentDataID) = string.split(myOrder['value'],'-')
+                (amount,regimentDataID) = myOrder['value'].split('-')
                 self.cadetsNeeded += int(amount)
                 myRegimentData = self.mode.game.regimentdata[regimentDataID]
                 myColor = color[myRegimentData.abr[2]]
@@ -140,7 +140,7 @@ class MIBuildMarines(rootsystem.RootSystem):
         """Regiment Order Selected for cancellation/modification"""
         self.mode.playSound('beep01')
         myOrder = self.mode.game.myEmpire['industryOrders'][orderID]
-        (amount, regimentDataID) = string.split(myOrder['value'], '-')
+        (amount, regimentDataID) = myOrder['value'].split('-')
         self.createRegimentInfo(regimentDataID)
         amount = int(amount)
         min = -amount

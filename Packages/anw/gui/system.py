@@ -71,17 +71,17 @@ class System(rootsim.RootSim):
     def setMyPositions(self):
         """Setup Positions as a list of empireIDs"""
         count = 0
-        if self.id in self.game.myArmadas.keys():
+        if self.id in list(self.game.myArmadas.keys()):
             self.armadaPos[self.game.myEmpireID] = count
             count += 1
-        if self.id in self.game.myArmies.keys():
+        if self.id in list(self.game.myArmies.keys()):
             self.armyPos[self.game.myEmpireID] = count
             count += 1
-        if self.id in self.game.otherArmadas.keys():
+        if self.id in list(self.game.otherArmadas.keys()):
             for empireID in self.game.otherArmadas[self.id]:
                 self.armadaPos[empireID] = count
                 count += 1
-        if self.id in self.game.otherArmies.keys():
+        if self.id in list(self.game.otherArmies.keys()):
             for empireID in self.game.otherArmies[self.id]:
                 self.armyPos[empireID] = count
                 count += 1
@@ -89,10 +89,10 @@ class System(rootsim.RootSim):
     def setWarpedPositions(self):
         """Setup Positions as a list of empireIDs"""
         count = 0
-        if self.id in self.game.warpedArmadas.keys():
+        if self.id in list(self.game.warpedArmadas.keys()):
             self.warpedArmadaPos[self.game.myEmpireID] = count
             count += 1
-        if self.id in self.game.warpedArmies.keys():
+        if self.id in list(self.game.warpedArmies.keys()):
             self.warpedArmyPos[self.game.myEmpireID] = count
             
     def getMyArmadaPosition(self, empireID):
@@ -252,7 +252,7 @@ class System(rootsim.RootSim):
     
     def clearIndustrySims(self):
         """Remove all Industry Indicator Sims"""
-        for id in funcs.sortStringList(self.mode.game.industrydata.keys()):
+        for id in funcs.sortStringList(list(self.mode.game.industrydata.keys())):
             industryData = self.mode.game.industrydata[id]
             code = self.mode.game.industrydata[id].abr[1:]
             myAttr = getattr(self, 'sim%s' % code)
@@ -264,7 +264,7 @@ class System(rootsim.RootSim):
         count = 0
         count2 = 0
         hasSY = 0
-        for id in funcs.sortStringList(self.mode.game.industrydata.keys()):
+        for id in funcs.sortStringList(list(self.mode.game.industrydata.keys())):
             industryData = self.mode.game.industrydata[id]
             oldNum = self.systemDict['myOldIndustry'][id]
             newNum = self.systemDict['myIndustry'][id]
@@ -523,7 +523,7 @@ class System(rootsim.RootSim):
     def refreshGenTradeRoute(self):
         """Refresh any GEN trade route coming from this system"""
         if self.game.mode.name == 'MAP':
-            for tradeRouteID, tradeRouteDict in self.game.tradeRoutes.iteritems():
+            for tradeRouteID, tradeRouteDict in self.game.tradeRoutes.items():
                 if tradeRouteDict['fromSystem'] == self.id and tradeRouteDict['type'] == 'GEN':
                     self.game.mode.traderoutes[tradeRouteID].refreshResources()
 
@@ -561,7 +561,7 @@ class BackgroundSystem(System):
     
     def writeName(self):
         """Write the tech name"""
-        if 'availWGC' in self.systemDict.keys():
+        if 'availWGC' in list(self.systemDict.keys()):
             availWGC = self.systemDict['availWGC']
             if availWGC != 0:
                 text = '%s -> (%d/%d)' % (self.systemDict['name'], self.systemDict['usedWGC'], availWGC)

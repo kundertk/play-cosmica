@@ -22,7 +22,7 @@ class ShipHull(rootsim.RootSim):
         self.empireID = empireID
         self.color1 = globals.empires[int(self.empireID)]['color1']
         self.color2 = globals.empires[int(self.empireID)]['color2']
-        myTexture = '%sb_%s' % (string.lower(myShipHull.abr), self.empireID)
+        myTexture = '%sb_%s' % (myShipHull.abr.lower(), self.empireID)
         rootsim.RootSim.__init__(self, path, myTexture, 'plane', transparent=1, scale=0.5)
         self.resourceSize = 0.1
         self.mode = mode
@@ -163,7 +163,7 @@ class ShipHull(rootsim.RootSim):
         
     def createQuads(self):
         """Create the 4 Quadrant lists displaying design component info"""
-        for (quad, (x,z)) in {'fore':(0.03,0.5),'aft':(0.03,-0.6),'port':(-0.32,-0.05),'star':(0.38,-0.05)}.iteritems():
+        for (quad, (x,z)) in {'fore':(0.03,0.5),'aft':(0.03,-0.6),'port':(-0.32,-0.05),'star':(0.38,-0.05)}.items():
             text = self.getTextFromQuad(quad)
             setattr(self, '%sQuadInfo' % quad, buttonlist.ButtonList(self.path, text, width=0.6, height=0.40))
             myQuad = getattr(self, '%sQuadInfo' % quad)
@@ -186,7 +186,7 @@ class ShipHull(rootsim.RootSim):
     
     def populateAllDesignsList(self):
         """Add All Designs to the List"""
-        for shipDesignID in funcs.sortStringList(self.game.shipDesigns.keys()):
+        for shipDesignID in funcs.sortStringList(list(self.game.shipDesigns.keys())):
             myShipDesign = self.game.shipDesignObjects[shipDesignID]
             if self.mode.allTech == 1 or myShipDesign.hasAllTech == 1:
                 self.allDesignsList.myScrolledList.addItem(text=myShipDesign.name, extraArgs=shipDesignID)
@@ -220,7 +220,7 @@ class ShipHull(rootsim.RootSim):
     
     def populateWeaponList(self):
         """Add Weapons to List based on alltech or mytech"""
-        myWeaponList = funcs.sortStringList(self.weapondata.keys())
+        myWeaponList = funcs.sortStringList(list(self.weapondata.keys()))
         myAges = self.getDataIntoTechAges(myWeaponList, self.weapondata)
         count = 0
         for AgeList in myAges:
@@ -249,7 +249,7 @@ class ShipHull(rootsim.RootSim):
     def populateDronesToList(self):
         """Carriers or Platforms can add drones as weapons"""
         if self.myShipHull.function in ('carrier', 'platform'):
-            for droneDesignID in funcs.sortStringList(self.mode.game.droneDesigns.keys()):
+            for droneDesignID in funcs.sortStringList(list(self.mode.game.droneDesigns.keys())):
                 myDroneDesign = self.mode.game.droneDesignObjects[droneDesignID]
                 if self.mode.allTech == 1 or myDroneDesign.hasAllTech == 1:
                     self.weaponlist.myScrolledList.addItem(text=myDroneDesign.name, extraArgs='D' + droneDesignID)
@@ -267,7 +267,7 @@ class ShipHull(rootsim.RootSim):
     
     def populateComponentList(self):
         """Add Components based on alltech or mytech"""
-        myComponentList = funcs.sortStringList(self.componentdata.keys())
+        myComponentList = funcs.sortStringList(list(self.componentdata.keys()))
         myAges = self.getDataIntoTechAges(myComponentList, self.componentdata)
         count = 0
         for AgeList in myAges:
@@ -289,7 +289,7 @@ class ShipHull(rootsim.RootSim):
     def getTextFromQuad(self, quad):
         """Return detailed info of Quadrant in text form"""
         myQuad = self.myShipDesign.quads[quad]
-        text = '%s: %d SH : %d AR : (%d/%d)' % (string.upper(quad),
+        text = '%s: %d SH : %d AR : (%d/%d)' % (quad.upper(),
                                                 myQuad.maxSP,myQuad.maxAP,
                                                 myQuad.currentComps,
                                                 self.myShipHull.componentNum)
@@ -346,7 +346,7 @@ class ShipHull(rootsim.RootSim):
         myQuad = getattr(self, '%sQuadInfo' % quad)
         myComponentList = []
         myComponentDict = {}
-        for weaponID, myWeapon in self.myShipDesign.quads[quad].weapons.iteritems():
+        for weaponID, myWeapon in self.myShipDesign.quads[quad].weapons.items():
             if myWeapon.myWeaponData.abr[2:]  == 'L':
                 myDroneDesign = self.mode.game.droneDesignObjects[myWeapon.droneID]
                 myQuad.myScrolledList.addItem(text='%s(%.2f)%s' % (self.getWeaponFacing(myWeapon.facing), myWeapon.maxLock, myDroneDesign.name),
@@ -362,7 +362,7 @@ class ShipHull(rootsim.RootSim):
                 
         
         c = Counter(myComponentList)
-        for (componentType,amount) in c.items():
+        for (componentType,amount) in list(c.items()):
             myQuad.myScrolledList.addItem(text='[%d] %s' % (amount, self.componentdata[componentType].name),
                                           extraArgs=componentType, 
                                           textColorName=self.getCompAgeColor(myComponentDict[componentType].myComponentData.techReq))            
@@ -452,7 +452,7 @@ class ShipHull(rootsim.RootSim):
     
     def removeComponents(self, myQuad, id, amount):
         """Remove Components from Quad"""
-        for componentID in myQuad.components.keys():
+        for componentID in list(myQuad.components.keys()):
             myComponent = myQuad.components[componentID]
             if myComponent.type == id and amount > 0:
                 del myQuad.components[componentID]
@@ -461,11 +461,11 @@ class ShipHull(rootsim.RootSim):
     
     def removeWeapons(self, myQuad, id, amount):
         """Remove weapons on Quad"""
-        for weaponID in myQuad.weapons.keys():
+        for weaponID in list(myQuad.weapons.keys()):
             myWeapon = myQuad.weapons[weaponID]
             if myWeapon.type == id and amount > 0:
                 del myQuad.weapons[weaponID]
-                for componentID in myQuad.components.keys():
+                for componentID in list(myQuad.components.keys()):
                     myComponent = myQuad.components[componentID]
                     if myComponent.weaponID == weaponID:
                         del myQuad.components[componentID]
@@ -527,7 +527,7 @@ class DroneHull(ShipHull):
     
     def createQuads(self):
         """Create the 4 Quadrant lists displaying design component info"""
-        for (quad, (x,z)) in {'fore':(0.03,0.5)}.iteritems():
+        for (quad, (x,z)) in {'fore':(0.03,0.5)}.items():
             text = self.getTextFromQuad(quad)
             setattr(self, '%sQuadInfo' % quad, buttonlist.ButtonList(self.path, text, width=0.6, height=0.50))
             myQuad = getattr(self, '%sQuadInfo' % quad)

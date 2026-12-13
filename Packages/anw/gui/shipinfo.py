@@ -44,14 +44,14 @@ class ShipInfo(designinfo.DesignInfo):
         
         self.quadinfo = []
         for position in self.myShip.positions:
-            if position in self.myShip.quads.keys():
+            if position in list(self.myShip.quads.keys()):
                 shipQuad = self.myShip.quads[position]
                 designQuad = self.myShip.myDesign.quads[position]
-                self.quadinfo.append([position+'Shields', shipQuad.currentSP, designQuad.maxSP, '%s SHIELDS' % string.upper(position)])
-                self.quadinfo.append([position+'Armor', shipQuad.currentAP, designQuad.maxAP, '%s ARMOR' % string.upper(position)])
-                self.quadinfo.append([position+'Comps', shipQuad.currentComps, self.myShip.myDesign.myShipHull.componentNum, '%s COMPONENTS' % string.upper(position)])
+                self.quadinfo.append([position+'Shields', shipQuad.currentSP, designQuad.maxSP, '%s SHIELDS' % position.upper()])
+                self.quadinfo.append([position+'Armor', shipQuad.currentAP, designQuad.maxAP, '%s ARMOR' % position.upper()])
+                self.quadinfo.append([position+'Comps', shipQuad.currentComps, self.myShip.myDesign.myShipHull.componentNum, '%s COMPONENTS' % position.upper()])
             
-                for id in funcs.sortStringList(shipQuad.weapons.keys()):
+                for id in funcs.sortStringList(list(shipQuad.weapons.keys())):
                     myWeapon = shipQuad.weapons[id]
                     self.weapinfo.append(['%sweapon%sStatus' % (position,id), myWeapon.operational, 1, myWeapon.myWeaponData.name])
                     self.weapinfo.append(['%sweapon%sLock' % (position,id), myWeapon.currentLock, myWeapon.maxLock, 'LOCK'])
@@ -144,7 +144,7 @@ class ShipInfo(designinfo.DesignInfo):
     
     def updateAttributes(self, dAttrs):
         """Update attributes given a dict of attribute name, and currentvalue"""
-        for name, currentValue in dAttrs.iteritems():
+        for name, currentValue in dAttrs.items():
             if hasattr(self, name):
                 myAttr = getattr(self, name)
                 if myAttr.currentValue != currentValue:

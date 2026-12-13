@@ -33,7 +33,7 @@ class TradeRoute(root.Root):
         """Generate the image filename depends on number of resources being used"""
         # check for trade type
         try:
-            (systemFrom, systemTo, self.type) = string.split(self.id, '-')
+            (systemFrom, systemTo, self.type) = self.id.split('-')
             if self.type == 'REG':
                 if self.AL > 0 and self.EC == 0 and self.IA == 0:
                     if self.oneTime == 0:

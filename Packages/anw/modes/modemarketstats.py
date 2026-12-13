@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # This is the galactic market stats mode
 # ---------------------------------------------------------------------------
-import mode
+from . import mode
 from anw.gui import textonscreen, line
 from anw.func import globals, funcs
 
@@ -31,9 +31,9 @@ class ModeMarketStats(mode.Mode):
         self.maxPrice = int(self.getMaxPrice()) + 1
         self.volume = {'AL':[],'EC':[],'IA':[]}
         self.maxVolume = self.getMaxVolume() + 2
-        self.xAxis = range(self.game.currentRound+1)
-        self.yPrice = range(0,self.maxPrice)
-        self.yVolume = range(0,self.maxVolume)
+        self.xAxis = list(range(self.game.currentRound+1))
+        self.yPrice = list(range(0,self.maxPrice))
+        self.yVolume = list(range(0,self.maxVolume))
         self.getMarketData()
         self.makePriceChart()
         self.makeVolumeChart()
@@ -51,7 +51,7 @@ class ModeMarketStats(mode.Mode):
     
     def getMarketData(self):
         """Get the market Data"""
-        rounds = funcs.sortStringList(self.game.marketStats.keys())
+        rounds = funcs.sortStringList(list(self.game.marketStats.keys()))
         for round in rounds:
             marketStat = self.game.marketStats[round]
             self.prices['AL'].append(marketStat['avgSoldAL'])
@@ -82,7 +82,7 @@ class ModeMarketStats(mode.Mode):
     def getMax(self, key):
         """Determine the maximum"""
         max = 0.0
-        for id, marketStat in self.game.marketStats.iteritems():
+        for id, marketStat in self.game.marketStats.items():
             if marketStat[key] > max:
                 max = marketStat[key]
         return max

@@ -1,4 +1,4 @@
-from xmlrpclib import ServerProxy
+from xmlrpc.client import ServerProxy
 import os
 import re
 import sys
@@ -19,11 +19,11 @@ class ServerConnection(object):
 
     def getConnectionInfo(self, database):
         infoFilePath = os.path.join(os.path.expanduser("~"), ".anw", database + ".info")
-        info = open(infoFilePath, "rb").read()
+        info = open(infoFilePath).read()
     
-        keyRegex = re.compile("key\s*=\s*(.*)")
-        portRegex = re.compile("port\s*=\s*(.*)")    
-        pidRegex = re.compile("pid\s*=\s*(.*)")
+        keyRegex = re.compile(r"key\s*=\s*(.*)")
+        portRegex = re.compile(r"port\s*=\s*(.*)")    
+        pidRegex = re.compile(r"pid\s*=\s*(.*)")
         key = keyRegex.findall(info)[0]    
         port = portRegex.findall(info)[0]    
         pid = pidRegex.findall(info)[0]    
@@ -47,22 +47,22 @@ def commandPop(tokens):
 
 def processHelp(tokens):
     if not len(tokens):
-        print "Available commands"
-        print "-----------------------"
+        print("Available commands")
+        print("-----------------------")
         for c in COMMANDS:
-            print "%s"%c
-        print "-----------------------"
-        print "Type help in front of any command for information"
+            print("%s"%c)
+        print("-----------------------")
+        print("Type help in front of any command for information")
         return
     
     help = commandPop(tokens)
     if help in COMMANDS:
-        print COMMANDS[help][1]
+        print(COMMANDS[help][1])
 
 def printHelp(section, message):
-    print "Invalid Input -", message
-    print
-    print COMMANDS[section.upper()][1]
+    print("Invalid Input -", message)
+    print()
+    print(COMMANDS[section.upper()][1])
 
 def processEndGame(tokens):
     if len(tokens) != 2:
@@ -81,9 +81,9 @@ def processEndRound(tokens):
 
     result = connection.forceEndRound()
     if result == 1:
-        print "Successfully sent end round command for galaxy", galaxy
+        print("Successfully sent end round command for galaxy", galaxy)
     else:
-        print "End round failed. Reason [%s]"%str(result)
+        print("End round failed. Reason [%s]"%str(result))
 
 def processVacation(tokens):
     if len(tokens) != 3:
@@ -97,15 +97,15 @@ def processVacation(tokens):
         awayMode = True
     else:
         awayMode = False
-    print "I should ", awayMode, "Empire ", empireID, " in galaxy ", galaxy
+    print("I should ", awayMode, "Empire ", empireID, " in galaxy ", galaxy)
     
     connection = ServerConnection(galaxy)
 
     result = connection.vacationMode(empireID, awayMode)
     if result:
-        print "Successfully set/cleared [%s] vacation mode"%str(empireID)
+        print("Successfully set/cleared [%s] vacation mode"%str(empireID))
     else:
-        print "Setting Vacation Failed"
+        print("Setting Vacation Failed")
 
 def processMail(tokens):
     if len(tokens) != 1:
@@ -114,10 +114,10 @@ def processMail(tokens):
 
     galaxy = commandPop(tokens)
     connection = ServerConnection(galaxy)
-    print "Enter your message that will go to everyone and press enter to send. (Ctrl-C to abort) >",
-    message = raw_input()
+    print("Enter your message that will go to everyone and press enter to send. (Ctrl-C to abort) >", end=' ')
+    message = input()
     connection.sendGlobalEmail(message)
-    print "Successfully send global message to everyone for galaxy", galaxy
+    print("Successfully send global message to everyone for galaxy", galaxy)
     
 def processPlayerList(tokens):
     if len(tokens) < 1:
@@ -131,22 +131,22 @@ def processPlayerList(tokens):
     connection = ServerConnection(galaxy)
     playerDict = connection.getPlayerList()
     if playerDict == 1:
-        print "Error retrieving players"
+        print("Error retrieving players")
         return
     
     if detailed:
-        print "| %8s | %12s | %13s | %10s | %5s | %10s | %10s | %10s | %10s |"%("Empire", "User", "Turn Complete", "Logged In", "AFK", "CR", "AL", "IA", "EC")
+        print("| %8s | %12s | %13s | %10s | %5s | %10s | %10s | %10s | %10s |"%("Empire", "User", "Turn Complete", "Logged In", "AFK", "CR", "AL", "IA", "EC"))
     else:
-        print "| %8s | %12s | %13s | %10s | %5s |"%("Empire", "User", "Turn Complete", "Logged In", "AFK")
+        print("| %8s | %12s | %13s | %10s | %5s |"%("Empire", "User", "Turn Complete", "Logged In", "AFK"))
         
     for id in range(len(playerDict)):
         # player list starts at 1
         player = playerDict[str(id+1)]
         empireName = player['empireName'].replace(" Empire", "")
         if detailed:
-            print "| %8s | %12s | %13d | %10d | %5s | %10d | %10d | %10d | %10d |"%(empireName, player['username'], player['roundComplete'], player['loggedIn'], player['ai'], player['CR'], player['AL'], player['IA'], player['EC'])
+            print("| %8s | %12s | %13d | %10d | %5s | %10d | %10d | %10d | %10d |"%(empireName, player['username'], player['roundComplete'], player['loggedIn'], player['ai'], player['CR'], player['AL'], player['IA'], player['EC']))
         else:
-            print "| %8s | %12s | %13s | %10d | %5s |"%(empireName, player['username'], player['roundComplete'], player['loggedIn'], player['ai'])
+            print("| %8s | %12s | %13s | %10d | %5s |"%(empireName, player['username'], player['roundComplete'], player['loggedIn'], player['ai']))
         
 def processExit(tokens):
     sys.exit(0)
@@ -156,8 +156,8 @@ def processInput(tokens):
     if command == "":
         return
     if command not in COMMANDS:
-        print "Unknown command: '%s'"%command
-        print
+        print("Unknown command: '%s'"%command)
+        print()
         processHelp([])
         return
     
@@ -239,8 +239,8 @@ if __name__ == "__main__":
     else:
         try:
             while True:
-                print PROMPT,
-                line = raw_input()
+                print(PROMPT, end=' ')
+                line = input()
                 processInput(line.strip().split(" "))
         except EOFError:
             pass

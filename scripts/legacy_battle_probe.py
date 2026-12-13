@@ -1,3 +1,4 @@
+from __future__ import print_function
 # Build a small ship battle in the legacy code, run it several times, and compare results.
 # Run from Server/ inside the legacy container (see `scripts/legacy battle-test`).
 import os, sys, random, hashlib, shutil
@@ -47,7 +48,7 @@ def fingerprint(gal):
         parts.append((sid, repr(sorted(gal.ships[sid].getMyShipInfo().items()))))
     for cid in sorted(gal.captains.keys()):
         parts.append((cid, gal.captains[cid].experience))
-    return hashlib.md5(repr(parts)).hexdigest(), len(gal.ships)
+    return hashlib.md5(repr(parts).encode('utf-8')).hexdigest(), len(gal.ships)
 
 def run(label, globalSeed):
     random.seed(globalSeed)
@@ -64,7 +65,7 @@ def run(label, globalSeed):
     while mode.update(globals.intervalValue) != 0:
         n += 1
     fp, nships = fingerprint(gal)
-    log = hashlib.md5('\n'.join(mode.resultList)).hexdigest()
+    log = hashlib.md5('\n'.join(mode.resultList).encode('utf-8')).hexdigest()
     print('%-22s ticks=%d count=%d ships_left=%d galaxy=%s log=%s (%d lines)' %
           (label, n, mode.count, nships, fp[:10], log[:10], len(mode.resultList)))
     if label.startswith('run A'):

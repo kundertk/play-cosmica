@@ -111,3 +111,55 @@ def test_rules_data_loaded_from_csv(galaxy):
 def test_generation_writes_client_data_file(galaxy):
     # the battle simulator later reads game data from this file in the working directory
     assert os.path.exists('client.data')
+
+
+class TestMultiplayerGeneration(object):
+    """A multiplayer galaxy: every human has an email, an empire ID and a password chosen by the
+    launcher (`playerGenData`), and nobody is the 'singleplayer' empire."""
+
+    @pytest.fixture(scope='class')
+    def multi(self, tmp_path_factory):
+        root = tmp_path_factory.mktemp('multi')
+        os.symlink(DATA_DIR, str(root / 'Data'))
+        (root / 'Server').mkdir()
+        old = os.getcwd()
+        os.chdir(str(root / 'Server'))
+        try:
+            data = {'1': {'email': 'a@example.com', 'password': 'pw-a'},
+                    '2': {'email': 'b@example.com', 'password': 'pw-b'}}
+            g = generate.GenerateGalaxy()
+            g.genGalaxy(dataPath=DATA_DIR + os.sep, starMapFile='2player-quickstart.map',
+                        playerList=['a@example.com', 'b@example.com'], doAI=1, galaxyName='MULTI',
+                        serverPort=8001, playerGenData=data)
+            yield g.getGalaxy()
+        finally:
+            os.chdir(old)
+
+    def test_players_get_their_empire_and_password(self, multi):
+        assert multi.empires['1'].player == 'a@example.com' and multi.empires['1'].password == 'pw-a'
+        assert multi.empires['2'].player == 'b@example.com' and multi.empires['2'].password == 'pw-b'
+
+    def test_players_are_human_controlled(self, multi):
+        assert multi.empires['1'].ai == 0 and multi.empires['2'].ai == 0
+
+    def test_galaxy_has_the_expected_size(self, multi):
+        assert sorted(multi.empires) == ['0', '1', '2']
+        assert len(multi.systems) == 31
+
+    def test_unfilled_slots_are_filled_by_the_ai(self, tmp_path_factory):
+        root = tmp_path_factory.mktemp('multi_ai')
+        os.symlink(DATA_DIR, str(root / 'Data'))
+        (root / 'Server').mkdir()
+        old = os.getcwd()
+        os.chdir(str(root / 'Server'))
+        try:
+            data = {'1': {'email': 'a@example.com', 'password': 'pw-a'}}
+            g = generate.GenerateGalaxy()
+            g.genGalaxy(dataPath=DATA_DIR + os.sep, starMapFile='2player-quickstart.map',
+                        playerList=['a@example.com'], doAI=1, galaxyName='MULTI2',
+                        serverPort=8001, playerGenData=data)
+            gal = g.getGalaxy()
+        finally:
+            os.chdir(old)
+        humans = [e for e in gal.empires.values() if e.id != '0' and e.ai == 0]
+        assert [e.player for e in humans] == ['a@example.com']

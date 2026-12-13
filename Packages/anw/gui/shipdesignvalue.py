@@ -161,11 +161,11 @@ class ShipDesignValue(scrollvalue.ScrollValue):
             myQuad = self.myShipDesign.quads[self.selectedQuad]
             count = 0
             if self.isWeapon == 1:
-                for weaponID, myWeapon in myQuad.weapons.iteritems():
+                for weaponID, myWeapon in myQuad.weapons.items():
                     if myWeapon.type == self.myData.id:
                         count += 1
             else:
-                for componentID, myComponent in myQuad.components.iteritems():
+                for componentID, myComponent in myQuad.components.items():
                     if myComponent.type == self.myData.id:
                         count += 1
             self.setMinValue(-count)
@@ -199,7 +199,7 @@ class ShipDesignValue(scrollvalue.ScrollValue):
         if len(self.myData.abr) == 4:
             name = 'ammo'
         else:
-            name = string.lower(self.myData.abr[1:])
+            name = (self.myData.abr[1:]).lower()
         if self.sim == None:
             self.sim = loader.loadModelCopy('%s/plane' % self.path)
             self.sim.setScale(0.08)

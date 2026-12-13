@@ -7,7 +7,7 @@
 # ---------------------------------------------------------------------------
 import ast
 import types
-import funcs
+from . import funcs
 
 class Root(object):
     """A COSMICA object contains generic COSMICA Methods."""
@@ -25,26 +25,26 @@ class Root(object):
     def clearAttribute(self, attr):
         """Clear an attribute if its a float"""
         myAttr = getattr(self, attr)
-        if type(myAttr) == types.FloatType:
+        if type(myAttr) == float:
             if myAttr < 1.0 and myAttr > 0.0:
                 setattr(self, attr, 0.0)
 
     def setAttributes(self, args):
         """Update Attributes, args is a dictionary"""
         for atr in self.defaultAttributes:
-            if args.has_key(atr):
+            if atr in args:
                 # convert atr to proper type
                 objAttr = getattr(self, atr)
                 myType = type(args[atr])
-                if type(objAttr) == types.IntType and myType != types.IntType:
+                if type(objAttr) == int and myType != int:
                     args[atr] = int(args[atr])
-                elif type(objAttr) == types.StringType and myType != types.StringType:
+                elif type(objAttr) == str and myType != str:
                     args[atr] = str(args[atr])
-                elif type(objAttr) == types.ListType and myType != types.ListType:
+                elif type(objAttr) == list and myType != list:
                     args[atr] = ast.literal_eval(args[atr])
-                elif type(objAttr) == types.DictType and myType != types.DictType:
+                elif type(objAttr) == dict and myType != dict:
                     args[atr] = ast.literal_eval(args[atr])
-                elif type(objAttr) == types.FloatType and myType != types.FloatType:
+                elif type(objAttr) == float and myType != float:
                     args[atr] = float(args[atr])
                 setattr(self, atr, args[atr])
     
@@ -60,7 +60,7 @@ class Root(object):
         child functions can return Dict data in a formatted way if required"""
         d = {}
         myDict = getattr(self, myChildDictName)
-        for id, obj in myDict.iteritems():
+        for id, obj in myDict.items():
             childObjGetFunction = getattr(obj, childGetFunction)
             d[id] = childObjGetFunction()
         return d
@@ -72,7 +72,7 @@ class Root(object):
         
         # loop through list given return values in proper format
         for item in self.defaultAttributes:
-            if d.has_key(item):
+            if item in d:
                 if convertToString:
                     list.append(str(d[item]))
                 else:
@@ -83,14 +83,14 @@ class Root(object):
         """Take a list of Attr names and return a dict of those attributes values with names as keys"""
         d = {}
         for item in listAttrNames:
-            if self.__dict__.has_key(item):
+            if item in self.__dict__:
                 d[item] = self.__dict__[item]
         return d
     
     def getNextID(self, d):
         """Take the dict given and find the next available ID"""
         try:
-            listOrdered = d.keys()
+            listOrdered = list(d.keys())
             listOrdered = funcs.sortStringList(listOrdered)
             lastID = int(listOrdered[-1])
             nextID = str(lastID + 1)

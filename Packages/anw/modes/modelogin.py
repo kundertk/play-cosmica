@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # This is representation of the Login Mode in COSMICA
 # ---------------------------------------------------------------------------
-import mode
+from . import mode
 from anw.modes import modemail
 from direct.task import Task
 from anw.func import globals

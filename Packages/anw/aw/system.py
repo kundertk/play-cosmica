@@ -63,7 +63,7 @@ class System(root.Root):
     def getCurrentIndustryResourceValue(self):
         """Return total Resources by summing all industry from system"""
         myResources = [0,0,0]
-        for id, industryNum in self.myIndustry.iteritems():
+        for id, industryNum in self.myIndustry.items():
             myIndustryData = self.myGalaxy.industrydata[id]
             myResources[0] += myIndustryData.costAL*industryNum
             myResources[1] += myIndustryData.costEC*industryNum
@@ -122,7 +122,7 @@ class System(root.Root):
         """Reset cities used"""
         # reset cities used
         self.citiesUsed = 0
-        for id, myIndustryNum in self.myIndustry.iteritems():
+        for id, myIndustryNum in self.myIndustry.items():
             if myIndustryNum > 0:
                 myIndustryData = self.myGalaxy.industrydata[id]
                 self.citiesUsed += myIndustryData.cities*myIndustryNum
@@ -142,7 +142,7 @@ class System(root.Root):
     
     def resetIntelReports(self):
         """reset intel reports"""
-        for empireID in self.myGalaxy.empires.keys():
+        for empireID in list(self.myGalaxy.empires.keys()):
             self.intelReport[empireID] = self.blankIntelReport
     
     def setSYC(self, amount):
@@ -184,7 +184,7 @@ class System(root.Root):
     def setIntelReports(self):
         """Make sure all Intel Reports are up to date"""
         # make sure all Empires have proper intel report
-        for empireID in self.myGalaxy.empires.keys():
+        for empireID in list(self.myGalaxy.empires.keys()):
             radarStrength = 0
             
             # calculate radar strength of empire to this system
@@ -217,7 +217,7 @@ class System(root.Root):
         systemList = []
         # first go through warp connections
         if self.usedWGC < self.availWGC:
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if ((mySystem.myEmpireID == self.myEmpireID or globals.diplomacy[self.myGalaxy.empires[mySystem.myEmpireID].diplomacy[self.myEmpireID].diplomacyID]['alliance'] == 1) 
                     and mySystem.usedWGC < mySystem.availWGC 
                     and mySystem.id != self.id
@@ -237,7 +237,7 @@ class System(root.Root):
         This is only used for trade route calculations, not for ship movement"""
         self.warpGateSystems = []
         if self.availWGC > 0:
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if ((mySystem.myEmpireID == self.myEmpireID or globals.diplomacy[self.myGalaxy.empires[mySystem.myEmpireID].diplomacy[self.myEmpireID].diplomacyID]['trade'] == 1) 
                     and mySystem.availWGC > 0 
                     and mySystem.id != self.id
@@ -259,7 +259,7 @@ class System(root.Root):
         - marineReport -> dict of Marines on planet
         - round -> round this report was generated"""
         dIndustry = {}
-        industryKeys = funcs.sortStringList(self.myIndustry.keys())
+        industryKeys = funcs.sortStringList(list(self.myIndustry.keys()))
         i = 0
         for industryID in industryKeys:
             if self.myIndustry[industryID] > 0:
@@ -279,16 +279,16 @@ class System(root.Root):
         d = {}
         dShips = {}
         
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.toSystem == self.id and myShip.empireID != empireID:
                 hullID = myShip.myShipHull.id
-                if hullID not in dShips.keys():
+                if hullID not in list(dShips.keys()):
                     dShips[hullID] = [1, myShip.myShipHull.name]
                 else:
                     dShips[hullID] = [dShips[hullID][0] + 1, myShip.myShipHull.name]
         i = 0
-        for hullID in self.myGalaxy.shiphulldata.keys():
-            if hullID in dShips.keys():
+        for hullID in list(self.myGalaxy.shiphulldata.keys()):
+            if hullID in list(dShips.keys()):
                 d[str(i)] = '%d - %s' % (dShips[hullID][0], dShips[hullID][1])
                 i += 1
         return d
@@ -298,16 +298,16 @@ class System(root.Root):
         d = {}
         dMarines = {}
         
-        for regID, myReg in self.myGalaxy.regiments.iteritems():
+        for regID, myReg in self.myGalaxy.regiments.items():
             if myReg.fromSystem == self.id and myReg.empireID != empireID:
                 typeID = myReg.typeID
-                if typeID not in dMarines.keys():
+                if typeID not in list(dMarines.keys()):
                     dMarines[typeID] = [1, self.myGalaxy.regimentdata[typeID].name]
                 else:
                     dMarines[typeID] = [dMarines[typeID][0] + 1, self.myGalaxy.regimentdata[typeID].name]
         i = 0
-        for typeID in self.myGalaxy.regimentdata.keys():
-            if typeID in dMarines.keys():
+        for typeID in list(self.myGalaxy.regimentdata.keys()):
+            if typeID in list(dMarines.keys()):
                 d[str(i)] = '%d - %s' % (dMarines[typeID][0], dMarines[typeID][1])
                 i += 1
         return d
@@ -536,7 +536,7 @@ class System(root.Root):
             defLosses = 0
             
             # first create militia regiments if applicable
-            for industryID, myIndustryNum in self.myIndustry.iteritems():
+            for industryID, myIndustryNum in self.myIndustry.items():
                 if myIndustryNum > 0:
                     abr = self.myGalaxy.industrydata[industryID].abr
                     if abr[1:] == 'MF':
@@ -549,7 +549,7 @@ class System(root.Root):
                             defMilitia += 1
             
             # setup stats
-            for regimentID in self.myGalaxy.regiments.keys():
+            for regimentID in list(self.myGalaxy.regiments.keys()):
                 myRegiment = self.myGalaxy.regiments[regimentID]
                 if myRegiment.toSystem == self.id:
                     # regiment is on system, check if its an enemy
@@ -565,14 +565,14 @@ class System(root.Root):
                 enemyRegiments = []
                 enemyRegimentCount = {}
                 # sort all regiments in galaxy into either defending, attacking, or neither
-                for regimentID in self.myGalaxy.regiments.keys():
+                for regimentID in list(self.myGalaxy.regiments.keys()):
                     myRegiment = self.myGalaxy.regiments[regimentID]
                     if myRegiment.toSystem == self.id:
                         # regiment is on system, check if its an enemy
                         if (myRegiment.empireID != self.myEmpireID and
                             globals.diplomacy[self.myGalaxy.empires[myRegiment.empireID].diplomacy[self.myEmpireID].diplomacyID]['invade'] == 1):
                             enemyRegiments.append(myRegiment.id)
-                            if myRegiment.empireID not in enemyRegimentCount.keys():
+                            if myRegiment.empireID not in list(enemyRegimentCount.keys()):
                                 enemyRegimentCount[myRegiment.empireID] = 1
                             else:
                                 enemyRegimentCount[myRegiment.empireID] += 1
@@ -617,9 +617,9 @@ class System(root.Root):
                     s = '%s has been taken over by: %s' % (self.name, enemyEmpire.name)
                     self.setMyEmpire(enemyEmpire)
                     # remove all trade routes associated with this system
-                    for tradeRouteID in self.myGalaxy.tradeRoutes.keys():
+                    for tradeRouteID in list(self.myGalaxy.tradeRoutes.keys()):
                         myTradeRoute = self.myGalaxy.tradeRoutes[tradeRouteID]
-                        (systemFrom, systemTo, type) = string.split(myTradeRoute.id, '-')
+                        (systemFrom, systemTo, type) = myTradeRoute.id.split('-')
                         if self.id in [systemFrom, systemTo]:
                             # remove trade route
                             result = self.myGalaxy.cancelTradeRoute(tradeRouteID, self.myGalaxy.currentRound)
@@ -627,7 +627,7 @@ class System(root.Root):
                     break
             
             # remove all militia regiments
-            for regimentID in self.myGalaxy.regiments.keys():
+            for regimentID in list(self.myGalaxy.regiments.keys()):
                 myRegiment = self.myGalaxy.regiments[regimentID]
                 if myRegiment.myRegimentData.abr[1:] == 'ML':
                     self.myGalaxy.removeRegiment(regimentID)
@@ -994,7 +994,7 @@ class System(root.Root):
         with valid old tech parts for this hybrid repair to be valid"""
         if myShip.strength == 100.0 and newDesign.hasAllTech == 0:
             return 0
-        for position, myQuad in myShip.quads.iteritems():
+        for position, myQuad in myShip.quads.items():
             if myQuad.currentComps < myShip.myDesign.quads[position].currentComps:
                 if self.checkNewDesignQuadValid(newDesign, position) == 0:
                     return 0
@@ -1004,12 +1004,12 @@ class System(root.Root):
         """New Design quadrant position (fore, aft, port, star) should have all valid
         components tech wise"""
         myQuad = newDesign.quads[position]
-        for componentID, myComponent in myQuad.components.iteritems():
-            if myComponent.myComponentData in self.myEmpire.techTree.keys():
+        for componentID, myComponent in myQuad.components.items():
+            if myComponent.myComponentData in list(self.myEmpire.techTree.keys()):
                 if self.myEmpire.techTree[myComponent.myComponentData.techReq].complete == 0:
                     return 0
             
-        for weaponID, myWeapon in myQuad.weapons.iteritems():
+        for weaponID, myWeapon in myQuad.weapons.items():
             if self.myEmpire.techTree[myWeapon.myWeaponData.techReq].complete == 0:
                 return 0
         return 1
@@ -1099,7 +1099,7 @@ class System(root.Root):
             dFactor = {'AL':1, 'EC':1, 'IA':1}
             
             # store factors of any industry on system
-            for industryID, myIndustryNum in self.myIndustry.iteritems():
+            for industryID, myIndustryNum in self.myIndustry.items():
                 if myIndustryNum > 0:
                     myIndustryType = self.myGalaxy.industrydata[industryID]
                     if myIndustryType.abr[1:3] == 'AF':
@@ -1130,7 +1130,7 @@ class System(root.Root):
         """Check for certain Industry abr and return its total output (of type) for system"""
         try:
             total = 0
-            for id, myIndustryNum in self.myIndustry.iteritems():
+            for id, myIndustryNum in self.myIndustry.items():
                 if myIndustryNum > 0:
                     myIndustryData = self.myGalaxy.industrydata[id]
                     if (myIndustryData.abr == 'B%s' % (abr) or

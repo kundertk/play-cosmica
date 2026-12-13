@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to warp regiments
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class RegWarpButton(RootButton):
     """The Regiment Warp Button"""

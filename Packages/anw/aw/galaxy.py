@@ -9,13 +9,13 @@
 from anw.func import root, storedata, funcs, globals, names
 from anw.util.Injection import Services
 from anw.war import regiment, shipbattle, captain, ship, shipdesign
-import marketstat
-import order
+from . import marketstat
+from . import order
 import os
 import random
 import string
-import traderoute
-import galacticmarket
+from . import traderoute
+from . import galacticmarket
 
 class Galaxy(root.Root):
     """A Galaxy object represents one working game of COSMICA."""
@@ -68,7 +68,7 @@ class Galaxy(root.Root):
         """Cannot pickle __builtins__ that include ellipse type, 
         probably bug in python 2.5, unsure if this is a good idea"""
         odict = self.__dict__.copy() # copy the dict since we change it
-        if '__builtins__' in self.__dict__.keys():
+        if '__builtins__' in list(self.__dict__.keys()):
             del odict['__builtins__']  # remove stuff not to be pickled
         return odict
     
@@ -85,7 +85,7 @@ class Galaxy(root.Root):
     def getRegimentsAtRisk(self, systemID):
         """Scan galaxy to see what regiments are at risk before a battle"""
         d = {}
-        for regimentID in funcs.sortStringList(self.regiments.keys()):
+        for regimentID in funcs.sortStringList(list(self.regiments.keys())):
             myRegiment = self.regiments[regimentID]
             if (myRegiment.fromSystem != myRegiment.toSystem 
                 and myRegiment.toSystem == systemID):
@@ -93,9 +93,9 @@ class Galaxy(root.Root):
         return d
     
     def addRegimentFromSystemToDict(self, regimentID, empireID, fromSystem, d):
-        if empireID not in d.keys():
+        if empireID not in list(d.keys()):
             d[empireID] = {}
-        if fromSystem not in d[empireID].keys():
+        if fromSystem not in list(d[empireID].keys()):
             d[empireID][fromSystem] = [regimentID]
         else:
             d[empireID][fromSystem].append(regimentID)
@@ -103,10 +103,10 @@ class Galaxy(root.Root):
     def connectSystems(self):
         """Take systems dict and connect them according to the galaxy dimensions
         and systemSize"""
-        for id in self.systems.keys():
+        for id in list(self.systems.keys()):
             mySystem = self.systems[id]
             mySystem.connectedSystems = []
-            for id2 in self.systems.keys():
+            for id2 in list(self.systems.keys()):
                 mySystem2 = self.systems[id2]
                 xDist = abs(mySystem.x - mySystem2.x)
                 yDist = abs(mySystem.y - mySystem2.y)
@@ -124,7 +124,7 @@ class Galaxy(root.Root):
         """Return dict dict of all empires in galaxy
            give extra info for empire specified by empireID given"""
         empireDict = {}
-        for id in self.empires.keys():
+        for id in list(self.empires.keys()):
             myEmpire = self.empires[id]
             if id == empireID:
                 # selected empire is empire given
@@ -139,7 +139,7 @@ class Galaxy(root.Root):
         """Return dict dict of all systems in galaxy
            give extra info for systems that are owned by empireID given"""
         systemDict = {}
-        for id in self.systems.keys():
+        for id in list(self.systems.keys()):
             mySystem = self.systems[id]
             if mySystem.myEmpireID == empireID or globals.diplomacy[self.empires[mySystem.myEmpireID].diplomacy[empireID].diplomacyID]['trade'] == 1:
                 # selected system is owned by empire given or its not but they have trade agreement
@@ -160,7 +160,7 @@ class Galaxy(root.Root):
             # add order id
             id = '%s-%s-%s' % (tradeRouteDict['fromSystem'], tradeRouteDict['toSystem'], tradeRouteDict['type'])
             d = {'id':id}
-            for key, value in tradeRouteDict.iteritems():
+            for key, value in tradeRouteDict.items():
                 d[key] = value
             # validate trade route
             result = self.validateTradeRoute(d)
@@ -173,7 +173,7 @@ class Galaxy(root.Root):
                 toSystem = self.systems[myTradeRoute.toSystem]
                 fromSystem.usedWGC += myTradeRoute.warpReq
                 toSystem.usedWGC += myTradeRoute.warpReq
-                if myTradeRoute.type <> 'GEN':
+                if myTradeRoute.type != 'GEN':
                     fromSystem.AL -= myTradeRoute.AL
                     fromSystem.EC -= myTradeRoute.EC
                     fromSystem.IA -= myTradeRoute.IA
@@ -190,10 +190,10 @@ class Galaxy(root.Root):
             systemFrom = self.systems[tradeRouteDict['fromSystem']]
             systemTo = self.systems[tradeRouteDict['toSystem']]
             # has a trade route already been setup between these planets?
-            if tradeRouteDict['id'] in self.tradeRoutes.keys():
+            if tradeRouteDict['id'] in list(self.tradeRoutes.keys()):
                 self.cancelTradeRoute(tradeRouteDict['id'], self.currentRound, 0)
             
-            (sysFrom, sysTo, tradeType) = string.split(tradeRouteDict['id'], '-')
+            (sysFrom, sysTo, tradeType) = tradeRouteDict['id'].split('-')
             # are these systems adjacent, or share a warp gate with a trade pact
             if systemTo.id in systemFrom.connectedSystems:
                 pass
@@ -219,7 +219,7 @@ class Galaxy(root.Root):
             if (systemFrom.AL < tradeRouteDict['AL'] or systemFrom.EC < tradeRouteDict['EC'] or
                 systemFrom.IA < tradeRouteDict['IA']):
                 return '%s does not have enough resources to setup this trade route' % systemFrom.name
-            for id, myTradeRoute in self.tradeRoutes.iteritems():
+            for id, myTradeRoute in self.tradeRoutes.items():
                 if sysFrom == myTradeRoute.fromSystem and tradeType == myTradeRoute.type == 'GEN':
                     return 'you cannot setup two GEN trade routes from the same system'
             return 1
@@ -273,7 +273,7 @@ class Galaxy(root.Root):
         """Return only trade routes specfic to empire given"""
         d = {}
         tradeRoutesDict = self.getMyDictInfo('tradeRoutes')
-        for trID, myTradeRouteDict in tradeRoutesDict.iteritems():
+        for trID, myTradeRouteDict in tradeRoutesDict.items():
             if (self.systems[myTradeRouteDict['fromSystem']].myEmpire.id == empireID or 
                 self.systems[myTradeRouteDict['toSystem']].myEmpire.id == empireID):
                 d[trID] = myTradeRouteDict
@@ -291,9 +291,9 @@ class Galaxy(root.Root):
         try:
             nextRound = self.currentRound+1
             resultslist = []
-            for trID in self.tradeRoutes.keys():
+            for trID in list(self.tradeRoutes.keys()):
                 myTradeRoute = self.tradeRoutes[trID]
-                (systemFromID, systemToID, tradeRouteType) = string.split(trID, '-')
+                (systemFromID, systemToID, tradeRouteType) = trID.split('-')
                 systemFrom = self.systems[systemFromID]
                 systemTo = self.systems[systemToID]
                 warpReq = myTradeRoute.getWarpRequired()
@@ -386,7 +386,7 @@ class Galaxy(root.Root):
             else:
                 result = 1
             if result == 1:
-                if myTradeRoute.type <> 'GEN':
+                if myTradeRoute.type != 'GEN':
                     mySystem.AL += myTradeRoute.AL
                     mySystem.EC += myTradeRoute.EC
                     mySystem.IA += myTradeRoute.IA
@@ -409,7 +409,7 @@ class Galaxy(root.Root):
                     # valid, process
                     id = self.getNextID(self.marketOrders)
                     d = {'id':id}
-                    for key, value in orderDict.iteritems():
+                    for key, value in orderDict.items():
                         d[key] = value
                     d['round'] = self.currentRound
                     myMarketOrder = order.MarketOrder(d)
@@ -427,7 +427,7 @@ class Galaxy(root.Root):
         try:
             id = self.getNextID(self.marketOrders)
             d = {'id':id}
-            for key, value in orderDict.iteritems():
+            for key, value in orderDict.items():
                 d[key] = value
             d['round'] = self.currentRound
             myMarketOrder = order.MarketOrder(d)
@@ -502,7 +502,7 @@ class Galaxy(root.Root):
         """Return only market orders specfic to empire given"""
         d = {}
         marketOrdersDict = self.getMyDictInfo('marketOrders')
-        for marketID, myMarketOrderDict in marketOrdersDict.iteritems():
+        for marketID, myMarketOrderDict in marketOrdersDict.items():
             if self.systems[myMarketOrderDict['system']].myEmpire.id == empireID:
                 d[marketID] = myMarketOrderDict
         return d
@@ -546,7 +546,7 @@ class Galaxy(root.Root):
             # clean up market orders for next round
             if doGalacticMarket == 1 and self.currentRound > 0:
                 self.galacticMarket.reset()
-            for orderID in self.marketOrders.keys():
+            for orderID in list(self.marketOrders.keys()):
                 myMarketOrder = self.marketOrders[orderID]
                 myMarketOrder.cleanUp()
                 if myMarketOrder.amount == 0:
@@ -617,7 +617,7 @@ class Galaxy(root.Root):
                         self.systemSellMessages[sellSystem.myEmpire.id].append('Remaining Unsold %s from this Order:%d' % (sellOrder.value, sellOrder.amount-sellOrder.amountUsed))
                         creditsMade = actualAmount*resolvedPrice
                         sellSystem.myEmpire.depositCR(creditsMade)
-                        if round not in sellSystem.myEmpire.empireStats.keys():
+                        if round not in list(sellSystem.myEmpire.empireStats.keys()):
                             sellSystem.myEmpire.genEmpireStat()
                         myEmpireStat = sellSystem.myEmpire.empireStats[round]
                         myEmpireStat.CRfromMarketSales += creditsMade
@@ -625,7 +625,7 @@ class Galaxy(root.Root):
                     if buySystem != None:
                         buySystemName = buySystem.name
                         buySystem.payResources(-refund,0,0,0)
-                        if round not in buySystem.myEmpire.empireStats.keys():
+                        if round not in list(buySystem.myEmpire.empireStats.keys()):
                             buySystem.myEmpire.genEmpireStat()
                         myEmpireStat = buySystem.myEmpire.empireStats[round]
                         myEmpireStat.CRfromMarketSales += abs(refund)
@@ -646,7 +646,7 @@ class Galaxy(root.Root):
     def getMyCaptialSystem(self, myEmpireID):
         """Determine the captial system by its city size"""
         myCaptialSystem = None
-        for systemID, mySystem in self.systems.iteritems():
+        for systemID, mySystem in self.systems.items():
             if mySystem.myEmpireID == myEmpireID:
                 if myCaptialSystem == None:
                     myCaptialSystem = mySystem
@@ -683,7 +683,7 @@ class Galaxy(root.Root):
     
     def copyDroneDesigns(self, weaponDict, oldEmpire, newEmpire):
         """Make sure that if this ship design is a carrier that all its drone designs are copied"""
-        for key, value in weaponDict.iteritems():
+        for key, value in weaponDict.items():
             if key == 'dronedesign':
                 myDroneDesign = oldEmpire.droneDesigns[value]
                 (name, hullID, compDict, weaponDict) = myDroneDesign.getMyDesign()
@@ -702,7 +702,7 @@ class Galaxy(root.Root):
             if myCaptain.empireID != empireID:
                 return 'cannot set captain name not owned by player requesting change'
             # make sure no other captain shares same name
-            for captainID, otherCaptain in self.captains.iteritems():
+            for captainID, otherCaptain in self.captains.items():
                 if otherCaptain.name == name and otherCaptain.id != id:
                     return 'Another captain already has the name:%s' % name
             myCaptain.setMyName(name)
@@ -733,18 +733,18 @@ class Galaxy(root.Root):
         myArmadasDict = {}
         otherArmadasDict = {}
         warpedArmadasDict = {}
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.empireID == empireID:
                 myShipsDict[shipID] = myShip.getMyShipInfo()
                 if myShip.fromSystem == myShip.toSystem:
-                    if not (myArmadasDict.has_key(myShip.toSystem)):
+                    if not (myShip.toSystem in myArmadasDict):
                         # add new armada to this system
                         myArmadasDict[myShip.toSystem] = [myShip.id]
                     else:
                         # existing armada, add to ship id list
                         myArmadasDict[myShip.toSystem].append(myShip.id)
                 else:
-                    if not (warpedArmadasDict.has_key(myShip.toSystem)):
+                    if not (myShip.toSystem in warpedArmadasDict):
                         # add new armada to this system
                         warpedArmadasDict[myShip.toSystem] = [myShip.id]
                     else:
@@ -752,7 +752,7 @@ class Galaxy(root.Root):
                         warpedArmadasDict[myShip.toSystem].append(myShip.id)
             else:
                 # other ship, add to other armada dict
-                if not (otherArmadasDict.has_key(myShip.fromSystem)):
+                if not (myShip.fromSystem in otherArmadasDict):
                     # add new armada to this system
                     otherArmadasDict[myShip.fromSystem] = [myShip.empireID]
                 else:
@@ -765,7 +765,7 @@ class Galaxy(root.Root):
     def getMyCaptains(self, empireID):
         """Return all Captain info as dict for captains in this empire employ"""
         d = {}
-        for captainID, myCaptain in self.captains.iteritems():
+        for captainID, myCaptain in self.captains.items():
             if myCaptain.empireID == empireID:
                 d[captainID] = myCaptain.getMyInfoAsDict()
         return d
@@ -776,18 +776,18 @@ class Galaxy(root.Root):
         myArmiesDict = {}
         otherArmiesDict = {}
         warpedArmiesDict = {}
-        for regimentID, myRegiment in self.regiments.iteritems():
+        for regimentID, myRegiment in self.regiments.items():
             if myRegiment.empireID == empireID:
                 myRegimentsDict[regimentID] = myRegiment.getMyRegimentInfo()
                 if myRegiment.fromSystem == myRegiment.toSystem:
-                    if not (myArmiesDict.has_key(myRegiment.toSystem)):
+                    if not (myRegiment.toSystem in myArmiesDict):
                         # add new army to this system
                         myArmiesDict[myRegiment.toSystem] = [myRegiment.id]
                     else:
                         # existing army, add to regiment id list
                         myArmiesDict[myRegiment.toSystem].append(myRegiment.id)
                 else:
-                    if not (warpedArmiesDict.has_key(myRegiment.toSystem)):
+                    if not (myRegiment.toSystem in warpedArmiesDict):
                         # add new army to this system
                         warpedArmiesDict[myRegiment.toSystem] = [myRegiment.id]
                     else:
@@ -795,7 +795,7 @@ class Galaxy(root.Root):
                         warpedArmiesDict[myRegiment.toSystem].append(myRegiment.id)
             else:
                 # other army, add to other army dict
-                if not (otherArmiesDict.has_key(myRegiment.fromSystem)):
+                if not (myRegiment.fromSystem in otherArmiesDict):
                     # add new army to this system
                     otherArmiesDict[myRegiment.fromSystem] = [myRegiment.empireID]
                 else:
@@ -864,7 +864,7 @@ class Galaxy(root.Root):
                         systemsUsingWarp[key] += 1
                 myReg.moveToSystem(myReg.fromSystem)
                 
-            for (fromSystemID, toSystemID), num in systemsUsingWarp.iteritems():
+            for (fromSystemID, toSystemID), num in systemsUsingWarp.items():
                 warpcostBefore = self.getRegWarpMoveCost(empireID, 0, fromSystemID, toSystemID)
                 warpcostAfter = self.getRegWarpMoveCost(empireID, num, fromSystemID, toSystemID)
                 warpcost = warpcostAfter-warpcostBefore
@@ -1001,7 +1001,7 @@ class Galaxy(root.Root):
     def getRegWarpMoveCost(self, empireID, numToWarp, systemOneID , systemTwoID):
         """Return the Warp Costs of any Regiments to move from systemOne to systemTwo"""
         numReg = numToWarp
-        for regID, myReg in self.regiments.iteritems():
+        for regID, myReg in self.regiments.items():
             if myReg.empireID == empireID and myReg.fromSystem == systemOneID and myReg.toSystem == systemTwoID:
                 numReg += 1
         return funcs.getTransportsRequired(numReg)
@@ -1060,7 +1060,7 @@ class Galaxy(root.Root):
 
     def removeShip(self, shipID):
         """Remove ship from galaxy"""
-        if shipID in self.ships.keys():
+        if shipID in list(self.ships.keys()):
             myShip = self.ships[shipID]
             # remove captain first
             myCaptain = myShip.myCaptain
@@ -1074,17 +1074,17 @@ class Galaxy(root.Root):
         self.currentRound = self.currentRound + 1
         
         # reset empire data
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             myEmpire.resetData()
             myEmpire.resetRoundData()
             myEmpire.resetDesigns()
         
         # reset system data
-        for systemID, mySystem in self.systems.iteritems():
+        for systemID, mySystem in self.systems.items():
             mySystem.setWarpConnections()
         
         # reset ship data
-        for shipID in self.ships.keys():
+        for shipID in list(self.ships.keys()):
             myShip = self.ships[shipID]
             if myShip.isTransport == 1:
                 self.removeShip(shipID)
@@ -1093,19 +1093,19 @@ class Galaxy(root.Root):
                 myShip.resetData()
         
         # reset regiment data
-        for regimentID, myRegiment in self.regiments.iteritems():
+        for regimentID, myRegiment in self.regiments.items():
             myRegiment.resetData()
             
         # reset ship orders
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             myShip.setAvailSystems()
         
         # reset regiment orders
-        for regimentID, myRegiment in self.regiments.iteritems():
+        for regimentID, myRegiment in self.regiments.items():
             myRegiment.setAvailSystems()
         
         # set intel reports
-        for systemID, mySystem in self.systems.iteritems():
+        for systemID, mySystem in self.systems.items():
             mySystem.setIntelReports()
         
         # set empire stats
@@ -1113,14 +1113,14 @@ class Galaxy(root.Root):
 
         self.setTotalCities()
         self.setMarketForNextRound()
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             myEmpire.calculateMyCredits()
             myEmpire.mailEconomicReport()
 
     def setTotalCities(self):
         """Set the Total Cities of Galaxy"""
         self.cities = 0
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             self.cities += myEmpire.cities
 
     def setMarketForNextRound(self):
@@ -1131,16 +1131,16 @@ class Galaxy(root.Root):
     
     def setEmpireStats(self):
         """Each Round all Empires are compared to each other for stats which are mailed out"""
-        totalEmpires = len(self.empires.keys())
+        totalEmpires = len(list(self.empires.keys()))
         stats = {'Research':[], 'Fleet Size':[], 'Army Size':[], 'AL Production':[],
                  'EC Production':[],'IA Production':[]}
         
         # Calculate Research Stats
         d = {}
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             if empireID != '0':
                 num = 0
-                for techID, myTech in myEmpire.techTree.iteritems():
+                for techID, myTech in myEmpire.techTree.items():
                     if myTech.complete == 1:
                         num += 1
                 d[empireID] = num
@@ -1148,10 +1148,10 @@ class Galaxy(root.Root):
         
         # Calculate Fleet Stats
         d = {}
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.empireID != '0':
                 (BV,CR,AL,EC,IA) = myShip.getMyValue()
-                if myShip.empireID in d.keys():
+                if myShip.empireID in list(d.keys()):
                     d[myShip.empireID] += BV
                 else:
                     d[myShip.empireID] = BV
@@ -1159,10 +1159,10 @@ class Galaxy(root.Root):
         
         # Calculate Army Stats
         d = {}
-        for regimentID, myRegiment in self.regiments.iteritems():
+        for regimentID, myRegiment in self.regiments.items():
             if myRegiment.empireID != '0':
                 (BV,CR,AL,EC,IA) = myRegiment.getMyValue()
-                if myRegiment.empireID in d.keys():
+                if myRegiment.empireID in list(d.keys()):
                     d[myRegiment.empireID] += BV
                 else:
                     d[myRegiment.empireID] = BV
@@ -1171,10 +1171,10 @@ class Galaxy(root.Root):
         # Calculate Production Stats
         for res in ['AL','EC','IA']:
             d = {}
-            for systemID, mySystem in self.systems.iteritems():
+            for systemID, mySystem in self.systems.items():
                 if mySystem.myEmpireID != '0':
                     myValue = getattr(mySystem, 'prod%s' % res)
-                    if mySystem.myEmpireID in d.keys():
+                    if mySystem.myEmpireID in list(d.keys()):
                         d[mySystem.myEmpireID] += myValue
                     else:
                         d[mySystem.myEmpireID] = myValue
@@ -1186,15 +1186,15 @@ class Galaxy(root.Root):
         
         # calculate top captains
         d = {}
-        for captainID, myCaptain in self.captains.iteritems():
+        for captainID, myCaptain in self.captains.items():
             if myCaptain.myEmpire.id != '0':
                 myCaptain.resetData()
                 d[myCaptain.id] = myCaptain.experience
         topCaptains = funcs.sortDictByValue(d, True)
-        topCaptains = topCaptains[:2*len(self.empires.keys())]
+        topCaptains = topCaptains[:2*len(list(self.empires.keys()))]
         
         # Send out Stats to each Empire
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             if empireID != '0':
                 title = 'Round:%d Statistics' % self.currentRound
                 body = ['%s ROUND %d STATS:' % (myEmpire.name, self.currentRound)]
@@ -1213,11 +1213,11 @@ class Galaxy(root.Root):
 
                 # legendary captains
                 body.append('')
-                body.append('TOP %d STARSHIP CAPTAINS in ROUND %d:' % ((2*len(self.empires.keys()), self.currentRound)))
+                body.append('TOP %d STARSHIP CAPTAINS in ROUND %d:' % ((2*len(list(self.empires.keys())), self.currentRound)))
                 body.append('====================================================')
                 for captainID in topCaptains:
                     myCaptain = self.captains[captainID]
-                    body.append('%s ---> RANK:%s -- EXP:%d -- %s' % (string.upper(myCaptain.name), myCaptain.rank, myCaptain.experience, string.upper(myCaptain.myEmpire.name)))
+                    body.append('%s ---> RANK:%s -- EXP:%d -- %s' % (myCaptain.name.upper(), myCaptain.rank, myCaptain.experience, myCaptain.myEmpire.name.upper()))
                 
                 myEmpire.genMail({'fromEmpire':empireID, 'round':self.currentRound,
                                   'messageType':'general', 'subject':title, 'body':body})
@@ -1241,7 +1241,7 @@ class Galaxy(root.Root):
 
             # check if all Empires turns are done
             done = 1
-            for empireID, myEmpire in self.empires.iteritems():
+            for empireID, myEmpire in self.empires.items():
                 if myEmpire.id != '0' and myEmpire.roundComplete == 0 and myEmpire.alive == 1:
                     return 0
             return 1
@@ -1256,7 +1256,7 @@ class Galaxy(root.Root):
             # calculate research rolls
             researchRolls = funcs.getRandomD100Rolls(100)
                 
-            for empireID, myEmpire in self.empires.iteritems():
+            for empireID, myEmpire in self.empires.items():
                 if empireID != '0' and self.currentRound > 0:
                     myEmpire.sendMyCredits()
                     # Don't turn a player into ai player if they are late to end their turn
@@ -1264,7 +1264,7 @@ class Galaxy(root.Root):
                         #myEmpire.setAIinControl()
             
             # Process for Each Empire
-            for empireID, myEmpire in self.empires.iteritems():
+            for empireID, myEmpire in self.empires.items():
                 myEmpire.addDelay()
                 myEmpire.genEmpireStat()
                 self.systemSellMessages[empireID] = ['Galactic Market Sell Results for Round:%d' % self.currentRound,
@@ -1295,7 +1295,7 @@ class Galaxy(root.Root):
             # Process all Ground Battles
             resultsList.append('Process Ground Battles:%s' % self.processGroundBattles())
             
-            for empireID, myEmpire in self.empires.iteritems():
+            for empireID, myEmpire in self.empires.items():
                 if empireID != '0' and myEmpire.alive == 1 and self.currentRound > 0:
                     resultsList.append('%s(%s) - calculateExperience:%s' % (myEmpire.name, empireID, myEmpire.calculateExperience()))
                     self.mailMarketReport(empireID)
@@ -1322,7 +1322,7 @@ class Galaxy(root.Root):
         
     def doAITurns(self):
         """Any AI Players should conduct their turns now that the round has reset to the next round"""
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
                 if empireID != '0' and myEmpire.alive == 1 and myEmpire.ai == 1:
                     self.endEmpireTurn(myEmpire)
                     myEmpire.myAIPlayer.doMyTurn()
@@ -1330,7 +1330,7 @@ class Galaxy(root.Root):
     def printResults(self, resultsList):
         """Print the resultsList to the server"""
         for line in resultsList:
-            print str(line)
+            print(str(line))
     
     def genShipBattle(self, systemID):
         """Generate a ShipBattle object for processing by the Ship Simulator and for
@@ -1341,13 +1341,13 @@ class Galaxy(root.Root):
         captainsDict = {}
         regimentsExposed = self.createTransportsForBattle(systemID)
                     
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.toSystem == systemID:
                 shipsDict[shipID] = myShip.getMyShipInfo()
         
-        shipNum = len(shipsDict.keys())
+        shipNum = len(list(shipsDict.keys()))
         battleNum = self.getBattleNum(shipNum)
-        shipNumPerBattle = shipNum/battleNum
+        shipNumPerBattle = shipNum//battleNum
         for i in range(battleNum):
             i += 1
             if i == battleNum:
@@ -1356,7 +1356,7 @@ class Galaxy(root.Root):
                 myShipsDict = self.pickShipsForBattle(shipsDict, shipNumPerBattle)
             targets = self.setupShipsForBattle(systemID, myShipsDict, empiresDict, captainsDict)
             
-            if len(empiresDict.keys()) > 1 and targets > 0:
+            if len(list(empiresDict.keys())) > 1 and targets > 0:
                 myShipBattle = self.getMyShipBattle(mySystem)
                 myShipBattle.setEmpiresDict(empiresDict)
                 myShipBattle.setShipsDict(myShipsDict)
@@ -1367,7 +1367,7 @@ class Galaxy(root.Root):
                 storedata.saveToFile(myShipBattle, filename)
                 myShipBattle.setMyGalaxy(self)
             
-                for empireID in empiresDict.keys():
+                for empireID in list(empiresDict.keys()):
                     if empireID != '0':
                         myEmpire = self.empires[empireID]
                         myEmpire.setMyShipBattle(myShipBattle.id)
@@ -1375,8 +1375,8 @@ class Galaxy(root.Root):
     def setupShipsForBattle(self, systemID, myShipsDict, empiresDict, captainsDict):
         """Setup the ships and their captains for battle"""
         targets = 0
-        size = int(globals.battlemapQuadSize)/2
-        for shipID, myShipDict in myShipsDict.iteritems():
+        size = int(globals.battlemapQuadSize)//2
+        for shipID, myShipDict in myShipsDict.items():
             myShip = self.ships[shipID] 
             myShip.setX = -30 + random.randint(0,size)
             myShip.setY = -30 + random.randint(0,size)
@@ -1384,7 +1384,7 @@ class Galaxy(root.Root):
             myShip.setPosition()
             myShip.clearTargetShips()
             
-            for othershipID in myShipsDict.keys():
+            for othershipID in list(myShipsDict.keys()):
                 otherShip = self.ships[othershipID]
                 if (otherShip.toSystem == systemID and 
                     otherShip.empireID != myShip.empireID and
@@ -1393,7 +1393,7 @@ class Galaxy(root.Root):
             
             targets += len(myShip.targets)
     
-            if not empiresDict.has_key(myShip.empireID):
+            if myShip.empireID not in empiresDict:
                 myEmpire = self.empires[myShip.empireID]
                 e = {}
                 e['id'] = myEmpire.id
@@ -1403,7 +1403,7 @@ class Galaxy(root.Root):
                 e['imageFile'] = myEmpire.imageFile
                 e['shipDesigns'] = {}
                 e['droneDesigns'] = {}
-                for droneDesignID, droneDesign in myEmpire.droneDesigns.iteritems():
+                for droneDesignID, droneDesign in myEmpire.droneDesigns.items():
                     e['droneDesigns'][droneDesignID] = droneDesign.getMyShipDesignInfo()
                 
                 empiresDict[myShip.empireID] = e
@@ -1411,23 +1411,23 @@ class Galaxy(root.Root):
             myShipsDict[shipID] = myShip.getMyShipInfo()
             captainsDict[myShip.captainID] = self.captains[myShip.captainID].getMyInfoAsDict()
     
-            if myShip.designID not in empiresDict[myShip.empireID]['shipDesigns'].keys():
+            if myShip.designID not in list(empiresDict[myShip.empireID]['shipDesigns'].keys()):
                 empiresDict[myShip.empireID]['shipDesigns'][myShip.designID] = myShip.myDesign.getMyShipDesignInfo()
         return targets
                         
     def createTransportsForBattle(self, systemID):
         """Check for regiments flying into this system if so create transport ships"""
         regimentsExposed = {}
-        for regID, myReg in self.regiments.iteritems():
+        for regID, myReg in self.regiments.items():
             if myReg.toSystem == systemID and myReg.fromSystem != myReg.toSystem:
                 key = '%s-%s' % (myReg.empireID, myReg.fromSystem)
-                if key not in regimentsExposed.keys():
+                if key not in list(regimentsExposed.keys()):
                     regimentsExposed[key] = 1
                 else:
                     regimentsExposed[key] += 1
         if regimentsExposed != {}:
-            for key, regNum in regimentsExposed.iteritems():
-                (empireID, fromSystem) = string.split(key, '-')
+            for key, regNum in regimentsExposed.items():
+                (empireID, fromSystem) = key.split('-')
                 transportNum = funcs.getTransportsRequired(regNum)
                 for i in range(transportNum):
                     self.createTransport(empireID, fromSystem, systemID)
@@ -1435,7 +1435,7 @@ class Galaxy(root.Root):
                         
     def getBattleNum(self, shipNum):
         """How many battles should we generate based on total ship numbers and the maxshipsperbattle"""
-        num = shipNum/globals.maxShipsPerBattle
+        num = shipNum//globals.maxShipsPerBattle
         extra = 0
         if num == 0:
             return 1
@@ -1461,7 +1461,7 @@ class Galaxy(root.Root):
     
     def pickShipsForBattle(self, shipsDict, shipNumPerBattle):
         """Pick random ships for battle"""
-        shipKeys = shipsDict.keys()
+        shipKeys = list(shipsDict.keys())
         newShipDict = {}
         if len(shipKeys) <= globals.maxShipsPerBattle:
             return shipsDict
@@ -1476,7 +1476,7 @@ class Galaxy(root.Root):
     def createDesignShips(self, myEmpire, myShipDesign):
         """Build some Ships for the Design War"""
         mySystem = None
-        for systemID, system in self.systems.iteritems():
+        for systemID, system in self.systems.items():
             if system.myEmpireID == myEmpire.id:
                 mySystem = system
 
@@ -1484,7 +1484,7 @@ class Galaxy(root.Root):
         amount = funcs.getShipNum(myShipDesign)
         while i < amount:
             myShip = mySystem.addShip(1, myEmpire.id, myShipDesign.id)
-            size = int(globals.battlemapQuadSize)/2
+            size = int(globals.battlemapQuadSize)//2
             myShip.setX = -30 + random.randint(0,size)
             myShip.setY = -30 + random.randint(0,size)
             myShip.toSystem = '5'
@@ -1525,7 +1525,7 @@ class Galaxy(root.Root):
             game = myApp.game
             myShipBattle.setData(self.componentdata, self.shiphulldata, self.dronehulldata, self.weapondata)
             mode = shipsimulator.ShipSimulator(game, myShipBattle, False, self)
-            print 'simulating battle:%s' % myShipBattle.id
+            print('simulating battle:%s' % myShipBattle.id)
             while running:
                 if mode.update(globals.intervalValue) == 0:
                     running = 0
@@ -1541,8 +1541,8 @@ class Galaxy(root.Root):
             resultslist = []
             
             # go through each system and check for a battle
-            for systemID, mySystem in self.systems.iteritems():
-                for regimentID, myRegiment in self.regiments.iteritems():
+            for systemID, mySystem in self.systems.items():
+                for regimentID, myRegiment in self.regiments.items():
                     if myRegiment.toSystem == mySystem.id:
                         # regiment is on system, check if its an enemy
                         if (myRegiment.empireID != mySystem.myEmpireID and
@@ -1570,14 +1570,14 @@ class Galaxy(root.Root):
             resultslist = []
             
             systemsUnderAttack = self.getSystemsUnderAttack()
-            for systemID, mySystem in self.systems.iteritems():
+            for systemID, mySystem in self.systems.items():
                 if systemID in systemsUnderAttack:
                     self.genShipBattle(systemID)
             
             # go through all new shipBattle objects and resolve the battle at server level
             if self.currentRound > 0:
-                for battleID, battleDesc in self.shipBattles.iteritems():
-                    (round, name) = string.split(battleDesc, '-')
+                for battleID, battleDesc in self.shipBattles.items():
+                    (round, name) = battleDesc.split('-')
                     round = int(round)
                     if round == self.currentRound:
                         # load ship battle object for processing
@@ -1593,14 +1593,14 @@ class Galaxy(root.Root):
     def getSystemsUnderAttack(self):
         """to Save processing time and creating a bunch of transports that are not needed"""
         threatList = []
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             mySystem = self.systems[myShip.toSystem]
             if (myShip.empireID != mySystem.myEmpireID and
                 globals.diplomacy[self.empires[myShip.empireID].diplomacy[mySystem.myEmpireID].diplomacyID]['engage'] == 1):
                 if mySystem.id not in threatList:
                     threatList.append(mySystem.id)
         
-        for regID, myReg in self.regiments.iteritems():
+        for regID, myReg in self.regiments.items():
             mySystem = self.systems[myReg.toSystem]
             if (myReg.empireID != mySystem.myEmpireID and
                 globals.diplomacy[self.empires[myReg.empireID].diplomacy[mySystem.myEmpireID].diplomacyID]['engage'] == 1):

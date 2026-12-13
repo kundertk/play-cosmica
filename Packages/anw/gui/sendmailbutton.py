@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to send mail to another user through the game
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class SendMailButton(RootButton):
     """The Send Mail Button"""

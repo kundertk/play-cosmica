@@ -53,7 +53,7 @@ class Email(object):
             text = msg.as_string()
             server.sendmail(fromaddr, toaddr, text)
         except:
-            print 'Error: Could not send email to:%s' % toAddress    
+            print('Error: Could not send email to:%s' % toAddress)    
     
     def sendTestEmail(self):
         return self.send(self.fromaddress, "Cosmica Server [%s] starting..."%self.fromname, "This is a test message indicating the server has started and the email system is working")
@@ -87,7 +87,7 @@ class SmtpEmail(Email):
             logging.info("Sent email successfully to " + toAddress) 
             return True       
         except:
-            print 'Error: Could not send email to: %s reason: %s' % (toAddress, str(sys.exc_info()[0]))
+            print('Error: Could not send email to: %s reason: %s' % (toAddress, str(sys.exc_info()[0])))
         return False
     
 #class NullEmail(Email):

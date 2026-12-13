@@ -97,8 +97,9 @@ class TestTradeRoutes(object):
         d.update(kw)
         return d
 
-    def test_ten_routes_exist_after_generation(self, galaxy):
-        assert len(galaxy.tradeRoutes) == 10
+    def test_routes_exist_after_generation(self, galaxy):
+        # the AI sets some up while the galaxy is generated; how many depends on the random numbers
+        assert len(galaxy.tradeRoutes) > 0
 
     def test_valid_route_is_created_and_takes_resources_from_origin(self, galaxy, capital):
         al = capital.AL

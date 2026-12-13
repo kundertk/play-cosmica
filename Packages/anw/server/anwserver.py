@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 import os
 import string, shutil
-import random, types, logging, xmlrpclib, hmac, binascii
+import random, types, logging, xmlrpc.client, hmac
 from anw.func import storedata, globals, funcs
 
 from twisted.internet import reactor
@@ -18,7 +18,7 @@ from twisted.web import xmlrpc
 import sys
 from anw.util.Injection import Services
 from anw.mail.sending import Email
-from xmlrpclib import ServerProxy
+from xmlrpc.client import ServerProxy
 
 # The only empire attributes a client may change through setEmpire (display preferences, the
 # simulation counter the design screen spends, and the help flags). Everything else, including
@@ -62,9 +62,9 @@ class COSMICAServer(xmlrpc.XMLRPC):
     def emailFirstTimePlayers(self, galaxyName):
         """Let the Players know the game has started and has been generated"""
         myGalaxy = self.galaxies[galaxyName]
-        for empireID in myGalaxy.empires.keys():
+        for empireID in list(myGalaxy.empires.keys()):
             myEmpire = myGalaxy.empires[empireID]
-            if myEmpire.password <> "" and myEmpire.ai == 0:
+            if myEmpire.password != "" and myEmpire.ai == 0:
                 subject = '%s - GAME HAS BEGUN' % galaxyName
                 message = "Welcome to Cosmica, your first game has begun. Please log into the Neurjump Servers and Choose to Join a multiplayer game, select %s and launch the game to start playing!" % galaxyName
                 self.sendSMTPMail(galaxyName, myEmpire.player, subject, message)
@@ -80,7 +80,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             </head>
             <body>
             """
-        for galaxyName, myGalaxy in self.galaxies.iteritems():
+        for galaxyName, myGalaxy in self.galaxies.items():
             s = s + """
             <table width="75%s" border="0">
             <tr> 
@@ -95,7 +95,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                     <td width="12%s"> <div align="center"><font color="#FFFFFF"><strong>Delay</strong></font></div></td>
                   </tr>
               """ % ('%',myGalaxy.name, myGalaxy.currentRound, myGalaxy.currentHoursLeft,'%','%','%','%','%')
-            empireKeys = myGalaxy.empires.keys()
+            empireKeys = list(myGalaxy.empires.keys())
             while empireKeys:
                 empireID = random.choice(empireKeys)
                 myEmpire = myGalaxy.empires[empireID]
@@ -166,7 +166,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         """True only if an admin key was generated at startup (Server/main.py with -d) and matches.
         With no key set (the default) every admin call is denied."""
         key = globals.adminaccess
-        if not key or not isinstance(adminPassword, basestring):
+        if not key or not isinstance(adminPassword, str):
             return False
         return hmac.compare_digest(str(adminPassword), str(key))
 
@@ -185,7 +185,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         if self._isAdmin(adminPassword):
             returnDict = {}
             myGalaxy = self.galaxies[galaxyName]
-            for empireID, myEmpire in myGalaxy.empires.iteritems():
+            for empireID, myEmpire in myGalaxy.empires.items():
                 if myEmpire.id == "0":
                     continue
                 empireInfo = {}
@@ -218,7 +218,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
         """Send a global message to all players annonymously
         subject = string, message = list of strings"""
         myGalaxy = self.galaxies[galaxyName]
-        for empireID, myEmpire in myGalaxy.empires.iteritems():
+        for empireID, myEmpire in myGalaxy.empires.items():
             if empireID != '0' and myEmpire.ai == 0:
                 dMail = {'fromEmpire':myEmpire.id, 'round':myGalaxy.currentRound, 'messageType':'general',
                          'subject':subject, 'body':str(message)}
@@ -316,7 +316,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 result = myGalaxy.getShipBattle(clientKey['empireID'], shipBattleKey)
-                if type(result) == types.StringType:
+                if type(result) == str:
                     self._Log('getShipBattle Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -337,7 +337,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 result = myEmpire.getShipBattleDict()
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('getShipBattleDict Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -376,7 +376,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 result = myEmpire.getMyOrdersByRound(orderTypeName)
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('getEmpireOrders:%s Success' % orderTypeName, clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -395,11 +395,11 @@ class COSMICAServer(xmlrpc.XMLRPC):
         try:
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
-                if tradeRouteID in myGalaxy.tradeRoutes.keys():
+                if tradeRouteID in list(myGalaxy.tradeRoutes.keys()):
                     result = myGalaxy.getOneTradeRouteInfo(tradeRouteID)
                 else:
                     result = myGalaxy.getMyTradeRouteInfo(clientKey['empireID'])
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('getTradeRoutes Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -420,7 +420,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 result = myEmpire.getMailUpdate(listMailID)
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('getMailUpdate Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -461,7 +461,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 result = myGalaxy.getMyMarketOrders(clientKey['empireID'])
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('getMarketOrders Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -593,10 +593,10 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
-                if orderID not in myEmpire.industryOrders.keys() or change == 0:
+                if orderID not in list(myEmpire.industryOrders.keys()) or change == 0:
                     return 'Invalid Order to modify'
                 myOrder = myEmpire.industryOrders[orderID]
-                (amount, shipType) = string.split(myOrder.value, '-')
+                (amount, shipType) = myOrder.value.split('-')
                 amount = int(amount)
                 mySystem = myGalaxy.systems[myOrder.system]
                 diff = amount+change
@@ -640,10 +640,10 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
-                if orderID not in myEmpire.industryOrders.keys() or change == 0:
+                if orderID not in list(myEmpire.industryOrders.keys()) or change == 0:
                     return 'Invalid Order to modify'
                 myOrder = myEmpire.industryOrders[orderID]
-                (amount, regType) = string.split(myOrder.value, '-')
+                (amount, regType) = myOrder.value.split('-')
                 amount = int(amount)
                 mySystem = myGalaxy.systems[myOrder.system]
                 diff = amount+change
@@ -734,7 +734,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
             if self._ValidateKey(clientKey) == 1:
                 myGalaxy = self.galaxies[clientKey['galaxyName']]
                 result = myGalaxy.genMarketOrder(dOrder)
-                if type(result) == types.DictionaryType:
+                if type(result) == dict:
                     self._Log('addMarketOrder Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -759,7 +759,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 result = myEmpire.genShipDesign(designDict['name'], designDict['hullID'],
                                                 designDict['compDict'], designDict['weaponDict'])
-                if type(result) != types.StringType:
+                if type(result) != str:
                     self._Log('addShipDesign Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -784,7 +784,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 result = myEmpire.genDroneDesign(designDict['name'], designDict['hullID'],
                                                  designDict['compDict'], designDict['weaponDict'])
-                if type(result) != types.StringType:
+                if type(result) != str:
                     self._Log('addDroneDesign Success', clientKey)
                 else:
                     self._Log(result, clientKey)
@@ -988,10 +988,9 @@ class COSMICAServer(xmlrpc.XMLRPC):
     def xmlrpc_getGalaxies(self):
         """Return list of Galaxy Names"""
         try:
-            dict = {}
-            list = self.galaxies.keys()
+            names = list(self.galaxies.keys())
             self._Log('getGalaxies Success')
-            return list
+            return names
         except:
             s = 'server->getGalaxies error'
             self._Log(s)
@@ -1312,11 +1311,11 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 myRegiment = myGalaxy.regiments[regimentID]
                 result = myRegiment.setMyOrder(order)
-                if type(result) == types.ListType:
+                if type(result) == list:
                     self._Log('setRegimentOrder Success: %s' % order, clientKey)
                     myRegiment.setMyPotentialOrders()
                     return (myRegiment.getMyRegimentInfo(), result)
-                elif type(result) == types.StringType:
+                elif type(result) == str:
                     self._Log(result, clientKey)
                     return result
             else:
@@ -1338,7 +1337,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 if result == 1:
                     self._Log('shareBattle Success', clientKey)
                     return 1
-                elif type(result) == types.StringType:
+                elif type(result) == str:
                     self._Log(result, clientKey)
                     return result
             else:
@@ -1358,9 +1357,9 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 myEmpire = myGalaxy.empires[clientKey['empireID']]
                 mySystem = myGalaxy.systems[systemID]
                 result = myGalaxy.sortAllCaptains(myEmpire.id, mySystem.id, shipList)
-                if type(result) == types.DictType:
+                if type(result) == dict:
                     self._Log('sortRegiments Success', clientKey)
-                elif type(result) == types.StringType:
+                elif type(result) == str:
                     self._Log(result, clientKey)
                 else:
                     self._Log('unknown result', clientKey)
@@ -1415,11 +1414,11 @@ class COSMICAServer(xmlrpc.XMLRPC):
     
     def _generateKey(self):
         """Generate a unique, unguessable session key (32 hex characters from the OS random source)"""
-        return binascii.hexlify(os.urandom(16))
+        return os.urandom(16).hex()
     
     def _Log(self, message, myKey = None):
         """Write a Message to the Server Log"""
-        if type(myKey) == types.DictType:
+        if type(myKey) == dict:
             # the key comes from the client: never trust it to be complete or valid
             message = '[galaxy=%s, empireID=%s, userIP=%s, round=%s] %s\n' % (
                 myKey.get('galaxyName'), myKey.get('empireID'), myKey.get('ip'), myKey.get('round'), message)
@@ -1474,7 +1473,7 @@ class COSMICAServer(xmlrpc.XMLRPC):
                 return 0
             
             # verify the session key handed out at login (constant time compare)
-            if (not isinstance(myKey, basestring) or myKey == '' or empire.key == '' or
+            if (not isinstance(myKey, str) or myKey == '' or empire.key == '' or
                     not hmac.compare_digest(str(myKey), str(empire.key))):
                 self._Log('Invalid key: session key does not match', myKey)
                 return 0
@@ -1554,20 +1553,20 @@ def endRound(server, galaxyName):
                 server._Log('EndRound of Galaxy:%s success' % galaxyName)
                 
                 # notify all players of new round
-                for empireID, myEmpire in myGalaxy.empires.iteritems():
+                for empireID, myEmpire in myGalaxy.empires.items():
                     if myEmpire.alive == 1 and myEmpire.ai == 0 and server.singleplayer == 0:
                         # build empire message
                         body = 'NEW ROUND OF PLAY, BELOW IS YOUR END ROUND MESSAGES:\n'
 
-                        for key, mail in myEmpire.mailBox.iteritems():
+                        for key, mail in myEmpire.mailBox.items():
                             if mail.round == myGalaxy.currentRound:
                                 # split out mail body (setup as string(list)
                                 mailBody = ''
                                 list = eval(mail.body)
                                 for item in list:
-                                    if type(item) == types.StringType:
+                                    if type(item) == str:
                                         mailBody = mailBody + item + '\n'
-                                    elif type(item) == types.ListType:
+                                    elif type(item) == list:
                                         for item2 in item:
                                             mailBody = mailBody + item2 + '\n'
                                 body = body + '=========================================================\n%s\n' % mailBody
@@ -1627,13 +1626,13 @@ def saveGalaxy(server, galaxyName):
         return 'server->SaveGalaxy error'
 
 def saveAllGalaxies(server):
-    for galaxyName, myGalaxy in server.galaxies.iteritems():
+    for galaxyName, myGalaxy in server.galaxies.items():
         result = saveGalaxy(server, galaxyName)
         
 def endRoundCounter(server):
     """Run as a seperate thread every hour, if a galaxy is out of hours, end the round for galaxy"""
     # go through each galaxy in server
-    for galaxyName, myGalaxy in server.galaxies.iteritems():
+    for galaxyName, myGalaxy in server.galaxies.items():
         if myGalaxy.currentHoursLeft <= 0:
             server._notifyAccountsServer('end_round', myGalaxy.name, myGalaxy.currentRound + 1)
             server._Log('FORCE END ROUND - %s ending round %d' % (myGalaxy.name, myGalaxy.currentRound))
@@ -1642,7 +1641,7 @@ def endRoundCounter(server):
             # email all players that round will end in one hour
             title = '%s will Force-End Round in %s hours' % (galaxyName, myGalaxy.currentHoursLeft)
             desc = 'Please end your turn'
-            for empireID, myEmpire in myGalaxy.empires.iteritems():
+            for empireID, myEmpire in myGalaxy.empires.items():
                 if myEmpire.roundComplete == 0 and myEmpire.alive == 1:
                     server.sendSMTPMail(galaxyName, myEmpire.player, title, desc)
             myGalaxy.currentHoursLeft -= 1

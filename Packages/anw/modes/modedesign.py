@@ -80,7 +80,7 @@ class ModeDesign(mode.Mode):
         """Create all the ship hulls, group by function type"""
         self.createHullTypeTitles()
         positions = {'warship':[-6,2.75], 'carrier':[-6,0.75], 'assault':[-6,-1.25], 'platform':[-6,-3.25]}
-        myList = funcs.sortStringList(shipHullDict.keys())
+        myList = funcs.sortStringList(list(shipHullDict.keys()))
         for id in myList:
             myShipHullDict = shipHullDict[id]
             (x,z) = positions[myShipHullDict.function]
@@ -96,7 +96,7 @@ class ModeDesign(mode.Mode):
     def createDroneHulls(self, droneHullDict):
         """Create all the drone hulls"""
         positions = {'drone':[-2.6, 0.75]}
-        myList = funcs.sortStringList(droneHullDict.keys())
+        myList = funcs.sortStringList(list(droneHullDict.keys()))
         for id in myList:
             myDroneHullDict = droneHullDict[id]
             (x,z) = positions[myDroneHullDict.function]
@@ -148,9 +148,9 @@ class ModeDesign(mode.Mode):
         simCost = 0
         simCost1 = 0
         simCost2 = 0
-        for designID, num in self.multisim[1].iteritems():
+        for designID, num in self.multisim[1].items():
             simCost1 += 1
-        for designID, num in self.multisim[2].iteritems():
+        for designID, num in self.multisim[2].items():
             simCost2 += 1
         simCost = simCost1 * simCost2
         return simCost
@@ -286,14 +286,14 @@ class ModeDesign(mode.Mode):
             
     def populateShipDesignList(self):
         """Fill the list with Ship designs"""
-        for shipDesignID in funcs.sortStringList(self.game.shipDesigns.keys()):
+        for shipDesignID in funcs.sortStringList(list(self.game.shipDesigns.keys())):
             myShipDesign = self.game.shipDesignObjects[shipDesignID]
             if self.allTech == 1 or myShipDesign.hasAllTech == 1:
                 self.shipdesignList.myScrolledList.addItem(text=myShipDesign.name, extraArgs=shipDesignID)
    
     def populateMultiShipDesignList(self):
         """Fill the list with Ship designs"""
-        for shipDesignID in funcs.sortStringList(self.game.shipDesigns.keys()):
+        for shipDesignID in funcs.sortStringList(list(self.game.shipDesigns.keys())):
             myShipDesign = self.game.shipDesignObjects[shipDesignID]
             self.multidesignList.myScrolledList.addItem(text=myShipDesign.name, extraArgs=shipDesignID)
     
@@ -305,13 +305,13 @@ class ModeDesign(mode.Mode):
         listname = 'multiTeam%dList' % num
         myList = getattr(self, listname)
         d = self.multisim[num]
-        for shipDesignID, shipNum in d.iteritems():
+        for shipDesignID, shipNum in d.items():
             myShipDesign = self.game.shipDesignObjects[shipDesignID]
             myList.myScrolledList.addItem(text='%d - %s' % (shipNum, myShipDesign.name), extraArgs=shipDesignID)
             
     def populateDroneDesignList(self):
         """Fill the list with Drone designs"""
-        for droneDesignID in funcs.sortStringList(self.game.droneDesigns.keys()):
+        for droneDesignID in funcs.sortStringList(list(self.game.droneDesigns.keys())):
             myDroneDesign = self.game.droneDesignObjects[droneDesignID]
             if self.allTech == 1 or myDroneDesign.hasAllTech == 1:
                 self.dronedesignList.myScrolledList.addItem(text=myDroneDesign.name, extraArgs=droneDesignID)
@@ -454,8 +454,8 @@ class ModeDesign(mode.Mode):
         """Submit the design to server, either ship or drone"""
         self.designName = self.selectedShipHull.designNameEntry.myEntry.get()
         (oldName, hullID, compDict, weaponDict) = myShipDesign.getMyDesign()
-        dOrder = {'name':string.upper(self.designName), 'hullID':hullID, 'compDict':compDict, 'weaponDict':weaponDict}
-        if 'aft' not in compDict.keys():
+        dOrder = {'name':self.designName.upper(), 'hullID':hullID, 'compDict':compDict, 'weaponDict':weaponDict}
+        if 'aft' not in list(compDict.keys()):
             self.submitDroneDesign(dOrder)
         else:
             self.submitShipDesign(dOrder)
@@ -464,7 +464,7 @@ class ModeDesign(mode.Mode):
         """Submit the ship design to server"""
         try:
             serverResult = self.game.server.addShipDesign(self.game.authKey, dOrder)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 (ID,name) = serverResult
@@ -480,7 +480,7 @@ class ModeDesign(mode.Mode):
         """Submit the drone design to server"""
         try:
             serverResult = self.game.server.addDroneDesign(self.game.authKey, dOrder)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 (ID,name) = serverResult
@@ -496,7 +496,7 @@ class ModeDesign(mode.Mode):
         """Submit to remove the ship design to server"""
         try:
             serverResult = self.game.server.removeShipDesign(self.game.authKey, designID)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 del self.game.shipDesigns[designID]
@@ -511,7 +511,7 @@ class ModeDesign(mode.Mode):
         """Submit to remove the drone design to server"""
         try:
             serverResult = self.game.server.removeDroneDesign(self.game.authKey, designID)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 del self.game.droneDesigns[designID]

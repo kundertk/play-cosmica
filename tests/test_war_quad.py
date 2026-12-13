@@ -117,13 +117,14 @@ class TestImpactHits(object):
         q.takeHit(40, 'impact', None)
         assert q.currentAP == 60
 
-    def test_odd_integer_impact_damage_against_shields_rounds_down(self):
-        # INTEGER DIVISION: `amount/2` with an int amount. On Python 2 5/2 == 2, so one point of the
-        # hit disappears; real damage values are floats, where 5/2 == 2.5.
+    def test_odd_integer_impact_damage_against_shields_is_exactly_half(self):
+        # Python 2 did integer division here (`amount/2` with an int amount: 5/2 == 2, so a point of
+        # damage vanished). After the Python 3 port an int hit is halved exactly, like a float one.
+        # Real damage values are floats, so game results are unchanged.
         q, ship = make_quad(shields=100, armor=100)
         q.takeHit(5, 'impact', None)
-        assert q.currentSP == 98
-        assert q.currentAP == 98
+        assert q.currentSP == 97.5
+        assert q.currentAP == 97.5
 
     def test_float_impact_damage_against_shields_is_exactly_half(self):
         q, ship = make_quad(shields=100, armor=100)

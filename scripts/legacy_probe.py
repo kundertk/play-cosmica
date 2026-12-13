@@ -1,6 +1,11 @@
 # Call the running legacy server over XML-RPC and print what comes back.
+from __future__ import print_function
 import sys, time
-from xmlrpclib import ServerProxy
+try:
+    from xmlrpc.client import ServerProxy
+except ImportError:       # Python 2
+    from xmlrpclib import ServerProxy
+import ast
 from anw.func import funcs, globals
 
 port = sys.argv[1] if len(sys.argv) > 1 else '8000'
@@ -18,7 +23,7 @@ except Exception as e:
 
 res = s.login(key)
 print('login type', type(res).__name__, 'len', len(res))
-data = eval(funcs.decompressString(res))
+data = ast.literal_eval(funcs.decompressString(res))
 print('login keys:', sorted(data.keys()))
 print('round', data['myGalaxy'].get('currentRound'), 'empires', len(data['allEmpires']),
       'systems', len(data['allSystems']), 'myShips', len(data['myShips']))

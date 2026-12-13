@@ -1,3 +1,4 @@
+from __future__ import print_function
 # Smoke test for the legacy Python 2.7 environment. Run via `scripts/legacy smoke`.
 import os
 from anw.func import globals

@@ -8,7 +8,7 @@
 import random
 import math
 
-import mode
+from . import mode
 from anw.func import storedata, globals, root, funcs
 from anw.war import shipsimulator, ship, captain, empire
 from anw.war import shipdesign, quad, weapon, component, shipbattle
@@ -44,7 +44,7 @@ class ModeBattle(mode.Mode, root.Root):
                                            'color1':globals.empires[4]['color1'], 'color2':globals.empires[4]['color2']})
         self.empires['2'] = myEmpire
         
-        for empireID, myEmpire in self.empires.iteritems():
+        for empireID, myEmpire in self.empires.items():
             myEmpire.myGalaxy = self
     
     def simulateShipDesigns(self, multiSimDict):
@@ -55,14 +55,14 @@ class ModeBattle(mode.Mode, root.Root):
     
     def createShips(self, multiSimDict):
         """Create ships needed for simulation"""
-        for designID, shipNum in multiSimDict[1].iteritems():
+        for designID, shipNum in multiSimDict[1].items():
             try:
                 myShipDesign = self.game.shipDesignObjects[designID]
             except:
                 myShipDesign = designID
                 self.game.currentDesign = myShipDesign
             self.addShip(shipNum,'1', myShipDesign)
-        for designID, shipNum in multiSimDict[2].iteritems():
+        for designID, shipNum in multiSimDict[2].items():
             try:
                 myShipDesign = self.game.shipDesignObjects[designID]
             except:
@@ -115,19 +115,19 @@ class ModeBattle(mode.Mode, root.Root):
         captainsDict = {}
         targets = 0
         
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.toSystem == '1':
                 myShip.systemGrid = funcs.getSimQuadrant(myShip)
                 myShip.setPosition()
                 myShip.clearTargetShips()
-                for othershipID, otherShip in self.ships.iteritems():
+                for othershipID, otherShip in self.ships.items():
                     if (otherShip.toSystem == systemID and 
                         otherShip.empireID != myShip.empireID):
                         myShip.addTargetShip(othershipID)
                 
                 targets += len(myShip.targets)
 
-                if not empiresDict.has_key(myShip.empireID):
+                if myShip.empireID not in empiresDict:
                     myEmpire = self.empires[myShip.empireID]
                     e = {}
                     e['id'] = myEmpire.id
@@ -137,7 +137,7 @@ class ModeBattle(mode.Mode, root.Root):
                     e['imageFile'] = myEmpire.imageFile
                     e['shipDesigns'] = {}
                     e['droneDesigns'] = {}
-                    for droneDesignID, droneDesign in self.game.droneDesignObjects.iteritems():
+                    for droneDesignID, droneDesign in self.game.droneDesignObjects.items():
                         e['droneDesigns'][droneDesignID] = droneDesign.getMyShipDesignInfo()
                     
                     empiresDict[myShip.empireID] = e
@@ -145,10 +145,10 @@ class ModeBattle(mode.Mode, root.Root):
                 shipsDict[shipID] = myShip.getMyShipInfo()
                 captainsDict[myShip.captainID] = self.captains[myShip.captainID].getMyInfoAsDict()
                 
-                if myShip.designID not in empiresDict[myShip.empireID]['shipDesigns'].keys():
+                if myShip.designID not in list(empiresDict[myShip.empireID]['shipDesigns'].keys()):
                     empiresDict[myShip.empireID]['shipDesigns'][myShip.designID] = myShip.myDesign.getMyShipDesignInfo()
 
-        if len(empiresDict.keys()) > 1 and targets > 0:
+        if len(list(empiresDict.keys())) > 1 and targets > 0:
             myShipBattle.setEmpiresDict(empiresDict)
             myShipBattle.setShipsDict(shipsDict)
             myShipBattle.setCaptainsDict(captainsDict)

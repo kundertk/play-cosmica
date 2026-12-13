@@ -14,11 +14,12 @@ Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based
 - Upgrade the server side to **Python 3**. Don't port the Panda3D client, PyQt4 launcher or old Admin GUI.
 - No Google App Engine. The old launcher repos (`anwlaunch`, `anwrelease`) are dropped.
 
-## Current state: Python 2 only
-- The code is **Python 2.7** (`print` statements, `xmlrpclib`, `ConfigParser`, `cPickle`, `iteritems`). Existing files must stay Python 2 until they are deliberately converted. New code for the port is Python 3.
-- This machine has Python 3.9.12, `2to3`, Node 17.8.0 and npm. It has **no Python 2**, so the current code cannot run here.
-- Original runtime (from `cosmica-python/anw/build`, unverified here): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0, zope.interface 4.6.0, gitpython, service_identity.
-- Tests live in `tests/` (see "Tests" below). There is no requirements file, README or CI.
+## Current state: Python 3 (converted on branch `web-port`)
+- `Packages/anw` (all packages), `Server/main.py` and `Server/tools/admin.py` are now **Python 3** (tested on 3.9). The last Python 2 version is the git tag **`py2-baseline`** (commit `ab7975b`, 411 tests passing on Python 2.7). Check that tag out to run the old code (see "Running the old Python 2 code").
+- Run everything in Docker: `scripts/py3 test tests` (415 tests, about 35 s), `scripts/py3 server-test`, `scripts/py3 battle-test`, `scripts/py3 smoke`, `scripts/py3 shell`. Image: `docker/Dockerfile.py3` (Python 3.9, Twisted, zope.interface, service_identity, panda3d, pytest; service `py3`, profile `py3`).
+- `gui/`, `modes/` and `client/` were converted mechanically by `2to3` (so they import and compile) but are **not run or tested** and are not maintained. `Client/` (run.py, launcher.py, servermain.py, update.py, the PyQt4 launcher) is **still Python 2 and untouched**. The old Panda3D client will not work against this server (it speaks the old `key` format and Python 2 pickles).
+- Original Python 2 runtime (from `cosmica-python/anw/build`): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0.
+- No requirements file, README or CI yet.
 
 ## Layout (measured)
 Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`, `docs/`. There is no `Admin/`, `build/` or `pytest/`.
@@ -73,37 +74,38 @@ Top level: `Client/`, `Server/`, `Data/`, `Database/`, `Packages/`, `AGENTS.md`,
 - The invariant "client simulation equals server result" is **not verified** for the current code. Python 3 dict order is stable, but `/` on integers changes meaning.
 - TS engine risks: `Math.sin/cos/atan2` can differ between JS engines, so a browser could drift from the Node result over thousands of ticks. Options are custom deterministic trig, or a server-recorded playback. The JSON interface (snapshot in, galaxy effects and log out) is still to be defined.
 
-## Python 3 upgrade (measured scope, nothing converted yet)
-- `2to3` dry run on `Packages/` would modify 80 files. Counts: `iteritems`/`itervalues`/`iterkeys` 264 lines, `<>` 14, `has_key` 15, `print` statements in 10 files, `xmlrpclib` in 2 files, `cPickle` in 1 file.
-- `2to3` does not catch: integer `/` (damage code uses `/2`, each needs `/` or `//`), `round()` and `sorted()` changes, bytes vs str on the XML-RPC and pickle paths, `dict.keys()` views.
-- `func/storedata.py` pickles objects, and saves are Python 2 pickles that Python 3 can't load (no compatibility needed).
-- Port `aw`, `server`, `func`, `admin`, `mail`, `util`, the data classes in `war` that stay in use, and `pathfinding`. Skip `gui`, `modes`, `client` and the Qt launcher.
-- Suggested order: write tests for `aw`, `server` and `func` first (none exist), convert, then replace `war/` with the TS engine.
+## Python 3 conversion: what was done
+Done with `2to3 -w` (without `-j`: parallel mode hung on this machine) plus these manual fixes. All are covered by the tests unless noted.
+- `2to3` turned `types.StringType` into `bytes`. Replaced with `str` everywhere (`Root.setAttributes` coerced attributes to the wrong type until fixed).
+- The `string` module functions (`string.split`, `upper`, `lower`) do not exist in Python 3: replaced by str methods (63 sites). They were hidden by `except: pass` blocks (tech tree loading silently produced nothing).
+- Integer division: found by running the Python 2 test suite with `python -Qwarnall`, which reports every `/` on two ints that actually ran. 16 sites. Policy: counts and generation use `//` or `funcs.pydiv()` (Python 2 semantics: floor only when both are ints); battle physics use true division (`quad.takeHit` impact `amount/2`, `ship.py`, weapon arcs). Divisions the tests never executed were reviewed by hand and operate on floats. Behavior change: an **int** impact hit against shields is now halved exactly (it lost a point before).
+- Data files: CSV opened as UTF-8 text; `system_names.txt` is not UTF-8 and is read as latin-1; `tech.csv` has a BOM (header row is skipped as before). Saves are pickles opened in binary mode (Python 2 saves cannot be loaded).
+- `funcs.compressString/decompressString` take and return `str` (base64 text) instead of bytes. Session keys use `os.urandom(16).hex()`. `war/event.py` `__cmp__` replaced by `__lt__/__eq__`. `locale.format` replaced by `locale.format_string`. `email.MIMEText` imports renamed. `Server/main.py` writes the admin key file with `secrets` and mode 0600; `Server/tools/admin.py` reads it as text.
+- `xmlrpc_getGalaxies` used a local named `list` that 2to3's `list(...)` wrapper then shadowed (AST scan for other such cases found none).
+- `compare` data-class description code relied on `'text' > 0` being true in Python 2 (`componentdata.py`, `weapondata.py`): rewritten.
+- Test changes for Python 3: the trade route count and starting techs depend on random numbers (Python 2 and 3 draw different sequences), so tests look techs up (`tests/helpers.ready_tech`) and assert `> 0` routes.
+- Not verified: `xmlrpc_getShipBattle` (returns a pickled `ShipBattle`, now `bytes`; XML-RPC would send it as binary), `Server/main.py -s 0` multiplayer mode over the network, SMTP mail sending, the AI under long games, and everything in `gui/`, `modes/`, `client/`.
 
 ## Later: round-turnover notifications
 Players need to be told when a round ends. This is a later item, not part of the first slices. Today the server does it by SMTP: `endRound` (`anwserver.py` line about 1508, mail at about 1546) and the "round will end in one hour" warning in `endRoundCounter` (about 1620) both call `sendSMTPMail`. The web port will need to keep this working, or add web push or in-page notices, once accounts exist.
 
 ## Web port: state
-Nothing is built yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
+The Python 3 server and a test suite exist; no web API or frontend yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
 
 Next steps:
-1. Convert to Python 3 on a branch and get the server importing and running a single-player galaxy.
+1. (Done) Convert to Python 3: `Server/main.py` runs on Python 3, answers XML-RPC, and 415 tests pass.
 2. Define the JSON API and the battle snapshot/result schema.
 3. Build the TS battle engine with rule tests (see the test strategy in `docs/anw-era-notes.md`).
 4. Build the web frontend in slices, starting with the galaxy map.
 5. Implement the accounts and game-list service that the launcher expects.
 
-## Running the legacy Python 2 code (Docker, verified)
-`compose.yaml` has a `legacy` service (profile `legacy`) built from `docker/Dockerfile.legacy`: Python 2.7.18, Twisted 18.9.0, zope.interface 4.6.0, service_identity, panda3d 1.10.6 (1.10.2 has no Linux wheel for Python 2.7), pytest 4.6.11. PyQt4 and gitpython are not installed. The repo is mounted at `/app` and `PYTHONPATH=/app/Packages`.
-- Wrapper: `scripts/legacy <build|shell|run|smoke|server-test|battle-test|test>`. `smoke` runs `scripts/legacy_smoke.py` (imports plus a generated galaxy). `test` runs pytest, but no tests exist yet.
-- Build: `docker compose --profile legacy build legacy`
-- Run: `docker compose --profile legacy run --rm legacy python <script>` (add `-w /app/Server` to run from a subdirectory, since the code uses `../Data` and `../Database` paths).
-- Verified: with `globals.serverMode = 1`, `anw.aw.galaxy`, `anw.server.anwserver`, `anw.war.shipsimulator` and `anw.client.app.Application` import, and `generate.GenerateGalaxy().genGalaxy(..., starMapFile='2player-quickstart.map', playerList=['singleplayer'])` builds a galaxy (3 empires, 31 systems) headless. Passing a real email in `playerList` needs `playerGenData`, otherwise `genEmpires` raises `UnboundLocalError`.
-- Running the code can leave files in the working directory (for example `Server/client.data`). Delete them and keep them out of commits.
-- Not yet run: the PyQt4 launcher (needs a display) and the Panda3D client.
+## Running the old Python 2 code (reference only)
+Python 2.7 service `legacy` (`docker/Dockerfile.legacy`, wrapper `scripts/legacy`). It mounts the current tree, which is now Python 3, so it only works on a checkout of tag `py2-baseline`: `git worktree add ../play-cosmica-py2 py2-baseline`, then mount that folder on `/app` (see how `docker run -v` was used for the `-Qwarnall` run: `docker run --rm -v <worktree>:/app -w /app -e PYTHONPATH=/app/Packages play-cosmica_legacy python -Qwarnall -m pytest tests`). The probe scripts in `scripts/` (`legacy_smoke.py`, `legacy_gen_galaxy.py`, `legacy_probe.py`, `legacy_battle_probe.py`, `legacy_server_test.sh`) run on both Pythons; `scripts/py3` uses them.
+- Running game code leaves files in the working directory (`client.data`, `ai_*.log`, `galacticmarket.log`). Delete them and keep them out of commits.
+- Panda3D 1.10.2 has no Linux wheel for Python 2.7, so the legacy image uses 1.10.6.
 
 ## Tests
-`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/legacy test tests` (about 400 tests, about 1 minute). They are written to run unchanged on Python 2.7 and Python 3: `from __future__ import print_function, division`, no `iteritems`/`has_key`, `tests/helpers.py` for str/bytes, JSON (not pickle) for any stored fixtures.
+`tests/` holds characterization tests recorded from the Python 2.7 code. Run them with `scripts/py3 test tests` (415 tests, about 35 s on Python 3). They were recorded on Python 2.7 and written in a Python 2/3 compatible style (`from __future__ import print_function, division`, `tests/helpers.py` for str/bytes). A few expectations changed with the Python 3 port (listed under "Python 3 conversion"); the original versions are at tag `py2-baseline`.
 - `test_funcs.py`: `anw.func.funcs` (geometry, sorting, counting, compression, weapon arc). Tests marked INTEGER DIVISION pin Python 2 `/` behavior (`getTransportsRequired`, `getPurchaseNumFromFunds`). I checked by mutation that they fail if those divisions become true division.
 - `test_storedata.py`: pickle save/load round trips and error returns.
 - `test_galaxy_generation.py`: generates four small maps and checks counts (empires, systems, round), AI flags, ownership, designs and the CSV data counts (69 components, 21 hulls, 9 drone hulls, 51 weapons, 30 regiments, 42 industries).
@@ -119,7 +121,7 @@ Next steps:
 - Recorded galaxy sizes (empires including neutral `0`, systems): 1player-triangle 2/34, 1player-tutorial 3/65 (round 1), 2player-quickstart 3/31, 2player-slow 3/65, 2player-star 3/74, 3player-triangle 4/34, 4player-crossing 5/93, 4player-inverted 5/64, 4player-pigmiddle 5/34, 4player-quickstart 5/29, 4player-slow 5/117, 4player-small and small-speed 5/45, 4player-star 5/73, 4player-steve 5/49, 5player-quickstart 6/57, 6player-3v3 7/119, 6player-small 7/73, 8player-2v2v2v2 9/161, 8player-4v4 9/165. Round after generation is 6 for all except the tutorial.
 
 ## Legacy behavior verified in the container
-Commands: `scripts/legacy server-test` (starts `Server/main.py` on a generated galaxy and probes it over XML-RPC) and `scripts/legacy battle-test [N]` (builds an N-per-side battle and runs it four times).
+Commands (`scripts/py3` on the current tree; `scripts/legacy` on the Python 2 tag): `server-test` (starts `Server/main.py` on a generated galaxy and probes it over XML-RPC) and `battle-test [N]` (builds an N-per-side battle and runs it four times). Both give the same results on Python 2 and 3 apart from random-dependent numbers. The notes in this section were recorded on Python 2; the fixes listed after it apply to both.
 - **Starting the server**: `Server/main.py -d COSMICA1 -o 8000 -e 0 -s 1` needs `~/.anw/server.config` with `[CosmicaServer]`, `serveruser` and `serverpass` (otherwise `UnboundLocalError`), and the galaxy at `../Database/COSMICA1/COSMICA1.anw`. `-e 0` skips the email test and `-s 1` is single player (no password check). Galaxy folders must contain `COSMICA` in the name to be auto-loaded.
 - **Empire IDs are strings** (`'1'`). An int `1` is simply an unknown empire.
 - **Login**: a wrong client version returns `{'error': 'This current game requires client version: 0.22'}`. A good login returns a compressed `str(dict)` of 16.8 KB with keys `allEmpires`, `allSystems`, `myGalaxy`, `myShips`, `myTech`, `tradeRoutes`, `marketOrders`, `shipDesignsDict`, `myCaptains`, `shipBattleDict` and others. The session key (32 hex characters) is in `allEmpires['1']['key']`; the client sends it back as `clientKey['key']`.
@@ -129,7 +131,7 @@ Commands: `scripts/legacy server-test` (starts `Server/main.py` on a generated g
 - **Battle reproducibility (one scenario)**: a 3 vs 3 battle (Virie system, 2player-quickstart galaxy) gave identical tick counts, result log and final galaxy state in four runs, with the global `random` seeded differently each time (1, 1, 99, 12345). Empire 2's three ships were destroyed at counts 1022, 1738 and 2543, and empire 1 lost none. This only shows the simulator does not depend on the global `random` in this scenario. Boarding and ground combat were not exercised, so the `regiment.py` question is still open.
 - `ShipSimulator.count` ended at 40000 (`maxCount`) even when one side was wiped out much earlier. Not investigated.
 
-## Bugs found by the tests and fixed in the Python 2 code (commit after `932d8dd`)
+## Bugs found by the tests and fixed before the conversion (commit `f3903ab`)
 These were fixed in place so the Python 3 conversion starts from correct behavior. Tests now assert the fixed behavior.
 - **Session key was never compared** (`_ValidateKey`). Now the key must equal the one issued at login (constant-time compare, `hmac.compare_digest`); empty, missing or old keys are rejected. Keys are 32 hex characters from `os.urandom` (they were 20 digits from `random.Random()`).
 - **`setEmpire` ran `eval()` and allowed any attribute.** Now only `viewIndustry`, `viewMilitary`, `viewResources`, `viewTradeRoutes`, `simulationsLeft` and `help` can be set (these are what the old client sends), and `Root.setAttributes` plus the other server-side `eval` calls (`genMail`, `processTechOrder`, `ai.py`) use `ast.literal_eval`. `anwserver.py` line about 1537 (`eval(mail.body)`, end-of-round email) still uses `eval` on server-built text; not changed.

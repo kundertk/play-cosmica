@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to choose a shipyard sub selection of choices
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class ShipyardMenu(RootButton):
     """The shipyard Menu Gui"""

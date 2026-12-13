@@ -73,7 +73,7 @@ class MIUpgradeMarines(mirepairmarines.MIRepairMarines):
 
     def populateDamagedFrom(self):
         self.damagedFrom = []
-        for regID in funcs.sortStringList(self.mode.game.myRegiments.keys()):
+        for regID in funcs.sortStringList(list(self.mode.game.myRegiments.keys())):
             myRegiment = self.mode.game.myRegiments[regID]
             myRegimentData = self.mode.game.regimentdata[myRegiment['typeID']]
             regType = myRegimentData.abr[1]
@@ -95,7 +95,7 @@ class MIUpgradeMarines(mirepairmarines.MIRepairMarines):
                 
     def populateRepairFrom(self):
         self.repairFrom = []
-        for industryID in funcs.sortStringList(self.mode.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.mode.game.myEmpire['industryOrders'].keys())):
             myOrder = self.mode.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Upgrade Regiment' and myOrder['round'] == self.mode.game.currentRound and myOrder['system'] == self.mySystemDict['id']:
                 self.repairFrom.append(myOrder)

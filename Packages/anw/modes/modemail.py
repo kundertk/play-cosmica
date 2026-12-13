@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # This is the galactic mail mode
 # ---------------------------------------------------------------------------
-import mode
+from . import mode
 from anw.gui import buttonlist
 from anw.func import globals
 
@@ -76,7 +76,7 @@ class ModeMail(mode.Mode):
     def populateRoundStatus(self):
         """Fill Round Status List"""
         notdone = 0
-        for empireID, myEmpire in self.game.allEmpires.iteritems():
+        for empireID, myEmpire in self.game.allEmpires.items():
             if (empireID != '0' and empireID != self.game.myEmpireID and
                 myEmpire['alive'] == 1):
                 if myEmpire['roundComplete'] == 0:
@@ -92,7 +92,7 @@ class ModeMail(mode.Mode):
 
     def populateMailRound(self):
         """Fill Mail Round List"""
-        myRounds = range(1,self.game.currentRound+1)
+        myRounds = list(range(1,self.game.currentRound+1))
         myRounds.reverse()
         for roundNum in myRounds:
             self.mailRound.myScrolledList.addItem(text='Round %d' % roundNum, 
@@ -103,7 +103,7 @@ class ModeMail(mode.Mode):
         myMailBoxDict = self.game.myMailBox
         self.mailInfo.myScrolledList.clear()
         self.mailBody.myScrolledList.clear()
-        for id, mailBoxDict in myMailBoxDict.iteritems():
+        for id, mailBoxDict in myMailBoxDict.items():
             if mailBoxDict['round'] == roundNum:
                 self.mailInfo.myScrolledList.addItem(text=mailBoxDict['subject'], 
                                                      extraArgs=id)

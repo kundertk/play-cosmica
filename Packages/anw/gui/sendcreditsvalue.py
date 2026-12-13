@@ -6,7 +6,7 @@
 # This uses scroll mouse up/down or plus and minus buttons to 
 # send credits to another empire
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import valuebar, textonscreen
 from anw.func import globals
 

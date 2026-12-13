@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Ask the player a question
 # ---------------------------------------------------------------------------
-import mode
+from . import mode
 import types
 from anw.gui import textonscreen, questionsurrender
 from anw.func import globals
@@ -44,7 +44,7 @@ class ModeUser(mode.Mode):
         """Player is surrendering from the game"""
         try:
             serverResult = self.game.server.surrender(self.game.authKey)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.exitGame()

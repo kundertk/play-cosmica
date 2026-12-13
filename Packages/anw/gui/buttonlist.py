@@ -47,9 +47,9 @@ class ButtonList(DirectObject):
     def addMultiLines(self, listOfData):
         """Add multiple lines of text to listbox if nessessary"""
         for item in listOfData:
-            if type(item) == types.StringType:
+            if type(item) == str:
                 self.addMultiLineOfText(item)
-            elif type(item) == types.ListType:
+            elif type(item) == list:
                 for subitem in item:
                     self.addMultiLineOfText(subitem)
     
@@ -85,7 +85,7 @@ class ButtonList(DirectObject):
     
     def setMyMode(self, mode):
         self.mode = mode
-        print self.myScrolledList
+        print(self.myScrolledList)
         self.myScrolledList.setMyMode(mode)
         self.disableZoom()
 
@@ -364,17 +364,17 @@ class ScrolledButtonsList(DirectObject):
            self.__eventReceivers[event]={}
         else:
            self.__eventReceivers[event]=receivers.copy()
-        for r in self.__eventReceivers[event].keys():
-            if type(r) != types.TupleType:
+        for r in list(self.__eventReceivers[event].keys()):
+            if type(r) != tuple:
                 r.ignore(event)
         self.accept(event,command,extraArgs)
   
     def __ignoreAndReAcceptWorldEvent(self,events):
         for event in events:
             self.ignore(event)
-            if self.__eventReceivers.has_key(event):
-               for r, method_xtraArgs_persist in self.__eventReceivers[event].items():
-                   if type(r) != types.TupleType:
+            if event in self.__eventReceivers:
+               for r, method_xtraArgs_persist in list(self.__eventReceivers[event].items()):
+                   if type(r) != tuple:
                        messenger.accept(event,r,*method_xtraArgs_persist)
             self.__eventReceivers[event]={}
   
@@ -576,21 +576,21 @@ class ScrolledButtonsList(DirectObject):
   
     def disableItem(self,i):
         if not 0<=i<self.numItems:
-           print 'DISABLING : invalid index (%s)' %i
+           print('DISABLING : invalid index (%s)' %i)
            return
         self.buttonsList[i]['state']=DGG.DISABLED
         self.buttonsList[i].setColorScale(.3,.3,.3,1)
    
     def enableItem(self,i):
         if not 0<=i<self.numItems:
-           print 'ENABLING : invalid index (%s)' %i
+           print('ENABLING : invalid index (%s)' %i)
            return
         self.buttonsList[i]['state']=DGG.NORMAL
         self.buttonsList[i].setColorScale(1,1,1,1)
   
     def removeItem(self,index):
         if not 0<=index<self.numItems:
-           print 'REMOVAL : invalid index (%s)' %index
+           print('REMOVAL : invalid index (%s)' %index)
            return
         if self.numItems==0: return
         if self.focusButton==self.buttonsList[index]:
@@ -642,10 +642,10 @@ if __name__=='__main__':
    def itemSelected(item,index,button): # don't forget to receive item, it's index, and the button
        global selectedButton
        selectedButton=button
-       print item,'(idx : %s) SELECTED' %index
+       print(item,'(idx : %s) SELECTED' %index)
 
    def itemRightClicked(item,index,button): # don't forget to receive item, it's index, and the button
-       print item,'(idx : %s) RIGHT-CLICKED' %index
+       print(item,'(idx : %s) RIGHT-CLICKED' %index)
 
    def addNewItem():
        global counter

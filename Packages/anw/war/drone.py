@@ -12,9 +12,9 @@ import logging
 
 from anw.func import funcs, globals
 from anw.war import ship
-import component
-import weapon
-import shield
+from . import component
+from . import weapon
+from . import shield
 
 class Drone(ship.Ship):
     """A Drone is launched from a carrier and is directed towards other 
@@ -90,7 +90,7 @@ class Drone(ship.Ship):
         weaponValues = {}
         self.externalRadius = self.radius
         myQuad = self.quads['fore']
-        for id, myWeapon in myQuad.weapons.iteritems():
+        for id, myWeapon in myQuad.weapons.items():
             if myWeapon.myWeaponData.AMS == 0:
                 weaponValue = myWeapon.getMyValue()
                 weaponValues[myWeapon.myQuad.position + '-' + myWeapon.id] = weaponValue

@@ -9,7 +9,7 @@ import types
 import copy
 import string
 
-import mode
+from . import mode
 from anw.gui import line, system, systemmenu, traderoute, tradevalue, regimentinfo
 from anw.gui import armada, army, buttonlist, cancelwarpbutton, textentry, sendmailbutton
 from anw.gui import swapcaptainbutton, selectallbutton, shipwarpbutton, regwarpbutton
@@ -112,7 +112,7 @@ class ModeMap(mode.Mode):
         """Return the sim of the biggest system player owns"""
         capitalSystem = '1'
         cityNum = 0
-        for systemID, mySystemDict in self.game.allSystems.iteritems():
+        for systemID, mySystemDict in self.game.allSystems.items():
             if (mySystemDict['myEmpireID'] == self.game.myEmpireID and
                 mySystemDict['cities'] > cityNum):
                 cityNum = mySystemDict['cities']
@@ -127,7 +127,7 @@ class ModeMap(mode.Mode):
     
     def createSystems(self):
         """Populate all Systems"""
-        for systemID, systemDict in self.game.allSystems.iteritems():
+        for systemID, systemDict in self.game.allSystems.items():
             empireDict = self.game.allEmpires[systemDict['myEmpireID']]
             mySystem = system.System(self.guiMediaPath, self, systemDict)
             mySystem.setMyMode(self)
@@ -328,7 +328,7 @@ class ModeMap(mode.Mode):
     def populateIntelList(self, myIntel):
         """Fill the intelList with myIntel"""
         self.intelList.myScrolledList.clear()
-        for id, desc in myIntel.iteritems():
+        for id, desc in myIntel.items():
             self.intelList.myScrolledList.addItem(text=desc)
     
     def createSendCreditsList(self, title):
@@ -345,7 +345,7 @@ class ModeMap(mode.Mode):
     def populateSendCreditsList(self):
         """Fill the Send Credits List with all Send Credit Orders"""
         self.sendcreditsList.myScrolledList.clear()
-        for otherEmpireID, amount in self.game.myEmpire['creditsInLieu'].iteritems():
+        for otherEmpireID, amount in self.game.myEmpire['creditsInLieu'].items():
             desc = '%d CREDITS send to: %s' % (amount, self.game.allEmpires[otherEmpireID]['name'])
             self.sendcreditsList.myScrolledList.addItem(text=desc,
                                                         extraArgs=otherEmpireID)
@@ -455,13 +455,13 @@ class ModeMap(mode.Mode):
     def swapShipCaptains(self, shipTwoID, index, button):
         """Ship Selected for Captain Swap"""
         shipOneID = self.selectedShipID
-        if (shipOneID not in self.game.myShips.keys() or
-            shipTwoID not in self.game.myShips.keys()):
+        if (shipOneID not in list(self.game.myShips.keys()) or
+            shipTwoID not in list(self.game.myShips.keys())):
             self.modeMsgBox('Invalid Ships Chosen for captain swap')
             return
         try:
             serverResult = self.game.server.swapCaptains(self.game.authKey, shipOneID, shipTwoID)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             elif serverResult == 1:
                 myShipOneDict = self.game.myShips[shipOneID]
@@ -479,7 +479,7 @@ class ModeMap(mode.Mode):
         try:
             systemID = self.game.myShips[shipList[0]]['fromSystem']
             serverResult = self.game.server.sortAllCaptains(self.game.authKey, systemID, shipList)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.refreshShipCaptains(serverResult)
@@ -489,7 +489,7 @@ class ModeMap(mode.Mode):
     
     def refreshShipCaptains(self, serverResults):
         """The Server has re-sorted Ship Captains, transfer this to the client"""
-        for shipID, captainID in serverResults.iteritems():
+        for shipID, captainID in serverResults.items():
             myShipDict = self.game.myShips[shipID]
             myShipDict['captainID'] = captainID
             self.modeMsgBox('%s captain is <%s>%s' % (myShipDict['name'], self.game.myCaptains[captainID]['rank'], self.game.myCaptains[captainID]['name']))
@@ -589,7 +589,7 @@ class ModeMap(mode.Mode):
         """Which Ships can swap captains with selectedShipID"""
         myShip = self.game.myShips[self.selectedShipID]
         list = []
-        for id, myShipDict in self.game.myShips.iteritems():
+        for id, myShipDict in self.game.myShips.items():
             if (myShipDict['fromSystem'] == myShip['fromSystem'] and
                 myShipDict['toSystem'] == myShip['toSystem'] and
                 id != self.selectedShipID):
@@ -942,7 +942,7 @@ class ModeMap(mode.Mode):
                 self.modeMsgBox('Ships Warped to %s' % self.selectedSystem.textName.text)
                 self.playSound('warp')
                 self.updateWarpedShips()
-            elif type(serverResult) == types.StringType:
+            elif type(serverResult) == str:
                 self.modeMsgBox(serverResult)
         except:
             self.modeMsgBox('moveShips->Connection to Server Lost')
@@ -988,7 +988,7 @@ class ModeMap(mode.Mode):
                 
     def addToWarpedArmada(self, systemID, shipList):
         """Add ships to warpedarmada"""
-        if systemID not in self.game.warpedArmadas.keys():
+        if systemID not in list(self.game.warpedArmadas.keys()):
             self.game.warpedArmadas[systemID] = shipList
             self.createWarpedArmada(systemID)
         else:
@@ -1003,7 +1003,7 @@ class ModeMap(mode.Mode):
                 self.modeMsgBox('Cancel Ship Warp')
                 self.playSound('cancelwarp')
                 self.updateCancelWarpedShips()
-            elif type(serverResult) == types.StringType:
+            elif type(serverResult) == str:
                 self.modeMsgBox(serverResult)
         except:
             self.modeMsgBox('cancelMoveShips->Connection to Server Lost')
@@ -1038,7 +1038,7 @@ class ModeMap(mode.Mode):
         
     def addToMyArmada(self, systemID, shipID):
         """Add ships back to myArmada"""
-        if systemID not in self.game.myArmadas.keys():
+        if systemID not in list(self.game.myArmadas.keys()):
             self.game.myArmadas[systemID] = [shipID]
             self.createMyArmada(systemID)
         else:
@@ -1353,7 +1353,7 @@ class ModeMap(mode.Mode):
                 self.modeMsgBox('Regiments Warped to %s' % self.selectedSystem.textName.text)
                 self.playSound('warp')
                 self.updateWarpedReg()
-            elif type(serverResult) == types.StringType:
+            elif type(serverResult) == str:
                 self.modeMsgBox(serverResult)
         except:
             self.modeMsgBox('moveReg->Connection to Server Lost')
@@ -1388,7 +1388,7 @@ class ModeMap(mode.Mode):
         
     def addToWarpedArmy(self, systemID, regList):
         """Add regiments to warpedarmy"""
-        if systemID not in self.game.warpedArmies.keys():
+        if systemID not in list(self.game.warpedArmies.keys()):
             self.game.warpedArmies[systemID] = regList
             self.createWarpedArmy(systemID)
         else:
@@ -1403,7 +1403,7 @@ class ModeMap(mode.Mode):
                 self.modeMsgBox('Cancel Regiment Warp')
                 self.playSound('cancelwarp')
                 self.updateCancelWarpedReg()
-            elif type(serverResult) == types.StringType:
+            elif type(serverResult) == str:
                 self.modeMsgBox(serverResult)
         except:
             self.modeMsgBox('cancelMoveReg->Connection to Server Lost')
@@ -1441,36 +1441,36 @@ class ModeMap(mode.Mode):
         for systemID in systemList:
             mySystemGui = self.systems[systemID]
             mySystemGui.setMyPositions()
-            for id in self.myArmadas.keys():
+            for id in list(self.myArmadas.keys()):
                 if id == systemID:
                     self.myArmadas[id].setMyPosition()
                     self.myArmadas[id].setPos()
-            for id in self.myArmies.keys():
+            for id in list(self.myArmies.keys()):
                 if id == systemID:
                     self.myArmies[id].setMyPosition()
                     self.myArmies[id].setPos()
-            for id in self.warpedArmadas.keys():
+            for id in list(self.warpedArmadas.keys()):
                 if id == systemID:
                     self.warpedArmadas[id].setMyPosition()
                     self.warpedArmadas[id].setPos()
-            for id in self.warpedArmies.keys():
+            for id in list(self.warpedArmies.keys()):
                 if id == systemID:
                     self.warpedArmies[id].setMyPosition()
                     self.warpedArmies[id].setPos()
-            for key in self.otherArmadas.keys():
-                (id, empireID) = string.split(key, '-')
+            for key in list(self.otherArmadas.keys()):
+                (id, empireID) = key.split('-')
                 if id == systemID:
                     self.otherArmadas[key].setMyPosition()
                     self.otherArmadas[key].setPos()
-            for key in self.otherArmies.keys():
-                (id, empireID) = string.split(key, '-')
+            for key in list(self.otherArmies.keys()):
+                (id, empireID) = key.split('-')
                 if id == systemID:
                     self.otherArmies[key].setMyPosition()
                     self.otherArmies[key].setPos()
         
     def addToMyArmy(self, systemID, regID):
         """Add regiments back to myArmy"""
-        if systemID not in self.game.myArmies.keys():
+        if systemID not in list(self.game.myArmies.keys()):
             self.game.myArmies[systemID] = [regID]
             self.createMyArmy(systemID)
         else:
@@ -1562,7 +1562,7 @@ class ModeMap(mode.Mode):
         
     def refreshSystemAfterTradeRoute(self, tradeRouteID, refreshToSystem):
         """Refresh Systems after trade route changes"""
-        (fromSystemID, toSystemID, type) = string.split(tradeRouteID, '-')
+        (fromSystemID, toSystemID, type) = tradeRouteID.split('-')
         self.getSystemUpdate(['AL','EC','IA','usedWGC'], fromSystemID)
         self.refreshSystem(fromSystemID)
         if refreshToSystem:
@@ -1631,7 +1631,7 @@ class ModeMap(mode.Mode):
         """Ask the Server for an updated Trade Route"""
         try:
             serverResult = self.game.server.getTradeRoutes(self.game.authKey, tradeRouteID)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.game.tradeRoutes[tradeRouteID] = serverResult[tradeRouteID]
@@ -1650,7 +1650,7 @@ class ModeMap(mode.Mode):
     def createTradeRoutes(self):
         """Create the Trade Route Sims"""
         self.removeTradeRoutes()
-        for tradeRouteID, tradeRouteDict in self.game.tradeRoutes.iteritems():
+        for tradeRouteID, tradeRouteDict in self.game.tradeRoutes.items():
             fromSystemDict = self.game.allSystems[tradeRouteDict['fromSystem']]
             toSystemDict = self.game.allSystems[tradeRouteDict['toSystem']]
             
@@ -1671,7 +1671,7 @@ class ModeMap(mode.Mode):
     
     def createMyArmadas(self):
         """Create my Armada Sims"""
-        for systemID in self.game.myArmadas.keys():
+        for systemID in list(self.game.myArmadas.keys()):
             self.createMyArmada(systemID)
 
     def createMyArmada(self, systemID):
@@ -1683,7 +1683,7 @@ class ModeMap(mode.Mode):
             
     def createOtherArmadas(self):
         """Create other Armada Sims"""
-        for systemID, empireList in self.game.otherArmadas.iteritems():
+        for systemID, empireList in self.game.otherArmadas.items():
             for empireID in empireList:
                 otherArmada = armada.OtherArmada(self.guiMediaPath, self, systemID, empireID)
                 self.otherArmadas[otherArmada.id] = otherArmada
@@ -1692,7 +1692,7 @@ class ModeMap(mode.Mode):
     
     def createWarpedArmadas(self):
         """Create warped Armada Sims"""
-        for systemID in self.game.warpedArmadas.keys():
+        for systemID in list(self.game.warpedArmadas.keys()):
             self.createWarpedArmada(systemID)
     
     def createWarpedArmada(self, systemID):
@@ -1704,7 +1704,7 @@ class ModeMap(mode.Mode):
         
     def createMyArmies(self):
         """Create my Army Sims"""
-        for systemID in self.game.myArmies.keys():
+        for systemID in list(self.game.myArmies.keys()):
             self.createMyArmy(systemID)
 
     def createMyArmy(self, systemID):
@@ -1716,7 +1716,7 @@ class ModeMap(mode.Mode):
             
     def createOtherArmies(self):
         """Create other Army Sims"""
-        for systemID, empireList in self.game.otherArmies.iteritems():
+        for systemID, empireList in self.game.otherArmies.items():
             for empireID in empireList:
                 otherArmy = army.OtherArmy(self.guiMediaPath, self, systemID, empireID)
                 self.otherArmies[otherArmy.id] = otherArmy
@@ -1725,7 +1725,7 @@ class ModeMap(mode.Mode):
     
     def createWarpedArmies(self):
         """Create warped Army Sims"""
-        for systemID in self.game.warpedArmies.keys():
+        for systemID in list(self.game.warpedArmies.keys()):
             self.createWarpedArmy(systemID)
     
     def createWarpedArmy(self, systemID):
@@ -1738,14 +1738,14 @@ class ModeMap(mode.Mode):
     def checkForTradeRoute(self, fromSystemID, toSystemID):
         """Check if there is an existing trade route between systems"""
         key = '%s-%s-' % (fromSystemID, toSystemID)
-        for traderouteID in self.traderoutes.keys():
+        for traderouteID in list(self.traderoutes.keys()):
             if traderouteID[:-3] == key:
                 return 2
         return 1
             
     def removeTradeRoutes(self):
         """Remove the Trade Route Sims"""
-        for id, tradeRouteSim in self.traderoutes.iteritems():
+        for id, tradeRouteSim in self.traderoutes.items():
             tradeRouteSim.destroy()
         self.traderoutes = {}
         
@@ -1827,7 +1827,7 @@ class ModeMap(mode.Mode):
         """Modify an Add Ship Request to the Server"""
         try:
             serverResult = self.game.server.modifyShipOrder(self.game.authKey, orderID, amount)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.modeMsgBox('Modify Ship Order Request Sent Successfully')
@@ -1840,7 +1840,7 @@ class ModeMap(mode.Mode):
         """Ask the Server for an updated Industry Orders list"""
         try:
             serverResult = self.game.server.getEmpireOrders(self.game.authKey, orderType)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.game.myEmpire[orderType] = serverResult
@@ -1864,7 +1864,7 @@ class ModeMap(mode.Mode):
         """Modify an Add Regiment Request to the Server"""
         try:
             serverResult = self.game.server.modifyRegimentOrder(self.game.authKey, orderID, amount)
-            if type(serverResult) == types.StringType:
+            if type(serverResult) == str:
                 self.modeMsgBox(serverResult)
             else:
                 self.modeMsgBox('Modify Regiment Order Request Sent Successfully')
@@ -2040,7 +2040,7 @@ class ModeMap(mode.Mode):
         """Submit a Market Order to Server"""
         try:
             serverResult = self.game.server.addMarketOrder(self.game.authKey, orderDict)
-            if type(serverResult) != types.DictionaryType:
+            if type(serverResult) != dict:
                 self.modeMsgBox(serverResult)
                 return
             self.modeMsgBox('Submit Market Order Request Sent Successfully')

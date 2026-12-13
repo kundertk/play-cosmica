@@ -8,7 +8,7 @@
 import string
 
 from anw.func import root, funcs
-import statistics
+from . import statistics
 
 class Empire(root.Root):
     """A Empire object represents a Player or AI Controlled Empire."""
@@ -39,7 +39,7 @@ class Empire(root.Root):
         """Set the in-simulation battle values"""
         # check if this is first time
         if self.maxBV == 0.0:
-            for shipID, myShip in self.myGalaxy.ships.iteritems():
+            for shipID, myShip in self.myGalaxy.ships.items():
                 if myShip.empireID == self.id:
                     (BV,CR,AL,EC,IA) = myShip.getMyValue()
                     self.maxBV += BV

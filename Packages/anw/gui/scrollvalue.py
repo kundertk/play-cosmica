@@ -10,7 +10,7 @@ import string
 
 import direct.directbase.DirectStart
 from panda3d.core import TextNode
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.func import globals, funcs
 from anw.gui import textonscreen   
 

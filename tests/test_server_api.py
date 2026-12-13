@@ -14,7 +14,7 @@ import pytest
 
 from anw.func import funcs, globals as game_globals
 from anw.server import anwserver
-from helpers import to_text
+from helpers import to_text, ready_tech
 
 
 @pytest.fixture
@@ -89,7 +89,10 @@ class TestLogin(object):
 
     def test_login_error_is_always_xml_rpc_serializable(self, server):
         # the old code returned a tuple holding a traceback object, which XML-RPC cannot send
-        import xmlrpclib
+        try:
+            import xmlrpc.client as xmlrpclib
+        except ImportError:      # Python 2
+            import xmlrpclib
         for bad in (login_key(empire_id='99'), login_key(galaxy_name='NOPE'), login_key(version='0.0')):
             xmlrpclib.dumps((server.xmlrpc_login(bad),))
 
@@ -278,14 +281,15 @@ class TestOrders(object):
 
     def test_tech_order(self, server, client, galaxy):
         key, _ = client
-        order = {'type': '110', 'value': 100, 'round': 6}
+        tech = ready_tech(galaxy.empires['1'])
+        order = {'type': tech.id, 'value': 100, 'round': 6}
         assert server.xmlrpc_addTechOrder(key, order) == 1
         assert galaxy.empires['1'].rpAvail == 50
-        assert '110-6' in galaxy.empires['1'].techOrders
+        assert '%s-6' % tech.id in galaxy.empires['1'].techOrders
 
-    def test_tech_order_too_expensive(self, server, client):
+    def test_tech_order_too_expensive(self, server, client, galaxy):
         key, _ = client
-        order = {'type': '110', 'value': 1000, 'round': 6}
+        order = {'type': ready_tech(galaxy.empires['1']).id, 'value': 1000, 'round': 6}
         assert server.xmlrpc_addTechOrder(key, order).startswith('You do not have enough research points')
 
     def test_trade_route_round_trip(self, server, client, galaxy):

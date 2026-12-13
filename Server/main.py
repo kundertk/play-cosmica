@@ -14,9 +14,9 @@ from anw.server import anwserver
 from anw.util.Injection import Services
 from twisted.internet import reactor, task
 from twisted.web import xmlrpc, server
-import ConfigParser
+import configparser
 import datetime
-import hashlib
+import secrets
 import logging
 import os
 import random
@@ -26,7 +26,7 @@ import string
 import sys
 import time
 import types
-import xmlrpclib
+import xmlrpc.client
 
 defaultprofilepath = os.path.expanduser(os.path.join("~", ".anw", "server.config")) 
 
@@ -57,15 +57,19 @@ def logVersion():
     logging.info("Server version: " + globals.currentVersion + globals.currentVersionTag)
 
 def writeLocalAuthFile(port, database):
-    """ this is currently only supported when running a single game on a server """
-    path = os.path.join(os.path.expanduser("~"), ".anw", database + ".info")
-    f = open(path, "wb")
-    key = hashlib.sha1(str(random.random())).hexdigest()
+    """ this is currently only supported when running a single game on a server.
+    Writes a random admin key (used by Server/tools/admin.py) to ~/.anw/<database>.info,
+    readable only by the current user."""
+    directory = os.path.join(os.path.expanduser("~"), ".anw")
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, database + ".info")
+    key = secrets.token_hex(20)
     globals.adminaccess = key
-    f.write("key=" + key + "\n")
-    f.write("port=" + str(port) + "\n")
-    f.write("pid=" + str(os.getpid()) + "\n")
-    f.close()
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write("key=" + key + "\n")
+        f.write("port=" + str(port) + "\n")
+        f.write("pid=" + str(os.getpid()) + "\n")
 
 def setupLogging():
     logging.basicConfig(format='%(asctime)s %(levelname)s %(message)s', level=logging.INFO)
@@ -79,7 +83,7 @@ def loadConfigFromProfile(profile="server", configSection="CosmicaServer"):
     """
 
     if os.path.isfile(profile):
-        print "found file", profile, "using it as config.  If you intended to use a profile make sure the name doesn't match a relative path"
+        print("found file", profile, "using it as config.  If you intended to use a profile make sure the name doesn't match a relative path")
         profilepath = profile
     else:
         if not profile.endswith(".config"):
@@ -92,7 +96,7 @@ def loadConfigFromProfile(profile="server", configSection="CosmicaServer"):
         #logHelp(profilepath=profilepath)
         #sys.exit()
 
-    parser = ConfigParser.RawConfigParser()
+    parser = configparser.RawConfigParser()
     parser.read(profilepath)
     try:
         serveruser = parser.get(configSection, "serveruser")
@@ -126,15 +130,15 @@ def SIGINT_CustomEventHandler(num, frame):
     """Received a Interrupt signal. Shut down and exit.
     If the reactor is stopped, the database will be saved automatically
     """
-    print "Recieved signal - INTERRUPT"
-    print "Saving and shutting down ...."
+    print("Recieved signal - INTERRUPT")
+    print("Saving and shutting down ....")
     reactor.stop()
     
     
 def SIGHUP_CustomEventHandler(num, frame):
     """Received a HUP signal. Save all galaxies."""
-    print "Recieved signal - HUP"
-    print "saving"
+    print("Recieved signal - HUP")
+    print("saving")
     reactor.callInThread(anwserver.saveAllGalaxies, app)
 
 if __name__ == '__main__':
@@ -152,7 +156,7 @@ if __name__ == '__main__':
                                        ])
     (options, args) = parser.parse_args()
     
-    print"opts:", options.psyco, options.database, options.port, options.testemail, options.singleplayer
+    print("opts:", options.psyco, options.database, options.port, options.testemail, options.singleplayer)
 
     psyco = int(options.psyco)
     database = options.database
@@ -165,7 +169,7 @@ if __name__ == '__main__':
         try:
             import psyco
             psyco.full()
-            print "psyco loaded"
+            print("psyco loaded")
         except ImportError:
             pass
     

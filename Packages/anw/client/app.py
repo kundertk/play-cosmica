@@ -8,7 +8,7 @@
 import os
 import sys
 
-from game import COSMICAGame
+from .game import COSMICAGame
 
 class Application(object):
     """set the basic app parameters, startup a client game, main Panda3d World Class"""

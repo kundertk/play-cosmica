@@ -49,7 +49,8 @@ class WeaponData(datatype.DataType):
                             ('Anti-Missle','AMS'),
                             ('Requires Ammo','ammo')]:
             value = getattr(self,attr)
-            if value > 0 and value != '':
+            # numbers must be positive; text values are shown when not empty (Python 2 compared text > 0 as True)
+            if value != '' and (not isinstance(value, (int, float)) or value > 0):
                 if value == 1:
                     value = 'yes'
                 s = s + '\n%s=%s' % (desc, value)

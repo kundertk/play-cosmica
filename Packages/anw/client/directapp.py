@@ -19,7 +19,7 @@ from panda3d.core import Point2, Point3, Vec3, Vec4, BitMask32
 from panda3d.core import Shader, ColorBlendAttrib
 from panda3d.core import PandaNode, NodePath, Mat4
 from direct.interval.SoundInterval import SoundInterval
-from app import Application
+from .app import Application
     
 class DirectApplication(Application, DirectObject):    
     """A Direct Application includes the Panda Engine Code"""

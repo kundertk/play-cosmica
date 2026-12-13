@@ -49,14 +49,14 @@ class GenerateGalaxy(object):
             globals.serverMode = 1
             # special setup where map is zoomed ahead 5 turns with AI doing the moves
             oldAI = {}
-            for empireID, myEmpire in self.myGalaxy.empires.iteritems():
+            for empireID, myEmpire in self.myGalaxy.empires.items():
                 oldAI[empireID] = myEmpire.ai
                 myEmpire.ai = 1
             i = 0
             while i < 4:
                 self.myGalaxy.endRound(doAITurn=1)
                 i += 1
-            for empireID, myEmpire in self.myGalaxy.empires.iteritems():
+            for empireID, myEmpire in self.myGalaxy.empires.items():
                 myEmpire.ai = oldAI[empireID]
             self.myGalaxy.endRound(doAITurn=1)
             globals.serverMode = serverMode
@@ -100,7 +100,7 @@ class GenerateGalaxy(object):
         myDict = {"__builtins__":None,
                   "range" : range
                   }
-        execfile(templateFilePath, myDict)
+        exec(compile(open(templateFilePath, "rb").read(), templateFilePath, 'exec'), myDict)
         self.myGalaxy.__dict__.update(myDict)
     
     def genEmpires(self, playerList=[]):
@@ -112,28 +112,28 @@ class GenerateGalaxy(object):
                 self.genEmpire(i, playerList.pop(0), singleplayer=1)
         else:
             self.genEmpire(0)
-            s = range(1,8)
+            s = list(range(1,8))
             random.shuffle(s)
             ai = []
             
             for i in range(1,self.myGalaxy.numEmpires):
                 email = playerList.pop(0)
                 if email == 'ai':
-                    while s <> []:
+                    while s != []:
                         myID = str(s.pop(0))
-                        if myID not in self.playerGenData.keys() and myID not in ai:
+                        if myID not in list(self.playerGenData.keys()) and myID not in ai:
                             empireID = myID
                             ai.append(myID)
                             break
                 else:
-                    for empireID, playerGenData in self.playerGenData.iteritems():
+                    for empireID, playerGenData in self.playerGenData.items():
                         if playerGenData['email'] == email:
                             break
                         
                 randomEmpires[str(i)] = int(empireID)
                 self.genEmpire(int(empireID), email, singleplayer=0)               
                 
-        for empireid, myEmpire in self.myGalaxy.empires.iteritems():
+        for empireid, myEmpire in self.myGalaxy.empires.items():
             myEmpire.setInitialDiplomacy()
     
     def insertAIPlayers(self, playerList):
@@ -196,36 +196,36 @@ class GenerateGalaxy(object):
     def genDesigns(self):
         """Create Ship and Drone Designs for Empires"""
         self.setTemplateData('shipDesigns.data')
-        for empireID, myEmpire in self.myGalaxy.empires.iteritems():
+        for empireID, myEmpire in self.myGalaxy.empires.items():
             self.genDroneDesign(myEmpire)
             self.genShipDesign(myEmpire)
     
     def genDroneDesign(self, myEmpire):
         """Generate Drone Design for Empire"""
-        droneIDs = funcs.sortStringList(self.myGalaxy.droneDesigns.keys())
+        droneIDs = funcs.sortStringList(list(self.myGalaxy.droneDesigns.keys()))
         for key in droneIDs:
             droneDesignDict = self.myGalaxy.droneDesigns[key]
             myEmpire.genDroneDesign(droneDesignDict['name'], droneDesignDict['hull'], droneDesignDict['compDict'], droneDesignDict['weapDict'], 1)
     
     def genShipDesign(self, myEmpire):
         """Generate Drone Design for Empire"""
-        shipIDs = funcs.sortStringList(self.myGalaxy.shipDesigns.keys())
+        shipIDs = funcs.sortStringList(list(self.myGalaxy.shipDesigns.keys()))
         for key in shipIDs:
             shipDesignDict = self.myGalaxy.shipDesigns[key]
             myEmpire.genShipDesign(shipDesignDict['name'], shipDesignDict['hull'], shipDesignDict['compDict'], shipDesignDict['weapDict'], 1)
-        for key, shipDesign in myEmpire.shipDesigns.iteritems():
+        for key, shipDesign in myEmpire.shipDesigns.items():
             if 'Marine Transport' in shipDesign.name:
                 shipDesign.obsolete = 1
     
     def genNeutralShips(self):
         """Build the default Neutral Ships that will protect Neutral Systems"""
-        for systemID, self.currentSystem in self.myGalaxy.systems.iteritems():
+        for systemID, self.currentSystem in self.myGalaxy.systems.items():
             if self.currentSystem.myEmpireID == '0':
                 self.genNeutralShipsAtSystem()
 
     def genNeutralShipsAtSystem(self):
         """Build the Neutral Ships based on city number"""
-        num = (self.currentSystem.cities/5) * 3
+        num = (self.currentSystem.cities//5) * 3
         for i in range(num):
             shipDesignID = random.choice(self.myGalaxy.neutralShips[self.currentSystem.cities])
             self.genNeutralShipAtSystem(shipDesignID)
@@ -331,7 +331,7 @@ class GenerateSystems(object):
         mySystem = system.System(d)
         mySystem.setMyEmpire(self.myGalaxy.empires[self.empireID])
         mySystem.setMyGalaxy(self.myGalaxy)
-        mySystem.setMyIndustry(self.myGalaxy.industrydata.keys())
+        mySystem.setMyIndustry(list(self.myGalaxy.industrydata.keys()))
         self.numSystems += 1
         self.x += 1
     
@@ -352,7 +352,7 @@ class GenerateTech(object):
     
     def setTechData(self):
         """Read the tech.csv file"""
-        self.techData = open(self.dataPath + 'tech.csv').readlines()
+        self.techData = open(self.dataPath + 'tech.csv', encoding='utf-8').readlines()
     
     def setTechTree(self):
         """Populate the Tech Tree from techData"""
@@ -363,7 +363,7 @@ class GenerateTech(object):
         """Go through each line and parse the information"""
         try:
             (id,name,x,y,complete,preTechs,preTechNum,requiredPoints,
-            currentPoints,techAge,description) = string.split(line, '|')
+            currentPoints,techAge,description) = line.split('|')
             d = {'id':id, 'name':name, 'x':x, 'y':y, 'complete':complete, 'preTechs':preTechs,
                 'preTechNum':preTechNum, 'requiredPoints':requiredPoints, 'currentPoints':currentPoints,
                 'techAge':techAge, 'description':description[:-1]}
@@ -415,7 +415,7 @@ class GenerateDataTypes(object):
     def openCSVFile(self):
         """Open the CSV file and return reader object for parsing"""
         filePath = self.dataPath + self.dataName + '.csv'
-        return csv.reader(open(filePath, 'rb'))
+        return csv.reader(open(filePath, newline='', encoding='utf-8'))
     
     def parseCSVRow(self, row):
         """Go through each row of csv file"""
@@ -469,7 +469,7 @@ class GenerateDefaults(object):
     
     def genDefaultIndustry(self):
         """Generate the default industry that each empire starts with"""
-        for self.currentEmpireID, myEmpire in self.myGalaxy.empires.iteritems():
+        for self.currentEmpireID, myEmpire in self.myGalaxy.empires.items():
             if self.currentEmpireID == '0':
                 self.genNeutralIndustry()
             else:
@@ -478,14 +478,14 @@ class GenerateDefaults(object):
     
     def genPlayerIndustry(self, myCaptialSystem):
         """Generate the default industry on Captial System"""
-        for key, num in self.myGalaxy.defaultIndustry.iteritems():
+        for key, num in self.myGalaxy.defaultIndustry.items():
             myCaptialSystem.myIndustry[key] = num
         
     def genNeutralIndustry(self):
         """Build the default neutral industry"""
-        for systemID, mySystem in self.myGalaxy.systems.iteritems():
+        for systemID, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.currentEmpireID:
-                num = mySystem.cities/5
+                num = mySystem.cities//5
                 while num > 0:
                     mySystem.addIndustry(1,self.getMilitaIndustryType(mySystem.cities))
                     mySystem.citiesUsed += 2

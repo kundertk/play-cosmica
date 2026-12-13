@@ -6,7 +6,7 @@
 # This uses scroll mouse up/down or plus and minus buttons to modify the
 # system resource selling orders for the galactic market
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import valuebar, textonscreen
 from anw.func import globals
 

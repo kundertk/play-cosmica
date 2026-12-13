@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to choose from various market choices
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import systemresources
 import string
 
@@ -55,7 +55,7 @@ class SystemMarketMenu(RootButton):
         self.disableButton('selectall')
         for res in ['AL','EC','IA']:
             if system[res] == 0:
-                self.disableButton('sell%s' % string.lower(res))
+                self.disableButton('sell%s' % res.lower())
             else:
                 self.enableButton('selectall')
             

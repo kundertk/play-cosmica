@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to choose a military installation sub selection of choices
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class MIMenu(RootButton):
     """The Military Installation Menu Gui"""

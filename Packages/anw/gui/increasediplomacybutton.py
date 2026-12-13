@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # Allows user to increase diplomacy with another user
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 
 class IncreaseDiplomacyButton(RootButton):
     """The Increase Diplomacy Button"""

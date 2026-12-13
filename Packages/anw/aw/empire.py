@@ -8,13 +8,13 @@
 import ast
 import string
 import types
-import order
-import mail
+from . import order
+from . import mail
 import locale
 from anw.func import root, funcs, globals
 from anw.war import shipdesign, dronedesign
 from anw.aw import diplomacy
-import empirestat
+from . import empirestat
 
 class Empire(root.Root):
     """A Empire object represents a Player or AI Controlled Empire."""
@@ -88,7 +88,7 @@ class Empire(root.Root):
     def setupAIShipDesigns(self):
         """AI requires a preset number of ship designs to build its ships"""
         existingNames = []
-        for designID, myShipDesign in self.shipDesigns.iteritems():
+        for designID, myShipDesign in self.shipDesigns.items():
             if myShipDesign.obsolete == 0:
                 existingNames.append(myShipDesign.name)
         for (name, hullID, compDict, weapDict) in self.myAIPlayer.myShipDesigns:
@@ -98,7 +98,7 @@ class Empire(root.Root):
     def setupAIDroneDesigns(self):
         """AI requires a preset number of drone designs to build its ships"""
         existingNames = []
-        for designID, myDroneDesign in self.droneDesigns.iteritems():
+        for designID, myDroneDesign in self.droneDesigns.items():
             if myDroneDesign.obsolete == 0:
                 existingNames.append(myDroneDesign.name)
         for (name, hullID, compDict, weapDict) in self.myAIPlayer.myDroneDesigns:
@@ -134,7 +134,7 @@ class Empire(root.Root):
         """Return the city taxes minus the city dole costs for cities not working"""
         cities = 0
         citiesUsed = 0
-        for systemID, mySystem in self.myGalaxy.systems.iteritems():
+        for systemID, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.id:
                 cities += mySystem.cities
                 citiesUsed += mySystem.citiesUsed
@@ -144,7 +144,7 @@ class Empire(root.Root):
     def getCRCostOfShips(self):
         """Get the maintenance cost of ships in fleet per round"""
         cost = 0.0
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.empireID == self.id:
                 cost += (myShip.myShipHull.mass/globals.shipUpkeep)
                 
@@ -154,7 +154,7 @@ class Empire(root.Root):
     def getCRCostOfMarines(self):
         """Return the upkeep cost of marines"""
         regNum = 0
-        for regID, myReg in self.myGalaxy.regiments.iteritems():
+        for regID, myReg in self.myGalaxy.regiments.items():
             if myReg.empireID == self.id:
                 regNum += 1
         
@@ -182,11 +182,11 @@ class Empire(root.Root):
 
             # check if any ongoing research was forgotten
             ongoingTechList = []
-            for techID, myTech in self.techTree.iteritems():
+            for techID, myTech in self.techTree.items():
                 if myTech.complete == 0 and myTech.currentPoints > 0:
                     ongoingTechList.append(techID)
-            for orderID, myOrder in self.techOrders.iteritems():
-                (id, round) = string.split(orderID, '-')
+            for orderID, myOrder in self.techOrders.items():
+                (id, round) = orderID.split('-')
                 if int(round) == self.myGalaxy.currentRound and id in ongoingTechList:
                     ongoingTechList.remove(id)
             for id in ongoingTechList:
@@ -199,13 +199,13 @@ class Empire(root.Root):
             text = 'SCANNING INDUSTRY:\n======================================\n\n'
             militaryinstallations = 0
             shipyards = 0
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if mySystem.myEmpireID == self.id:
                     # check for systems that have built factories that cannot add value
                     factoryAL = 0
                     factoryEC = 0
                     factoryIA = 0
-                    for key, myIndustryNum in mySystem.myIndustry.iteritems():
+                    for key, myIndustryNum in mySystem.myIndustry.items():
                         if myIndustryNum > 0:
                             if self.myGalaxy.industrydata[key].abr[1:] == 'AF':
                                 factoryAL = 1
@@ -222,7 +222,7 @@ class Empire(root.Root):
             
                     # check if any industry could be updated with latest research, also check for war infrastructure
                     upgrade = 0
-                    for key, myIndustryNum in mySystem.myIndustry.iteritems():
+                    for key, myIndustryNum in mySystem.myIndustry.items():
                         if myIndustryNum > 0:
                             if self.myGalaxy.industrydata[key].abr[:1] in ['B','A']:
                                 if self.techTree[self.myGalaxy.industrydata[str(int(key)+1)].techReq].complete == 1:
@@ -257,14 +257,14 @@ class Empire(root.Root):
         """Take the current industry orders for current round and build industry on systems"""
         try:
             resultList = []
-            for indOrderID, myOrder in self.industryOrders.iteritems():
+            for indOrderID, myOrder in self.industryOrders.items():
                 if myOrder.round == self.myGalaxy.currentRound:
                     result = 'empire->buildIndustry: Order Type not recognized'
                     mySystem = self.myGalaxy.systems[myOrder.system]
                     if myOrder.type == 'Add City':
                         result = mySystem.addCity(myOrder.value)
                     elif myOrder.type == 'Add Industry':
-                        (amount, indType) = string.split(myOrder.value, '-')
+                        (amount, indType) = myOrder.value.split('-')
                         amount = int(amount)
                         result = mySystem.addIndustry(amount, indType)
                     elif myOrder.type == 'Remove Industry':
@@ -272,12 +272,12 @@ class Empire(root.Root):
                     elif myOrder.type == 'Upgrade Industry':
                         result = mySystem.upgradeIndustry(myOrder.value)
                     elif myOrder.type == 'Add Ship':
-                        (amount, shipType) = string.split(myOrder.value, '-')
+                        (amount, shipType) = myOrder.value.split('-')
                         amount = int(amount)
                         myShip = mySystem.addShip(amount, self.id, shipType)
                         result = 'ADDED %d %s ON:%s' % (amount, myShip.myDesign.name, mySystem.name)
                     elif myOrder.type == 'Add Regiment':
-                        (amount, regimentType) = string.split(myOrder.value, '-')
+                        (amount, regimentType) = myOrder.value.split('-')
                         amount = int(amount)
                         result = mySystem.addRegiment(amount, self.id, regimentType)
                     elif myOrder.type == 'Restore Regiment':
@@ -287,7 +287,7 @@ class Empire(root.Root):
                     elif myOrder.type == 'Repair Starship':
                         result = mySystem.repairStarship(myOrder.value)
                     elif myOrder.type == 'Upgrade Starship':
-                        (shipID, newDesignID) = string.split(myOrder.value, '-')
+                        (shipID, newDesignID) = myOrder.value.split('-')
                         result = mySystem.upgradeStarship(shipID, newDesignID)
                         
                     # append result
@@ -312,7 +312,7 @@ class Empire(root.Root):
             # get tech orders for current round
             techOrderDict = self.getMyOrdersByRound('techOrders')
             i = 0
-            for id, dtechOrder in techOrderDict.iteritems():
+            for id, dtechOrder in techOrderDict.items():
                 techID = dtechOrder['type']
                 techAmount = int(dtechOrder['value'])
                 myTech = self.techTree[techID]
@@ -358,12 +358,12 @@ class Empire(root.Root):
                 result = mySystem.refundAddCity()
             elif myOrder.type == 'Add Ship':
                 # return resources
-                (amount, shipType) = string.split(myOrder.value, '-')
+                (amount, shipType) = myOrder.value.split('-')
                 amount = int(amount)
                 result = mySystem.refundAddShip(amount, shipType)
             elif myOrder.type == 'Add Regiment':
                 # return resources
-                (amount, regimentType) = string.split(myOrder.value, '-')
+                (amount, regimentType) = myOrder.value.split('-')
                 amount = int(amount)
                 result = mySystem.refundAddRegiment(amount, regimentType)
             elif myOrder.type == 'Restore Regiment':
@@ -373,7 +373,7 @@ class Empire(root.Root):
             elif myOrder.type == 'Repair Starship':
                 result = mySystem.refundRepairStarship(myOrder.value)
             elif myOrder.type == 'Upgrade Starship':
-                (shipID, newDesignID) = string.split(myOrder.value, '-')
+                (shipID, newDesignID) = myOrder.value.split('-')
                 result = mySystem.refundUpgradeStarship(shipID, newDesignID)
             # remove order
             del self.industryOrders[indOrderID]
@@ -397,7 +397,7 @@ class Empire(root.Root):
         """Resolve the diplomacy in relation to other empires"""
         try:
             resultList = []
-            for empireID, myDiplomacy in self.diplomacy.iteritems():
+            for empireID, myDiplomacy in self.diplomacy.items():
                 myAllianceNum = self.getEmpireAlliances(self.id)
                 if empireID != '0' and empireID != self.id:
                     otherName = self.myGalaxy.empires[empireID].name
@@ -421,7 +421,7 @@ class Empire(root.Root):
                         # check if war has been declared
                         if newLevel != myDiplomacy.diplomacyID and newLevel == 1:
                             message = '%s and %s have gone to WAR!' % (self.name,otherName)
-                            for id, myEmpire in self.myGalaxy.empires.iteritems():
+                            for id, myEmpire in self.myGalaxy.empires.items():
                                 if id != '0':
                                     myEmpire.genMail({'fromEmpire':myEmpire.id, 'round':self.myGalaxy.currentRound+1,
                                                       'messageType':'general', 'subject':message,
@@ -458,7 +458,7 @@ class Empire(root.Root):
         """Count the number of alliances for empire"""
         myEmpire = self.myGalaxy.empires[empireID]
         count = 0
-        for id, someDiplomacy in myEmpire.diplomacy.iteritems():
+        for id, someDiplomacy in myEmpire.diplomacy.items():
             if globals.diplomacy[someDiplomacy.diplomacyID]['alliance'] == 1:
                 count += 1
         return count
@@ -528,7 +528,7 @@ class Empire(root.Root):
             if result == 1:
                 id = self.getNextID(self.industryOrders)
                 d = {'id':id}
-                for key, value in indOrderDict.iteritems():
+                for key, value in indOrderDict.items():
                     d[key] = value                        
                 myIndOrder = order.IndustryOrder(d)
                 self.industryOrders[id] = myIndOrder
@@ -540,7 +540,7 @@ class Empire(root.Root):
     def genMail(self, mailDict):
         """Generate a new mail message to this Empire:"""
         try:
-            if type(mailDict['body']) == types.StringType:
+            if type(mailDict['body']) == str:
                 body = ast.literal_eval(mailDict['body'])
             else:
                 body = mailDict['body']
@@ -549,7 +549,7 @@ class Empire(root.Root):
             mailDict['body'] = str(body)
             id = self.getNextID(self.mailBox)
             d = {'id':id}
-            for key, value in mailDict.iteritems():
+            for key, value in mailDict.items():
                 d[key] = value
             
             myMail = mail.Mail(d)
@@ -561,7 +561,7 @@ class Empire(root.Root):
     def copyShipDesign(self, name, hullID, compDict, weaponDict):
         """Attempt to copy a StarShip Design based on ship being taken over
         don't copy a design if the exact same design is already in design list"""
-        for designID, myShipDesign in self.shipDesigns.iteritems():
+        for designID, myShipDesign in self.shipDesigns.items():
             if myShipDesign.obsolete == 0:
                 (oldname, oldhullID, oldcompDict, oldweaponDict) = myShipDesign.getMyDesign()
                 if hullID == oldhullID and compDict == oldcompDict and weaponDict == oldweaponDict:
@@ -589,7 +589,7 @@ class Empire(root.Root):
     def copyDroneDesign(self, name, hullID, compDict, weaponDict):
         """Attempt to copy a Drone Design based on Carrier ship being taken over
         don't copy a design if the exact same design is already in design list"""
-        for designID, myDroneDesign in self.droneDesigns.iteritems():
+        for designID, myDroneDesign in self.droneDesigns.items():
             if myDroneDesign.obsolete == 0:
                 (oldname, oldhullID, oldcompDict, oldweaponDict) = myDroneDesign.getMyDesign()
                 if hullID == oldhullID and compDict == oldcompDict and weaponDict == oldweaponDict:
@@ -624,7 +624,7 @@ class Empire(root.Root):
             # add order id to tech order
             id = '%s-%d' % (techOrderDict['type'], techOrderDict['round'])
             d = {'id':id}
-            for key, value in techOrderDict.iteritems():
+            for key, value in techOrderDict.items():
                 d[key] = value
             # validate order can be processed
             result = self.validateTechOrder(d)
@@ -639,7 +639,7 @@ class Empire(root.Root):
     
     def processTechOrder(self, techOrderDict):
         """Process the order, allow adding or removing from existing order"""
-        if techOrderDict['id'] in self.techOrders.keys():
+        if techOrderDict['id'] in list(self.techOrders.keys()):
             myOrder = self.techOrders[techOrderDict['id']]
             myOrder.value = str(ast.literal_eval(myOrder.value) + techOrderDict['value'])
             if myOrder.value == '0':
@@ -656,7 +656,7 @@ class Empire(root.Root):
     def getAllSystemResources(self):
         """Return total Resources currently on all systems owned by Empire"""
         myResources = [0,0,0]
-        for systemID, mySystem in self.myGalaxy.systems.iteritems():
+        for systemID, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.id:
                 (valueAL, valueEC, valueIA) = mySystem.getCurrentIndustryResourceValue()
                 myResources[0] += (valueAL+mySystem.AL)
@@ -668,7 +668,7 @@ class Empire(root.Root):
         """Return total Resources by summing all ships value in resources
         account for ship being damaged"""
         myResources = [0,0,0]
-        for shipID, myShip in self.myGalaxy.ships.iteritems():
+        for shipID, myShip in self.myGalaxy.ships.items():
             if myShip.empireID == self.id:
                 (valueAL, valueEC, valueIA) = myShip.getCurrentResourceValue()
                 myResources[0] += valueAL
@@ -681,7 +681,7 @@ class Empire(root.Root):
         try:
             d = {}
             myMailBoxDict = self.getMyDictInfo('mailBox')
-            for mailID in self.mailBox.keys():
+            for mailID in list(self.mailBox.keys()):
                 if mailID not in listMailID:
                     d[mailID] = myMailBoxDict[mailID]
             return d
@@ -710,8 +710,8 @@ class Empire(root.Root):
     def getMyDiplomacyInfo(self):
         """Return the diplomacy information but keep out other players intents if they are negative"""
         d = self.getMyDictInfo('diplomacy')
-        for empireID, diplomacyDict in d.iteritems():
-            for key, value in diplomacyDict.iteritems():
+        for empireID, diplomacyDict in d.items():
+            for key, value in diplomacyDict.items():
                 if value == 'decrease' and key == 'empireIntent':
                     d[empireID][key] = 'none'
         return d
@@ -721,7 +721,7 @@ class Empire(root.Root):
         base on round number"""
         d = {}
         myDict = getattr(self, dictOrderName)
-        for id, myOrder in myDict.iteritems():
+        for id, myOrder in myDict.items():
             if myOrder.round == self.myGalaxy.currentRound:
                 # return Order
                 d[id] = myOrder.getMyInfoAsDict()
@@ -730,7 +730,7 @@ class Empire(root.Root):
     def getMyResearchedRegiments(self):
         """Return list of regiment id's usable by empire"""
         list = []
-        for id, myRegimentData in self.myGalaxy.regimentdata.iteritems():
+        for id, myRegimentData in self.myGalaxy.regimentdata.items():
             # check if regiment type is researched
             myTech = self.techTree[myRegimentData.techReq]
             if myTech.complete == 1:
@@ -741,7 +741,7 @@ class Empire(root.Root):
     def getMyResearchedIndustry(self):
         """Return list of industry id's usable by empire"""
         list = []
-        for id, myIndustryData in self.myGalaxy.industrydata.iteritems():
+        for id, myIndustryData in self.myGalaxy.industrydata.items():
             # check if industry is researched
             myTech = self.techTree[myIndustryData.techReq]
             if myTech.complete == 1:
@@ -752,7 +752,7 @@ class Empire(root.Root):
     def getMyShipDesigns(self):
         """Return Ship Designs"""
         d = {}
-        for id, myDesign in self.shipDesigns.iteritems():
+        for id, myDesign in self.shipDesigns.items():
             if myDesign.obsolete == 0:
                 d[id] = myDesign.getMyDesign()
         return d
@@ -760,7 +760,7 @@ class Empire(root.Root):
     def getMyDroneDesigns(self):
         """Return Drone Designs"""
         d = {}
-        for id, myDesign in self.droneDesigns.iteritems():
+        for id, myDesign in self.droneDesigns.items():
             if myDesign.obsolete == 0:
                 d[id] = myDesign.getMyDesign()
         return d
@@ -778,7 +778,7 @@ class Empire(root.Root):
             d = {}
             for shipBattleKey in self.myShipBattles:
                 desc = self.myGalaxy.shipBattles[shipBattleKey]
-                (round, systemName) = string.split(desc, '-')
+                (round, systemName) = desc.split('-')
                 d[shipBattleKey] = 'ShipBattle %s - Round %s - On: %s' % (shipBattleKey, round, systemName)
             return d
         except:
@@ -792,11 +792,11 @@ class Empire(root.Root):
             value = indOrderDict['value']
             # go through each order type
             if type == 'Add Ship':
-                (amount, shipType) = string.split(value, '-')
+                (amount, shipType) = value.split('-')
                 amount = int(amount)
                 return mySystem.payForAddShip(amount, shipType)
             elif type == 'Add Regiment':
-                (amount, regimentType) = string.split(value, '-')
+                (amount, regimentType) = value.split('-')
                 amount = int(amount)
                 return mySystem.payForAddRegiment(amount, regimentType)
             elif type == 'Restore Regiment':
@@ -806,7 +806,7 @@ class Empire(root.Root):
             elif type == 'Repair Starship':
                 return mySystem.payForRepairStarship(value)
             elif type == 'Upgrade Starship':
-                (shipID, newDesignID) = string.split(value, '-')
+                (shipID, newDesignID) = value.split('-')
                 return mySystem.payForUpgradeStarship(shipID, newDesignID)
             else:
                 return 'empire->payForIndustryOrder: Unknown type'
@@ -842,7 +842,7 @@ class Empire(root.Root):
             totalSims = 0
             totalDesigns = 0
             ResearchResultList = []
-            for systemID, mySystem in self.myGalaxy.systems.iteritems():
+            for systemID, mySystem in self.myGalaxy.systems.items():
                 if mySystem.myEmpire.id == self.id:
                     # reset system data
                     mySystem.resetData()
@@ -946,14 +946,14 @@ class Empire(root.Root):
         """Remove Ship Design based on ID Provided"""
         try:
             # make sure no ships currently have this design first
-            for shipID, myShip in self.myGalaxy.ships.iteritems():
+            for shipID, myShip in self.myGalaxy.ships.items():
                 if myShip.designID == shipDesignID and myShip.empireID == self.id:
                     return 'You cannot remove this design because you still have ships using it'
             
             # make sure no ships being built with this design
-            for orderID, myIndustryOrder in self.industryOrders.iteritems():
+            for orderID, myIndustryOrder in self.industryOrders.items():
                 if myIndustryOrder.type == 'Add Ship' and myIndustryOrder.round == self.myGalaxy.currentRound:
-                    (amount, designID) = string.split(myIndustryOrder.value, '-')
+                    (amount, designID) = myIndustryOrder.value.split('-')
                     if designID == shipDesignID:
                         return 'You have a ship currently being built with this design, remove ship build order'
 
@@ -967,19 +967,19 @@ class Empire(root.Root):
         """Remove Drone Design based on ID Provided"""
         try:
             
-            for shipdesignID, myShipDesign in self.shipDesigns.iteritems():
+            for shipdesignID, myShipDesign in self.shipDesigns.items():
                 if myShipDesign.obsolete == 0:
                     if self.isDroneIDinShipDesignID(droneDesignID, shipdesignID):
                         return 'Remove carrier designs using this drone design first'
             
-            for shipID, myShip in self.myGalaxy.ships.iteritems():
+            for shipID, myShip in self.myGalaxy.ships.items():
                 if myShip.empireID == self.id:
                     if self.isDroneIDinShipDesignID(droneDesignID, myShip.designID):
                         return 'You cannot remove this drone design because you still have ships using it'
             
-            for orderID, myIndustryOrder in self.industryOrders.iteritems():
+            for orderID, myIndustryOrder in self.industryOrders.items():
                 if myIndustryOrder.type == 'Add Ship' and myIndustryOrder.round == self.myGalaxy.currentRound:
-                    (amount, designID) = string.split(myIndustryOrder.value, '-')
+                    (amount, designID) = myIndustryOrder.value.split('-')
                     if self.isDroneIDinShipDesignID(droneDesignID, designID):
                         return 'You have a ship currently being built with this drone design, remove ship build order'
 
@@ -991,8 +991,8 @@ class Empire(root.Root):
     
     def isDroneIDinShipDesignID(self, droneDesignID, shipDesignID):
         myShipDesign = self.shipDesigns[shipDesignID]
-        for id, myQuad in myShipDesign.quads.iteritems():
-            for id, myWeapon in myQuad.weapons.iteritems():
+        for id, myQuad in myShipDesign.quads.items():
+            for id, myWeapon in myQuad.weapons.items():
                 if myWeapon.droneID == droneDesignID:
                     return 1
         return 0
@@ -1005,10 +1005,10 @@ class Empire(root.Root):
     
     def resetDesigns(self):
         """Make sure each ship design is checked if its still not researchable"""
-        for designID, myDesign in self.shipDesigns.iteritems():
+        for designID, myDesign in self.shipDesigns.items():
             if myDesign.obsolete == 0:
                 myDesign.setMyStatus()
-        for designID, myDesign in self.droneDesigns.iteritems():
+        for designID, myDesign in self.droneDesigns.items():
             if myDesign.obsolete == 0:
                 myDesign.setMyStatus()
         
@@ -1023,7 +1023,7 @@ class Empire(root.Root):
         
     def isMoreThanTwoPlayersAlive(self):
         count = 0
-        for empireID, myEmpire in self.myGalaxy.empires.iteritems():
+        for empireID, myEmpire in self.myGalaxy.empires.items():
             if myEmpire.alive == 1 and myEmpire.id != '0':
                 count += 1
         if count > 2:
@@ -1043,7 +1043,7 @@ class Empire(root.Root):
     def setTotalCities(self):
         """Set the total cities under Empire Control"""
         self.cities = 0
-        for systemID, mySystem in self.myGalaxy.systems.iteritems():
+        for systemID, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.id:
                 self.cities += mySystem.cities
     
@@ -1051,7 +1051,7 @@ class Empire(root.Root):
         """Check if Empire has no more cities, if so, send out email and set alive=0"""
         if self.cities == 0 and self.alive == 1:
             message = '%s has been defeated' % (self.name)
-            for id, myEmpire in self.myGalaxy.empires.iteritems():
+            for id, myEmpire in self.myGalaxy.empires.items():
                 if id != '0':
                     myEmpire.genMail({'fromEmpire':myEmpire.id, 'round':self.myGalaxy.currentRound+1,
                                           'messageType':'general', 'subject':message,
@@ -1064,7 +1064,7 @@ class Empire(root.Root):
     def sendMyCredits(self):
         """Send all my Credits that were setup for this round"""
         try:
-            for empireID, amount in self.creditsInLieu.iteritems():
+            for empireID, amount in self.creditsInLieu.items():
                 toEmpire = self.myGalaxy.empires[empireID]
                 result = toEmpire.depositCR(amount)
                 if result == 1:
@@ -1084,7 +1084,7 @@ class Empire(root.Root):
             toEmpire = self.myGalaxy.empires[empireID]
             result = self.withdrawCR(amount)
             if result == 1:
-                if empireID in self.creditsInLieu.keys():
+                if empireID in list(self.creditsInLieu.keys()):
                     self.creditsInLieu[empireID] += amount
                 else:
                     self.creditsInLieu[empireID] = amount
@@ -1113,7 +1113,7 @@ class Empire(root.Root):
     def cancelCreditsInLieu(self, empireID):
         """Cancel a send credits command"""
         try:
-            if empireID not in self.creditsInLieu.keys():
+            if empireID not in list(self.creditsInLieu.keys()):
                 return 'invalid cancel credits order'
             amount = self.creditsInLieu[empireID]
             del self.creditsInLieu[empireID]
@@ -1142,29 +1142,29 @@ class Empire(root.Root):
         body.append('========================================================')
         body.append('')
         body.append('======  CREDITS THIS ROUND:  ======================')
-        body.append('AL PRODUCTION TAX (AL produced x AL Price)(%d x %d) = %s' % (myEmpireStat.ALProduced, self.myGalaxy.prices['AL'],locale.format('%d', ALtax, True)))
-        body.append('EC PRODUCTION TAX (EC Produced x EC price)(%d x %d) = %s' % (myEmpireStat.ECProduced, self.myGalaxy.prices['EC'],locale.format('%d', ECtax, True)))
-        body.append('IA PRODUCTION TAX (IA Produced x IA price)(%d x %d) = %s' % (myEmpireStat.IAProduced, self.myGalaxy.prices['IA'],locale.format('%d', IAtax, True)))
-        body.append('MARKET SALES and REBATES = %s' % locale.format('%d', myEmpireStat.CRfromMarketSales, True))
+        body.append('AL PRODUCTION TAX (AL produced x AL Price)(%d x %d) = %s' % (myEmpireStat.ALProduced, self.myGalaxy.prices['AL'],locale.format_string('%d', ALtax, True)))
+        body.append('EC PRODUCTION TAX (EC Produced x EC price)(%d x %d) = %s' % (myEmpireStat.ECProduced, self.myGalaxy.prices['EC'],locale.format_string('%d', ECtax, True)))
+        body.append('IA PRODUCTION TAX (IA Produced x IA price)(%d x %d) = %s' % (myEmpireStat.IAProduced, self.myGalaxy.prices['IA'],locale.format_string('%d', IAtax, True)))
+        body.append('MARKET SALES and REBATES = %s' % locale.format_string('%d', myEmpireStat.CRfromMarketSales, True))
         body.append('--------------------------------------------------------')
-        body.append('TOTAL CREDITS TO ACCOUNT: %s' % locale.format('%d', totalCredits, True))
+        body.append('TOTAL CREDITS TO ACCOUNT: %s' % locale.format_string('%d', totalCredits, True))
         body.append('========================================================')
         body.append('')
         body.append('======  DEBITS THIS ROUND:  ======================')
-        body.append('DOLE FOR NON WORKING CITIES (%d x Cities not Working) = %s' % (globals.dolePerCity, locale.format('%d', myEmpireStat.CRcostOfDole, True)))
-        body.append('SHIP UPKEEP = %s' % locale.format('%d', myEmpireStat.CRcostOfShips, True))
-        body.append('MARINE UPKEEP = %s' % locale.format('%d', myEmpireStat.CRcostOfMarines, True))
-        body.append('ECO FACTOR = %s' % locale.format('%.4f', ecoFactor, True))
+        body.append('DOLE FOR NON WORKING CITIES (%d x Cities not Working) = %s' % (globals.dolePerCity, locale.format_string('%d', myEmpireStat.CRcostOfDole, True)))
+        body.append('SHIP UPKEEP = %s' % locale.format_string('%d', myEmpireStat.CRcostOfShips, True))
+        body.append('MARINE UPKEEP = %s' % locale.format_string('%d', myEmpireStat.CRcostOfMarines, True))
+        body.append('ECO FACTOR = %s' % locale.format_string('%.4f', ecoFactor, True))
         body.append('--------------------------------------------------------')
-        body.append('TOTAL DEBITS TO ACCOUNT: %s' % locale.format('%d', totalDebits, True))
+        body.append('TOTAL DEBITS TO ACCOUNT: %s' % locale.format_string('%d', totalDebits, True))
         body.append('========================================================')
         body.append('')
         body.append('======  ACCOUNT BALANCE:  ======================')
-        body.append('LAST ROUND BALANCE: %s' % locale.format('%d', myEmpireStat.previousCR, True))
-        body.append('TOTAL CREDITS TO ACCOUNT: %s' % locale.format('%d', totalCredits, True))
-        body.append('TOTAL DEBITS TO ACCOUNT: %s' % locale.format('%d', totalDebits, True))
+        body.append('LAST ROUND BALANCE: %s' % locale.format_string('%d', myEmpireStat.previousCR, True))
+        body.append('TOTAL CREDITS TO ACCOUNT: %s' % locale.format_string('%d', totalCredits, True))
+        body.append('TOTAL DEBITS TO ACCOUNT: %s' % locale.format_string('%d', totalDebits, True))
         body.append('--------------------------------------------------------')
-        body.append('ACCOUNT BALANCE = %s' % locale.format('%d', self.CR, True))
+        body.append('ACCOUNT BALANCE = %s' % locale.format_string('%d', self.CR, True))
         body.append('========================================================')
         dMail = {'fromEmpire':self.id, 'round':self.myGalaxy.currentRound,
                  'messageType':'economics', 'subject':'Credit Report, Round:%d' % self.myGalaxy.currentRound,
@@ -1174,7 +1174,7 @@ class Empire(root.Root):
     
     def setInitialDiplomacy(self):
         """Set the initial Diplomacy of Empire to no relations"""
-        for (empireID, myEmpire) in self.myGalaxy.empires.iteritems(): 
+        for (empireID, myEmpire) in self.myGalaxy.empires.items(): 
         #for i in range(self.myGalaxy.numEmpires):
             #self.setDiplomacy(str(i), 2)
             self.setDiplomacy(empireID, 2)
@@ -1214,7 +1214,7 @@ class Empire(root.Root):
             else:
                 otherEmpire.setMyShipBattle(shipBattleKey)
                 shipBattle = self.myGalaxy.shipBattles[shipBattleKey]
-                (round,name) = string.split(shipBattle, '-')
+                (round,name) = shipBattle.split('-')
                 # notify other empire that you have shared a battle
                 dMail = {'fromEmpire':self.id, 'round':self.myGalaxy.currentRound, 'messageType':'general',
                          'subject':'Empire:%s Has Shared a Ship Battle with you' % self.name, 
@@ -1237,11 +1237,11 @@ class Empire(root.Root):
             value = indOrderDict['value']
             # go through each order type
             if type == 'Add Ship':
-                (amount, shipType) = string.split(value, '-')
+                (amount, shipType) = value.split('-')
                 amount = int(amount)
                 return mySystem.validateAddShip(amount, shipType)
             elif type == 'Add Regiment':
-                (amount, regimentType) = string.split(value, '-')
+                (amount, regimentType) = value.split('-')
                 amount = int(amount)
                 return mySystem.validateAddRegiment(amount, regimentType)
             elif type == 'Restore Regiment':
@@ -1251,7 +1251,7 @@ class Empire(root.Root):
             elif type == 'Repair Starship':
                 return mySystem.validateRepairStarship(value)
             elif type == 'Upgrade Starship':
-                (shipID, newDesignID) = string.split(value, '-')
+                (shipID, newDesignID) = value.split('-')
                 return mySystem.validateUpgradeStarship(shipID, newDesignID)
             else:
                 return 'empire->validateGenIndustryOrder: Unknown type'
@@ -1266,7 +1266,7 @@ class Empire(root.Root):
             if self.designsLeft == 0 and bypass == 0:
                 return 'You do not have enough Design Centers to build another Ship Design this Round'
             # check weapons
-            for key, valueDict in weaponDict.iteritems():
+            for key, valueDict in weaponDict.items():
                 myWeaponData = self.myGalaxy.weapondata[valueDict['type']]
                 if myWeaponData.abr in globals.weaponLimitations[myShipHull.function]:
                     return '%s cannot be added to %s' % (myWeaponData.name, myShipHull.name)
@@ -1274,7 +1274,7 @@ class Empire(root.Root):
             genCount = 0
             engineCount = 0
             rotCount = 0
-            for key, valueList in compDict.iteritems():
+            for key, valueList in compDict.items():
                 # check that only valid number of components submitted
                 if len(valueList) > myShipHull.componentNum:
                     return 'You are attempting to add more components then the max allowed'
@@ -1316,14 +1316,14 @@ class Empire(root.Root):
             if self.designsLeft == 0 and bypass == 0:
                 return 'You do not have enough Design Centers to build another Drone Design this Round'
             # check weapons
-            for key, valueDict in weaponDict.iteritems():
+            for key, valueDict in weaponDict.items():
                 myWeaponData = self.myGalaxy.weapondata[valueDict['type']]
                 if myWeaponData.abr in globals.weaponLimitations[myDroneHull.function]:
                     return '%s cannot be added to %s' % (myWeaponData.name, myDroneHull.name)
             # check components
             genCount = 0
 
-            for key, valueList in compDict.iteritems():
+            for key, valueList in compDict.items():
                 # check that only valid number of components submitted
                 if len(valueList) > myDroneHull.componentNum:
                     return 'You are attempting to add more components then the max allowed'
@@ -1453,7 +1453,7 @@ class Empire(root.Root):
         text = []
         totalTech = 0
         doneTech = 0
-        for id, myTech in self.techTree.iteritems():
+        for id, myTech in self.techTree.items():
             if myTech.techAge > 1:
                 totalTech += 1
                 if myTech.complete == 1:
@@ -1468,7 +1468,7 @@ class Empire(root.Root):
     def getExpForCapitols(self, exp):
         text = []
         count = 0
-        for id, mySystem in self.myGalaxy.systems.iteritems():
+        for id, mySystem in self.myGalaxy.systems.items():
             if mySystem.myEmpireID == self.id and mySystem.cities == 40:
                 count += 1
         text.append('Total Capitol Planets under your control = %d' % count)
@@ -1479,7 +1479,7 @@ class Empire(root.Root):
     
     def getExpForNoDelay(self, exp):
         text = []
-        if len(self.myGalaxy.empires.keys()) == 3:
+        if len(list(self.myGalaxy.empires.keys())) == 3:
             text.append('Delay is not accounted for in a 2 player game')
             myExp = 0
         elif self.myGalaxy.currentRound < 6:

@@ -12,12 +12,19 @@ import os
 import fnmatch
 import zlib
 import base64
-import globals
+from . import globals
 
 import smtplib
-from email.MIMEMultipart import MIMEMultipart
-from email.MIMEText import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from random import randrange
+
+def pydiv(a, b):
+    """Divide like Python 2's `/`: floor division when both are integers, true division otherwise.
+    Use it where the game's behavior depends on whole-number results (counts of things)."""
+    if isinstance(a, int) and isinstance(b, int):
+        return a // b
+    return a / b
 
 def clampScalar(value, a, b):
     # calling this ought to be faster than calling both min and max
@@ -47,7 +54,7 @@ def getTrueOrFalse(value):
 def getSystemName(systemDict):
     """Return System Name taking into account warp"""
     text = ''
-    if 'availWGC' in systemDict.keys():
+    if 'availWGC' in list(systemDict.keys()):
         availWGC = systemDict['availWGC']
         if availWGC != 0:
             text = '%s -> (%d/%d)' % (systemDict['name'], systemDict['usedWGC'], availWGC)
@@ -76,22 +83,26 @@ def setTextColor(myText, value):
 
 def getTransportsRequired(regimentNum):
     """Return the number of transports required based on regiment number"""
-    num = regimentNum/globals.marinesPerTransport
+    num = regimentNum//globals.marinesPerTransport   # whole transports; was Python 2 integer division
     if regimentNum % globals.marinesPerTransport > 0:
         num += 1
     return num
 
 def compressString(myString):
     """Compress String for transfer over XML-RPC"""
+    if isinstance(myString, str):
+        myString = myString.encode('utf-8')
     sz = zlib.compress(myString)
-    s64 = base64.encodestring(sz)
-    return s64
+    s64 = base64.encodebytes(sz)
+    return s64.decode('ascii')
 
 def decompressString(myString):
     """Decompress String after transfer"""
-    s64 = base64.decodestring(myString)
+    if isinstance(myString, str):
+        myString = myString.encode('ascii')
+    s64 = base64.decodebytes(myString)
     sz = zlib.decompress(s64)
-    return sz
+    return sz.decode('utf-8')
 
 def all_files(root, patterns='*', single_level=False, yield_folders=False):
     # Expand patterns from semicolon-separated string to list
@@ -110,14 +121,14 @@ def all_files(root, patterns='*', single_level=False, yield_folders=False):
         
 def sortDictValues(d):
     """Return a list of values based on sorted keys from given dict"""
-    keys = d.keys()
+    keys = list(d.keys())
     try:
-        if type(keys[0]) == types.StringType:
+        if type(keys[0]) == str:
             keys = sortStringList(keys)
         else:
             keys.sort()
         if keys == -1:
-            keys = d.keys()
+            keys = list(d.keys())
             keys.sort()
     except:
         keys.sort()
@@ -143,7 +154,7 @@ def sortStringList(list, reverse=0):
     try:
         i = 0
         for item in list:
-            if type(item) == types.IntType:
+            if type(item) == int:
                 return list
             try:
                 item = int(item)
@@ -178,7 +189,7 @@ def getPurchaseNumFromFunds(funds, cost):
     max = 999
     for i in range(4):
         if cost[i] > 0:
-            value = funds[i]/cost[i]
+            value = pydiv(funds[i], cost[i])   # whole numbers when both are integers (as in Python 2)
             if value < max:
                 max = value
     return max
@@ -330,8 +341,8 @@ def findOffset(x, y, direction, distance):
 def getOffsetPoint(x1, y1, x2, y2, offset):
     """Get an offset point value based on the x and y values of 2 points"""
     # find middle point
-    x = x1 - ((x1-x2)/2)
-    y = y1 - ((y1-y2)/2)
+    x = x1 - pydiv(x1-x2, 2)
+    y = y1 - pydiv(y1-y2, 2)
     
     # offset point depending on placement
     angle = getRelativeAngle(x1,y1,x2,y2)
@@ -399,9 +410,9 @@ def getTargetRotate(xMe, yMe, xTar, yTar, myFacing):
 def sortDictByChildObjValue(parentDict, valueToSort, reverse=True , mustEqualDict={}):
     """Return sorted list of child Objects based on the sorting of a parent dictionary"""
     d = {}
-    for parentKey, childObj in parentDict.iteritems():
+    for parentKey, childObj in parentDict.items():
         # create new temp dict to sort
-        if len(mustEqualDict.keys()) == 0:
+        if len(list(mustEqualDict.keys())) == 0:
             try:
                 # child value is an attribute
                 d[parentKey] = getattr(childObj, valueToSort)
@@ -412,7 +423,7 @@ def sortDictByChildObjValue(parentDict, valueToSort, reverse=True , mustEqualDic
         else:
             # only allow through items that meet criteria of mustEqualDict
             i = 1
-            for key, value in mustEqualDict.iteritems():
+            for key, value in mustEqualDict.items():
                 if getattr(childObj, key) != value:
                     i = 0
             if i == 1:
@@ -429,7 +440,7 @@ def sortDictByChildObjValue(parentDict, valueToSort, reverse=True , mustEqualDic
 
 def sortDictByValue(d, rev=False):
     """Returns the list of keys of dictionary d sorted by their values"""
-    items=d.items()
+    items=list(d.items())
     backitems=[ [v[1],v[0]] for v in items]
     backitems.sort(reverse=rev)
     return [ backitems[i][1] for i in range(0,len(backitems))]
@@ -529,7 +540,7 @@ def isMacIntel():
     return isMac() and sys.byteorder == 'little'
 
 def perfTest():
-    for i in xrange(100000):
+    for i in range(100000):
         targetInRangeArc(0,1,2,3,4,10,20)
         targetInRangeArcOrig(0,1,2,3,4,10,20)
 
@@ -557,7 +568,7 @@ def sendMail(to, subject, text):
         text = msg.as_string()
         server.sendmail(fromaddr, toaddr, text)            
     except:
-        print 'Error: Could not send email to:%s' % to
+        print('Error: Could not send email to:%s' % to)
 
 def getTodaysDateAsString():
     import datetime

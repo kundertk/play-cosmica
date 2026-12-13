@@ -11,7 +11,9 @@ from anw.gui import rootsim, textonscreen
 
 class Line(rootsim.RootSim):
     """A Line between two points in x,z plane"""
-    def __init__(self, path, (x1,z1), (x2,z2), texture='square', width=0.05, glow=1, hit=1):
+    def __init__(self, path, xxx_todo_changeme, xxx_todo_changeme1, texture='square', width=0.05, glow=1, hit=1):
+        (x1,z1) = xxx_todo_changeme
+        (x2,z2) = xxx_todo_changeme1
         rootsim.RootSim.__init__(self, path, texture)
         self.hit = hit
         self.fadeCount = 100.0

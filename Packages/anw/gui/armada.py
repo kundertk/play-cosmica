@@ -44,7 +44,7 @@ class MyArmada(rootsim.RootSim):
             self.destroy()
         else:
             abr = self.mode.game.shiphulldata[str(shipHullID)].abr
-            self.myImage = '%s_%s' % (string.lower(abr), self.mode.game.myEmpireID)
+            self.myImage = '%s_%s' % (abr.lower(), self.mode.game.myEmpireID)
             try:
                 self.texture = '%s/%s.png' % (self.path, self.myImage)
                 self.loadMyTexture()

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Run the Python 3 port of the Cosmica code in Docker.
+# Usage: scripts/py3 <build|shell|run|smoke|server-test|battle-test|test> [args]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dc() { docker compose --profile py3 "$@"; }
+
+case "${1:-}" in
+  build) dc build py3 ;;
+  shell) dc run --rm py3 bash ;;
+  run)   shift; dc run --rm py3 "$@" ;;   # e.g. scripts/py3 run python script.py
+  smoke) dc run --rm -w /app/Server py3 python ../scripts/legacy_smoke.py ;;
+  server-test) dc run --rm py3 bash scripts/legacy_server_test.sh ;;
+  battle-test) shift; dc run --rm -w /app/Server py3 python ../scripts/legacy_battle_probe.py "$@" ;;
+  test)  shift; dc run --rm py3 python -m pytest "${@:-.}" ;;
+  *)
+    echo "Usage: $0 <build|shell|run|smoke|server-test|battle-test|test> [args]" >&2
+    echo "  build   build the Python 3 image" >&2
+    echo "  shell   open a bash shell in the container" >&2
+    echo "  run     run any command, e.g. run python myscript.py" >&2
+    echo "  smoke   import the main modules and generate a test galaxy" >&2
+    echo "  server-test  start the old server on a generated galaxy and probe it over XML-RPC" >&2
+    echo "  battle-test [N]  build an N-ships-per-side battle (default 3), run it 4 times, compare results" >&2
+    echo "  test    run pytest in the container (path args optional)" >&2
+    exit 1 ;;
+esac

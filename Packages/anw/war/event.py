@@ -18,5 +18,11 @@ class GameInterEvent(object):
         self.callTic = callTic
         self.args = args
 
-    def __cmp__(self, other):
-        return cmp(self.callTic, other.callTic)
+    def __lt__(self, other):
+        return self.callTic < other.callTic
+
+    def __eq__(self, other):
+        return self.callTic == other.callTic
+
+    def __hash__(self):
+        return hash(self.callTic)

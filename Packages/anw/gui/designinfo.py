@@ -46,7 +46,7 @@ class DesignInfo(rootbutton.RootButton):
     
     def createSim(self, x=0.1, y=-0.1):
         """Create myData Sim Picture"""
-        name = '%s_%s' % (string.lower(self.myDesign.myShipHull.abr), self.empireID)
+        name = '%s_%s' % (self.myDesign.myShipHull.abr.lower(), self.empireID)
         if self.sim == None:
             self.sim = loader.loadModelCopy('%s/plane' % self.path)
             self.sim.setScale(0.15)
@@ -77,7 +77,7 @@ class DesignInfo(rootbutton.RootButton):
         self.writeAttribute(self.textRadar, self.myDesign.radar, 'guiyellow','Radar = %d,  Jamming = %d' % (self.myDesign.radar,self.myDesign.jamming))
         self.writeAttribute(self.textRepair, self.myDesign.repair, 'guiyellow','Repair = %d' % self.myDesign.repair)
         self.writeAttribute(self.textAssault, self.myDesign.maxAssault, 'guiyellow','Marine Assault Strength = %d' % self.myDesign.maxAssault)
-        if self.myDesign.myShipHull.abr not in globals.targetPreference.keys():
+        if self.myDesign.myShipHull.abr not in list(globals.targetPreference.keys()):
             text = 'Ship Targets nearest enemy ship'
         else:
             text = 'Ship seeks out: %s' % globals.targetPrefDisplay[self.myDesign.myShipHull.abr]

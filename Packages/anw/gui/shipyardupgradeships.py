@@ -47,7 +47,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
     
     def populateNewShipDesignList(self):
         """Fill the list with Ship designs"""
-        for shipDesignID in funcs.sortStringList(self.mode.game.shipDesigns.keys()):
+        for shipDesignID in funcs.sortStringList(list(self.mode.game.shipDesigns.keys())):
             myShipDesign = self.mode.game.shipDesignObjects[shipDesignID]
             if myShipDesign.hasAllTech == 1:
                 color = 'guiwhite'
@@ -109,7 +109,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
         
     def populateDamagedFrom(self):
         self.damagedFrom = []
-        for shipID in funcs.sortStringList(self.mode.game.myShips.keys()):
+        for shipID in funcs.sortStringList(list(self.mode.game.myShips.keys())):
             myShip = self.mode.game.myShips[shipID]
             myShipDesign = self.mode.game.shipDesignObjects[myShip['designID']]
             if (myShip['fromSystem'] == myShip['toSystem'] and
@@ -122,7 +122,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
     def isNotBeingRepaired(self, shipID):
         """Return 1 if it is not being repaired already"""
         for myOrder in self.repairFrom:
-            (id, newdesignID) = string.split(myOrder['value'], '-')
+            (id, newdesignID) = myOrder['value'].split('-')
             if shipID == id:
                 return 0
         return 1
@@ -138,7 +138,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
             
     def populateRepairFrom(self):
         self.repairFrom = []
-        for industryID in funcs.sortStringList(self.mode.game.myEmpire['industryOrders'].keys()):
+        for industryID in funcs.sortStringList(list(self.mode.game.myEmpire['industryOrders'].keys())):
             myOrder = self.mode.game.myEmpire['industryOrders'][industryID]
             if myOrder['type'] == 'Upgrade Starship' and myOrder['round'] == self.mode.game.currentRound and myOrder['system'] == self.mySystemDict['id']:
                 self.repairFrom.append(myOrder)
@@ -149,7 +149,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
         id = self.inRepairQueList.getSelectedButtonID()
         self.inRepairQueList.myScrolledList.clear()
         for myOrder in self.repairFrom:
-            (shipID, designID) = string.split(myOrder['value'], '-')
+            (shipID, designID) = myOrder['value'].split('-')
             myShip = self.mode.game.myShips[shipID]
             upgradeDesign = self.mode.game.shipDesignObjects[designID]
             info = self.mode.game.getShipInfo(myShip['id'])
@@ -163,7 +163,7 @@ class ShipyardUpgradeShips(shipyardrepairships.ShipyardRepairShips):
         id = self.cancelRepairList.getSelectedButtonID()
         self.cancelRepairList.myScrolledList.clear()
         for myOrder in self.repairTo:
-            (shipID, designID) = string.split(myOrder['value'], '-')
+            (shipID, designID) = myOrder['value'].split('-')
             myShip = self.mode.game.myShips[shipID]
             upgradeDesign = self.mode.game.shipDesignObjects[designID]
             info = self.mode.game.getShipInfo(myShip['id'])

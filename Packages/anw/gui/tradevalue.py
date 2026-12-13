@@ -8,7 +8,7 @@
 # ---------------------------------------------------------------------------
 import copy
 
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.gui import valuebar, textonscreen
 from anw.func import globals
 
@@ -56,7 +56,7 @@ class TradeValue(RootButton):
             self.myTradeRouteDict = d
 
     def setTradeRouteID(self):
-        if 'id' not in self.myTradeRouteDict.keys():
+        if 'id' not in list(self.myTradeRouteDict.keys()):
             self.myTradeRouteDict['id'] = '%s-%s-%s' % (self.myTradeRouteDict['fromSystem'], 
                                                         self.myTradeRouteDict['toSystem'], 
                                                         self.myTradeRouteDict['type'])

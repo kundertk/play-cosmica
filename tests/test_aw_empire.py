@@ -6,6 +6,7 @@ from __future__ import print_function, division
 import pytest
 
 from anw.func import globals as game_globals
+from helpers import ready_tech
 
 
 class TestCredits(object):
@@ -146,13 +147,7 @@ class TestShipDesigns(object):
 
 class TestResearch(object):
     def ready_tech(self, empire):
-        """An unfinished tech whose prerequisites are done and which still needs at least 100 points."""
-        for tech in sorted(empire.techTree.values(), key=lambda t: int(t.id)):
-            done = sum(1 for p in tech.preTechs if empire.techTree[p].complete)
-            if (not tech.complete and done >= tech.preTechNum
-                    and tech.requiredPoints - tech.currentPoints >= 100):
-                return tech
-        raise AssertionError('no researchable tech found')
+        return ready_tech(empire)
 
     def locked_tech(self, empire):
         for tech in sorted(empire.techTree.values(), key=lambda t: int(t.id)):

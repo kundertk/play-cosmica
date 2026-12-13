@@ -10,3 +10,13 @@ services:
     volumes:
       - .:/app
     working_dir: /app
+
+  # The Python 3 port. Same repo mounted at /app.
+  py3:
+    profiles: ["py3"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.py3
+    volumes:
+      - .:/app
+    working_dir: /app

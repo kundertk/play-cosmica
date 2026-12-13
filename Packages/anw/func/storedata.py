@@ -5,26 +5,26 @@
 # ---------------------------------------------------------------------------
 # This stores and retrieves data from files using cPickle
 # ---------------------------------------------------------------------------
-import cPickle
+import pickle
 import sys
     
 def loadFromFile(filenamePath):
     """return object from filename"""
     try:
-        FILE = open(filenamePath, 'r')
-        obj = cPickle.load(FILE)
+        FILE = open(filenamePath, 'rb')
+        obj = pickle.load(FILE)
         FILE.close()
     except:
-        print sys.exc_info()
+        print(sys.exc_info())
     else:
         return obj
 
 def loadFromString(stringOfObject):
     """return object from pickled string"""
     try:
-        obj = cPickle.loads(stringOfObject)
+        obj = pickle.loads(stringOfObject)
     except:
-        print 'unable to load object from string'
+        print('unable to load object from string')
         return 0
     else:
         return obj
@@ -33,7 +33,7 @@ def saveToFile(obj, filenamePath):
     """Save object to filename"""
     try:
         FILE = open(filenamePath, 'wb')
-        cPickle.dump(obj, FILE)
+        pickle.dump(obj, FILE)
         FILE.close()
         return 1
     except:
@@ -42,10 +42,10 @@ def saveToFile(obj, filenamePath):
 def saveToString(obj):
     """Save Object into string and return"""
     try:
-        stringOfObject = cPickle.dumps(obj)
+        stringOfObject = pickle.dumps(obj)
         return stringOfObject
     except:
-        print 'unable to save object to string'
+        print('unable to save object to string')
         return 0
     
 def printListToFile(list, filenamePath):

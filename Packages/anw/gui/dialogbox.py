@@ -5,7 +5,7 @@
 # ---------------------------------------------------------------------------
 # This gui will provide a box with some text and an ok button
 # ---------------------------------------------------------------------------
-from rootbutton import RootButton
+from .rootbutton import RootButton
 from anw.func import globals
 
 class DialogBox(RootButton):

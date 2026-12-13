@@ -51,14 +51,14 @@ class GalacticMarket(object):
     
     def removeMyPastOrders(self):
         """Remove all the Market orders from previous round"""
-        for id in self.myGalaxy.marketOrders.keys():
+        for id in list(self.myGalaxy.marketOrders.keys()):
             marketOrder = self.myGalaxy.marketOrders[id]
             if marketOrder.system == 'marketSystem':
                 del self.myGalaxy.marketOrders[id]
         
     def scrapeMarketActivity(self):
         """Check all the market orders currently"""
-        for id, marketOrder in self.myGalaxy.marketOrders.iteritems():
+        for id, marketOrder in self.myGalaxy.marketOrders.items():
             self.totalVolume[marketOrder.value] += marketOrder.amount
     
     def setMyOrders(self):

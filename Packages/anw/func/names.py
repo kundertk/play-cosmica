@@ -38,7 +38,7 @@ class LetterMap:
         """
         i = random.randint(0, self.totalSize)
         pos = 0
-        for letter, number in self.letterMap.items():
+        for letter, number in list(self.letterMap.items()):
             if i > pos and i <= pos + number:
                 return letter
             pos += number
@@ -57,7 +57,7 @@ class NameGenerator:
 
     def inputFile(self, fileName):
         """read a set of words from an input file"""
-        f = open(fileName)
+        f = open(fileName, encoding='latin-1')   # system_names.txt is not UTF-8
         text = f.read()
         f.close()
         words = text.split(" ")
@@ -90,7 +90,7 @@ class NameGenerator:
         """calculates the standard deviation of the size
         of words in the input set.
         """
-        self.mean = self.numCharacters / self.numNames
+        self.mean = self.numCharacters // self.numNames   # was Python 2 integer division
         variance = 0
         for size in self.wordSizes:
             variance += (self.mean-size)**2
@@ -101,7 +101,7 @@ class NameGenerator:
         collected from the sample data.
         """
         size = self.random.choice([3,4,5,6,7,8,9])
-        output = self.random.choice(self.nameMap.keys() )
+        output = self.random.choice(list(self.nameMap.keys()) )
         for i in range(0,size):
             lastChar = output[-2:]
             letterMap = self.nameMap.get(lastChar, None)
@@ -119,7 +119,7 @@ def getNames(inputFile, num, rand=19):
     systemName.inputFile(inputFile)
     for i in range(0,num):
         name = systemName.makeName()
-        if len(name) > 2 and dict.has_key(name) == 0:
+        if len(name) > 2 and (name in dict) == 0:
             list.append(name)
             dict[name] = 1
     return list

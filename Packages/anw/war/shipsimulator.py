@@ -121,7 +121,7 @@ class ShipSimulator(mode.Mode, root.Root):
 
     def setupRadar(self):
         """Setup the Radar of the battle"""
-        for shipID, ship in self.ships.iteritems():
+        for shipID, ship in self.ships.items():
             if ship.radar > 0 and ship.empireID == self.game.myEmpireID:
                 self.myRadar += ship.radar
             if ship.jamming > 0:
@@ -149,7 +149,7 @@ class ShipSimulator(mode.Mode, root.Root):
         self.mainmenu.ignoreShortcuts()
             
     def setupMapMove(self):
-        self.mapmove = mapmove.MapMove(self.guiMediaPath, -0.5, -0.7, self.ships.values())
+        self.mapmove = mapmove.MapMove(self.guiMediaPath, -0.5, -0.7, list(self.ships.values()))
         self.mapmove.setMyMode(self)
         self.gui.append(self.mapmove)
 
@@ -176,14 +176,14 @@ class ShipSimulator(mode.Mode, root.Root):
 
     def setMiniMapTargets(self):
         """If there are ships in empire, set the minimap targets"""
-        for empireID, shipList in self.targets.iteritems():
+        for empireID, shipList in self.targets.items():
             if shipList != []:
                 self.map.setTargets(shipList, int(empireID))
 
     def createMiniMapTargets(self):
         """Create all the targets for the minimap to track"""
         self.targets = {'0':[],'1':[],'2':[],'3':[],'4':[],'5':[],'6':[],'7':[],'8':[]}
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             self.targets[myShip.empireID].append(myShip.sim)
 
     def addMiniMapTarget(self, myShip):
@@ -247,7 +247,7 @@ class ShipSimulator(mode.Mode, root.Root):
         x = 0
         y = 0
         count = 0
-        for empireID in self.empires.keys():
+        for empireID in list(self.empires.keys()):
             if x > 2.1:
                 y -= 0.5
                 x = 0
@@ -359,22 +359,22 @@ class ShipSimulator(mode.Mode, root.Root):
         
     def begin(self):
         """Start Simulation"""
-        shipList = funcs.sortStringList(self.ships.keys())
+        shipList = funcs.sortStringList(list(self.ships.keys()))
         for shipID in shipList:
             myShip = self.ships[shipID]
             myShip.begin()
     
     def createEmpires(self):
         """Take shipBattle empires dict and add Empires to Simulator"""
-        for empireID, myEmpireDict in self.shipBattle.empiresDict.iteritems():
+        for empireID, myEmpireDict in self.shipBattle.empiresDict.items():
             self.jamming[empireID] = 0
             myEmpire = empire.Empire(myEmpireDict)
             myEmpire.setMyGalaxy(self)
             self.empireEndSim[empireID] = 0
-            for droneDesignID, myDroneDesignDict in myEmpireDict['droneDesigns'].iteritems():
+            for droneDesignID, myDroneDesignDict in myEmpireDict['droneDesigns'].items():
                 myDroneDesign = dronedesign.DroneDesign(myDroneDesignDict)
                 myDroneDesign = self.createDroneDesign(myDroneDesignDict, myEmpire)
-            for shipDesignID, myShipDesignDict in myEmpireDict['shipDesigns'].iteritems():
+            for shipDesignID, myShipDesignDict in myEmpireDict['shipDesigns'].items():
                 myShipDesign = shipdesign.ShipDesign(myShipDesignDict)
                 myShipDesign = self.createShipDesign(myShipDesignDict, myEmpire)
             
@@ -383,14 +383,14 @@ class ShipSimulator(mode.Mode, root.Root):
         myShipDesign = shipdesign.ShipDesign(myShipDesignDict)
         myShipDesign.setMyEmpire(myEmpire)
         
-        for quadID, myQuadDict in myShipDesignDict['quads'].iteritems():
+        for quadID, myQuadDict in myShipDesignDict['quads'].items():
             myQuad = quad.Quad(myQuadDict)
             myQuad.setMyParent(myShipDesign)
             # weapons have to be created first
-            for weaponID, myWeaponDict in myQuadDict['weapons'].iteritems():
+            for weaponID, myWeaponDict in myQuadDict['weapons'].items():
                 myWeapon = weapon.Weapon(myWeaponDict)
                 myWeapon.setMyQuad(myQuad)
-            for componentID, myComponentDict in myQuadDict['components'].iteritems():
+            for componentID, myComponentDict in myQuadDict['components'].items():
                 myComponent = component.Component(myComponentDict)
                 myComponent.setMyQuad(myQuad)
                 
@@ -402,14 +402,14 @@ class ShipSimulator(mode.Mode, root.Root):
         myDroneDesign = dronedesign.DroneDesign(myDroneDesignDict)
         myDroneDesign.setMyEmpire(myEmpire)
         
-        for quadID, myQuadDict in myDroneDesignDict['quads'].iteritems():
+        for quadID, myQuadDict in myDroneDesignDict['quads'].items():
             myQuad = quad.Quad(myQuadDict)
             myQuad.setMyParent(myDroneDesign)
             # weapons have to be created first
-            for weaponID, myWeaponDict in myQuadDict['weapons'].iteritems():
+            for weaponID, myWeaponDict in myQuadDict['weapons'].items():
                 myWeapon = weapon.Weapon(myWeaponDict)
                 myWeapon.setMyQuad(myQuad)
-            for componentID, myComponentDict in myQuadDict['components'].iteritems():
+            for componentID, myComponentDict in myQuadDict['components'].items():
                 myComponent = component.Component(myComponentDict)
                 myComponent.setMyQuad(myQuad)
                 
@@ -418,14 +418,14 @@ class ShipSimulator(mode.Mode, root.Root):
           
     def createCaptains(self):
         """Create captains"""
-        for captainID, myCaptainDict in self.shipBattle.captainsDict.iteritems():
+        for captainID, myCaptainDict in self.shipBattle.captainsDict.items():
             myCaptain = captain.Captain(myCaptainDict)
             myEmpire = self.empires[myCaptainDict['empireID']]
             myCaptain.setMyEmpire(myEmpire)
         
     def createShips(self):
         """Take shipBattle ships dict and add Ships to Simulator"""
-        for shipID in funcs.sortStringList(self.shipBattle.shipsDict.keys()):
+        for shipID in funcs.sortStringList(list(self.shipBattle.shipsDict.keys())):
             myShipDict = self.shipBattle.shipsDict[shipID]
             myShip = ship.Ship(myShipDict)
             myShip.setMyGalaxy(self)
@@ -452,7 +452,7 @@ class ShipSimulator(mode.Mode, root.Root):
                 self.sims.append(myShip.sim)
     
     def setShipCollideMasks(self):
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             myShip.setCollidemask()
     
     def shipsSelected(self, myShip):
@@ -509,7 +509,7 @@ class ShipSimulator(mode.Mode, root.Root):
             self.pauseResume()
     
     def areAllEmpiresDone(self):
-        for empireID, endSim in self.empireEndSim.iteritems():
+        for empireID, endSim in self.empireEndSim.items():
             if endSim == 0:
                 return 0
         return 1
@@ -529,14 +529,14 @@ class ShipSimulator(mode.Mode, root.Root):
     
     def removeShips(self):
         """Remove all ship sims"""
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.alive == 1:
                 myShip.shipsim.destroy()
         self.ships = {}
     
     def removeDronesFromDestroyedCarrier(self, myCarrier):
         """Remove any drones that are attached to destroyed carrier"""
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.positions == ['fore']:
                 if myShip.myShip == myCarrier:
                     myShip.destroyMe()
@@ -603,7 +603,7 @@ class ShipSimulator(mode.Mode, root.Root):
     
     def processAssaults(self):
         """Go through each assault and decide one casualty"""
-        for shipID, assaultShip in self.ships.iteritems():
+        for shipID, assaultShip in self.ships.items():
             if assaultShip.alive == 1 and assaultShip.isAssault == 1 and assaultShip.underAssault == 1:
                 otherShip = assaultShip.currentTarget
                 if otherShip.alive == 1 and otherShip.underAssault == 1:
@@ -673,7 +673,7 @@ class ShipSimulator(mode.Mode, root.Root):
         
     def getMyAssaultShip(self, otherShip):
         """Find the assault ship for this ship"""
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.isAssault == 1 and myShip.currentTarget == otherShip and myShip.underAssault == 1:
                 return myShip
         
@@ -718,13 +718,13 @@ class ShipSimulator(mode.Mode, root.Root):
         """Update all game objects at the galaxy level"""
         self.updateShipsInGalaxy()
         
-        for shipID, myShip in self.ships.iteritems():
-            if shipID in self.myGalaxy.ships.keys() and myShip.positions != ['fore']:
+        for shipID, myShip in self.ships.items():
+            if shipID in list(self.myGalaxy.ships.keys()) and myShip.positions != ['fore']:
                 if myShip.alive == 0:
                     if myShip.isTransport == 1:
                         num = 0
                         key = '%s-%s' % (myShip.empireID, myShip.fromSystem)
-                        if key in self.shipBattle.regimentsExposed.keys():
+                        if key in list(self.shipBattle.regimentsExposed.keys()):
                             if self.shipBattle.regimentsExposed[key] > 10:
                                 num = 10
                                 self.shipBattle.regimentsExposed[key] -= 10
@@ -743,7 +743,7 @@ class ShipSimulator(mode.Mode, root.Root):
                     
                     # update surviving ship stats
                     actualShip = self.myGalaxy.ships[shipID]
-                    for position, myQuad in myShip.quads.iteritems():
+                    for position, myQuad in myShip.quads.items():
                         oldQuad = actualShip.quads[position]
                         myQuad.setMyParent(actualShip)
                     actualShip.setMyStatus()
@@ -754,7 +754,7 @@ class ShipSimulator(mode.Mode, root.Root):
                     
         # mail results to empires involved
         s = 'SHIP BATTLE RESULTS ON:%s, Round:%d' % (self.shipBattle.systemName, self.shipBattle.round)
-        for empireID, myEmpireDict in self.shipBattle.empiresDict.iteritems():
+        for empireID, myEmpireDict in self.shipBattle.empiresDict.items():
             dMail = {'fromEmpire':empireID, 'round':self.myGalaxy.currentRound+1,
                      'messageType':'fleet', 'subject':s, 'body':str(self.resultList)}
             myEmpire = self.myGalaxy.empires[empireID]
@@ -767,7 +767,7 @@ class ShipSimulator(mode.Mode, root.Root):
         body.append('%s -> %s was DESTROYED in Battle ON %s' % (transportName, self.myGalaxy.systems[fromSystem].name,
                                                                 self.myGalaxy.systems[self.shipBattle.systemID].name))
         body.append('%d Marine Regiments were on board %s:' % (regNum, transportName))
-        for regID in self.myGalaxy.regiments.keys():
+        for regID in list(self.myGalaxy.regiments.keys()):
             myRegiment = self.myGalaxy.regiments[regID]
             if (myRegiment.empireID == empireID and myRegiment.fromSystem == fromSystem
                 and myRegiment.toSystem == self.shipBattle.systemID
@@ -781,7 +781,7 @@ class ShipSimulator(mode.Mode, root.Root):
     
     def shipsUnderAssault(self):
         """Check if any ships under assault currently"""
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.underAssault == 1 and myShip.alive == 1:
                 return 1
         return 0
@@ -796,9 +796,9 @@ class ShipSimulator(mode.Mode, root.Root):
                 
     def updateShipsInGalaxy(self):
         """Update ships in actual galaxy based on ships destroyed"""
-        for shipID, myShip in self.ships.iteritems():
+        for shipID, myShip in self.ships.items():
             if myShip.__module__ == 'anw.war.ship':
-                if shipID in self.myGalaxy.ships.keys():
+                if shipID in list(self.myGalaxy.ships.keys()):
                     if myShip.alive == 0:
                         self.myGalaxy.ships[shipID].alive = 0
         

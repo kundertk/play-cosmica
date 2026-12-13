@@ -40,7 +40,7 @@ class DroneDesign(shipdesign.ShipDesign):
     
     def getMyLauncherID(self):
         """Get the Drone Launcher ID"""
-        for id, myWeaponData in self.weapondata.iteritems():
+        for id, myWeaponData in self.weapondata.items():
             if (myWeaponData.abr[:2] == self.myShipHull.abr[:2] and
                 myWeaponData.abr[2:] == 'L'):
                 return id
