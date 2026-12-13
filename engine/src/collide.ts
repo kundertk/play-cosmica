@@ -17,6 +17,8 @@ export interface ContactShip {
 }
 
 export interface ContactHandlers {
+  /** Called for each living ship just before its neighbors are looked at (ships against missiles are handled here). */
+  before?(ship: number): void;
   /** `other` is an enemy close enough that `ship` may want to switch to it. */
   retarget(ship: number, other: number): void;
   /** `ship` and `other` touch and at least one is an assault ship: boarding may start. */
@@ -49,6 +51,7 @@ export function findContacts(ships: readonly ContactShip[], grid: SpatialGrid, a
   for (let i = 0; i < ships.length; i++) {
     const ship = ships[i]!;
     if (!ship.alive) continue;
+    handlers.before?.(i);
     for (const j of grid.query(ship.x, ship.y, alternateTargetRadius + maxRadius)) {
       const other = ships[j]!;
       if ((ship.collideMask & ~other.collideMask) === 0 || !other.alive) continue;
@@ -67,6 +70,7 @@ export function findContactsAllPairs(ships: readonly ContactShip[], alternateTar
   for (let i = 0; i < ships.length; i++) {
     const ship = ships[i]!;
     if (!ship.alive) continue;
+    handlers.before?.(i);
     for (let j = 0; j < ships.length; j++) {
       const other = ships[j]!;
       if ((ship.collideMask & ~other.collideMask) === 0 || !other.alive) continue;

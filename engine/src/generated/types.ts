@@ -81,6 +81,16 @@ battleWorldWidth: number
  * The same for y.
  */
 battleWorldHeight: number
+/**
+ * A missile that hits a drone does this many times its damage.
+ */
+missileHitDroneMultiplier: number
+/**
+ * Per ship hull abbreviation: the hull abbreviations it hunts first when any of them is alive.
+ */
+targetPreference: {
+[k: string]: string[]
+}
 }
 components: {
 [k: string]: Component

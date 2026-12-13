@@ -48,7 +48,9 @@ export const rulesSchema = {
         "weaponComponent",
         "alternateTargetRadius",
         "battleWorldWidth",
-        "battleWorldHeight"
+        "battleWorldHeight",
+        "missileHitDroneMultiplier",
+        "targetPreference"
       ],
       "properties": {
         "intervalValue": {
@@ -139,6 +141,20 @@ export const rulesSchema = {
         "battleWorldHeight": {
           "type": "number",
           "description": "The same for y."
+        },
+        "missileHitDroneMultiplier": {
+          "type": "number",
+          "description": "A missile that hits a drone does this many times its damage."
+        },
+        "targetPreference": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "Per ship hull abbreviation: the hull abbreviations it hunts first when any of them is alive."
         }
       }
     },

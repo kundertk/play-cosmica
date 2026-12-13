@@ -18,10 +18,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@noble/hashes": "2.5.0",
     "@stdlib/math-base-special-atan2": "0.3.1",
     "@stdlib/math-base-special-cos": "0.3.1",
     "@stdlib/math-base-special-sin": "0.3.1",
     "ajv": "^8.17.0",
     "pure-rand": "8.4.2"
+  },
+  "devDependencies": {
+    "fast-check": "4.11.0"
   }
 }

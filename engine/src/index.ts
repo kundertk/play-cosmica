@@ -1,4 +1,7 @@
-export { simulate, PROTOCOL } from './engine.js';
+export { simulate, runBattle, PROTOCOL } from './engine.js';
+export type { Recorder } from './engine.js';
+export { hashState, canonicalJson } from './hash.js';
+export type { BattleEvent } from './events.js';
 export { checkReferences } from './check.js';
 export { EngineError } from './errors.js';
 export type { EngineErrorCode } from './errors.js';
@@ -25,3 +28,7 @@ export { absorb, damageComponents, takeQuadHit, experienceFor } from './damage.j
 export type { DamageType, Defences, HitComponent, HitOutcome, ArmorModifiers } from './damage.js';
 export { directShot, amsShot, quadrantHit, spendShot } from './fire.js';
 export type { Dice, ShotResult } from './fire.js';
+export { Battle, compareIds } from './battle.js';
+export { launchMissile, stepMissile, damageMissile, missileImpact, MISSILE_RADIUS } from './missile.js';
+export type { MissileState, MissileLaunch } from './missile.js';
+export type { BattleState, ShipRt, WeaponRt, QuadRt, ComponentRt, CaptainRt } from './state.js';
