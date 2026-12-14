@@ -47,7 +47,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   }, [playback, scene]);
   const [selected, setSelected] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('free');
-  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true });
+  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true });
   const seconds = view.tick * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
@@ -136,13 +136,14 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           </ToggleGroup>
           <ToggleGroup
             multiple
-            value={(['names', 'targetLines', 'smoke'] as const).filter((k) => options[k])}
-            onValueChange={(v) => setOptions({ names: v.includes('names'), targetLines: v.includes('targetLines'), smoke: v.includes('smoke') })}
+            value={(['names', 'targetLines', 'smoke', 'depth'] as const).filter((k) => options[k])}
+            onValueChange={(v) => setOptions({ names: v.includes('names'), targetLines: v.includes('targetLines'), smoke: v.includes('smoke'), depth: v.includes('depth') })}
             aria-label="Show"
           >
             <ToggleGroupItem value="names">Names</ToggleGroupItem>
             <ToggleGroupItem value="targetLines">Targets</ToggleGroupItem>
             <ToggleGroupItem value="smoke">Smoke</ToggleGroupItem>
+            <ToggleGroupItem value="depth">Depth</ToggleGroupItem>
           </ToggleGroup>
         </div>
       </footer>

@@ -5,7 +5,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Rules } from '@cosmica/engine';
 import { SpriteTextures } from './assets';
 import type { HullOutlines } from './assets';
-import { Effects, Labels } from './effects';
+import { Effects, Labels, placeStrip } from './effects';
+import { ShipMotion } from './motion';
 import { empireColor, spriteIndex } from './palette';
 import { ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
 import type { BattleSource } from './source';
@@ -18,6 +19,8 @@ export interface SceneOptions {
   /** Target lines for every ship (otherwise only the selected one). */
   targetLines: boolean;
   smoke: boolean;
+  /** Ships make room for each other in height and bank into turns. */
+  depth: boolean;
 }
 
 const ARENA = 200; // the battle area runs from -200 to +200
@@ -49,7 +52,8 @@ export class BattleScene {
   private width = 1;
   private height = 1;
   private readonly empireHex: string[];
-  options: SceneOptions = { names: false, targetLines: false, smoke: true };
+  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true };
+  readonly motion: ShipMotion;
   /** Called when the user taps a ship (or empty space, with null). */
   onSelect: (ship: number | null) => void = () => undefined;
 
@@ -74,7 +78,8 @@ export class BattleScene {
 
     this.textures = new SpriteTextures();
     this.geometries = new ShipGeometries(outlines);
-    this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff');
+    this.motion = new ShipMotion(source);
+    this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff', this.motion);
     this.effects.options.smoke = true;
 
     this.selectionRing = new THREE.Mesh(
@@ -221,6 +226,7 @@ export class BattleScene {
   setOptions(options: SceneOptions): void {
     this.options = options;
     this.effects.options.smoke = options.smoke;
+    this.motion.enabled = options.depth;
   }
 
   // ------------------------------------------------------------------------------------------------ per frame
@@ -254,7 +260,8 @@ export class BattleScene {
       }
       const empire = this.source.empireOf(i, shown);
       visual.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
-      visual.setPose(pose.x, pose.y, pose.facing);
+      const attitude = this.motion.attitude(i, tick);
+      visual.setPose(pose.x, pose.y, pose.facing, attitude.height, attitude.roll, attitude.pitch);
       visual.group.visible = true;
     }
 
@@ -269,7 +276,7 @@ export class BattleScene {
         this.scene.add(mesh);
         this.missiles.set(m.id, mesh);
       }
-      mesh.position.set(m.x, 0.7, -m.y);
+      mesh.position.set(m.x, 0.7 + this.motion.missileHeight(m.id, m.x, m.y, tick), -m.y);
       mesh.rotation.y = -(m.facing * Math.PI) / 180;
     }
     for (const [id, mesh] of this.missiles) {
@@ -286,7 +293,7 @@ export class BattleScene {
     if (this.mode === 'follow' && this.selected !== null) {
       const pose = this.source.shipPose(this.selected, tick);
       if (pose !== null && pose.present) {
-        const next = new THREE.Vector3(pose.x, 0, -pose.y);
+        const next = new THREE.Vector3(pose.x, this.motion.height(this.selected, tick), -pose.y);
         this.camera.position.add(next.clone().sub(this.controls.target));
         this.controls.target.copy(next);
       }
@@ -303,7 +310,7 @@ export class BattleScene {
     if (this.selected !== null && selectedPose !== null && selectedPose.present) {
       const span = this.ships.get(this.selected)?.span ?? 4;
       this.selectionRing.visible = true;
-      this.selectionRing.position.set(selectedPose.x, 0.15, -selectedPose.y);
+      this.selectionRing.position.set(selectedPose.x, 0.15 + this.motion.height(this.selected, tick), -selectedPose.y);
       this.selectionRing.scale.setScalar(span * 0.8);
     } else this.selectionRing.visible = false;
 
@@ -321,7 +328,7 @@ export class BattleScene {
         this.targetLines.set(from, mesh);
       }
       mesh.visible = true;
-      this.drawLine(mesh, a.x, a.y, b.x, b.y, 0.1);
+      placeStrip(mesh, a.x, a.y, 0.35 + this.motion.height(from, tick), b.x, b.y, 0.35 + this.motion.height(to, tick), 0.1);
       lineShown.add(from);
     };
     status?.rows.forEach((row, i) => {
@@ -335,7 +342,7 @@ export class BattleScene {
       if (!isSelected && !this.options.names) return;
       const mode = MODE_NAMES[reader.column(row, 'mode')] ?? '';
       const color = this.empireHex[this.source.empireOf(i, shown)] ?? '#ffffff';
-      this.labels.put(`ship-${i}`, pose.x, pose.y, `${rec.ships[i]!.name} · ${mode}`, color, this.camera, this.width, this.height, (this.ships.get(i)?.span ?? 4) * 0.7 + 1);
+      this.labels.put(`ship-${i}`, pose.x, pose.y, `${rec.ships[i]!.name} · ${mode}`, color, this.camera, this.width, this.height, (this.ships.get(i)?.span ?? 4) * 0.7 + 1 + this.motion.height(i, tick));
     });
     for (const [i, mesh] of this.targetLines) if (!lineShown.has(i)) mesh.visible = false;
 
@@ -353,9 +360,10 @@ export class BattleScene {
         this.scene.add(link);
         this.boardLinks.set(b.assault, link);
       }
-      this.drawLine(link, a.x, a.y, d.x, d.y, 0.35);
+      const [ha, hd] = [this.motion.height(b.assault, tick), this.motion.height(b.ship, tick)];
+      placeStrip(link, a.x, a.y, 0.35 + ha, d.x, d.y, 0.35 + hd, 0.35);
       // the old game drew a star per two marines; with fleets this size the counts are clearer
-      this.labels.put(`board-${b.assault}`, (a.x + d.x) / 2, (a.y + d.y) / 2, `boarding ${Math.round(b.assaultMarines)} ⚔ ${Math.round(b.defenderMarines)}`, '#ffb347', this.camera, this.width, this.height, 3);
+      this.labels.put(`board-${b.assault}`, (a.x + d.x) / 2, (a.y + d.y) / 2, `boarding ${Math.round(b.assaultMarines)} ⚔ ${Math.round(b.defenderMarines)}`, '#ffb347', this.camera, this.width, this.height, 3 + (ha + hd) / 2);
     }
     for (const [id, link] of this.boardLinks) {
       if (!seen.has(id)) {
@@ -365,14 +373,6 @@ export class BattleScene {
       }
     }
     this.labels.end();
-  }
-
-  private drawLine(mesh: THREE.Mesh, x1: number, y1: number, x2: number, y2: number, width: number): void {
-    const dx = x2 - x1;
-    const dz = -(y2 - y1);
-    mesh.position.set((x1 + x2) / 2, 0.35, -(y1 + y2) / 2);
-    mesh.rotation.y = Math.atan2(-dz, dx);
-    mesh.scale.set(Math.hypot(dx, dz), 1, width);
   }
 
   render(): void {

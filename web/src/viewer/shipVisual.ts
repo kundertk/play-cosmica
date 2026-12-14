@@ -63,10 +63,15 @@ export class ShipVisual {
     this.side.color.set(sideColor).multiplyScalar(0.45);
   }
 
-  /** x, y are battle coordinates (y north); facing is a compass angle in degrees. */
-  setPose(x: number, y: number, facing: number): void {
-    this.group.position.set(x, 0, -y);
+  /**
+   * x, y are battle coordinates (y north); facing is a compass angle in degrees. Height, roll (positive: right wing down) and
+   * pitch (positive: nose up) are only for show (see motion.ts).
+   */
+  setPose(x: number, y: number, facing: number, height = 0, roll = 0, pitch = 0): void {
+    this.group.position.set(x, height, -y);
     this.group.rotation.y = -(facing * Math.PI) / 180;
+    // the ship's nose is -z and its right +x: rolling right turns +x down, which is a negative turn about z
+    this.mesh.rotation.set(pitch, 0, -roll);
   }
 
   dispose(): void {

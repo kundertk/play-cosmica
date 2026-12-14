@@ -23,7 +23,7 @@ import { usePlayback } from './usePlayback';
 
 type Live = { status: 'running'; tick: number } | { status: 'error'; message: string } | { status: 'done'; battle: LoadedBattle; ms: number; comparison: Comparison };
 
-const OPTIONS: SceneOptions = { names: false, targetLines: false, smoke: true };
+const OPTIONS: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true };
 
 export function ComparePage() {
   const { id } = useParams();

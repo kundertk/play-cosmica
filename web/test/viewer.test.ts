@@ -98,3 +98,58 @@ describe('palette', () => {
     expect(spriteIndex('x')).toBe(0);
   });
 });
+
+describe('height and banking (for show only)', async () => {
+  const { ShipMotion } = await import('../src/viewer/motion');
+  const recording = demo('line-battle');
+  const source = new BattleSource(recording);
+  const motion = new ShipMotion(source);
+
+  it('ships far from every other ship stay level at height 0', () => {
+    expect(motion.height(0, 0)).toBe(0);
+    expect(motion.attitude(0, 0).roll).toBe(0);
+  });
+  it('the same tick always gives the same height (nothing depends on earlier frames)', () => {
+    const at = (t: number) => recording.ships.map((_, i) => motion.height(i, t));
+    const a = at(1800);
+    at(200);
+    at(3000);
+    expect(at(1800)).toEqual(a);
+  });
+  it('close ships are pushed apart, one up and one down, and nobody goes beyond the limit', () => {
+    let pushed = 0;
+    for (let t = 0; t <= source.ticks; t += 20) {
+      const hs = recording.ships.map((_, i) => motion.height(i, t));
+      for (const [i, h] of hs.entries()) expect(Math.abs(h)).toBeLessThanOrEqual(motion.span(i) * 1.2 + 1e-9);
+      if (hs.some((h) => h > 0.1) && hs.some((h) => h < -0.1)) pushed++;
+    }
+    expect(pushed).toBeGreaterThan(5);
+  });
+  it('heights change smoothly from one tick to the next', () => {
+    let worst = 0;
+    for (let t = 1; t <= source.ticks; t++) {
+      for (let i = 0; i < recording.ships.length; i++) {
+        // a ship that was just destroyed is no longer drawn, so its own height does not matter
+        if (!source.shipPose(i, t)?.present || !source.shipPose(i, t - 1)?.present) continue;
+        worst = Math.max(worst, Math.abs(motion.height(i, t) - motion.height(i, t - 1)));
+      }
+    }
+    expect(worst).toBeLessThan(0.25);
+  });
+  it('a turning ship banks into the turn, within the limit', () => {
+    let banked = 0;
+    for (let t = 0; t <= source.ticks; t += 10) {
+      for (let i = 0; i < recording.ships.length; i++) {
+        const r = motion.attitude(i, t).roll;
+        expect(Math.abs(r)).toBeLessThanOrEqual((35 * Math.PI) / 180 + 1e-9);
+        if (Math.abs(r) > 0.1) banked++;
+      }
+    }
+    expect(banked).toBeGreaterThan(10);
+  });
+  it('switched off, everything is level', () => {
+    const off = new ShipMotion(source);
+    off.enabled = false;
+    for (let i = 0; i < recording.ships.length; i++) expect(off.attitude(i, 1800)).toEqual({ height: 0, roll: 0, pitch: 0 });
+  });
+});

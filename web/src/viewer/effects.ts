@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Rules, RecordedEvent, ShipPose } from '@cosmica/engine';
 import { LAYER_COLORS } from './palette';
 import { ParticleSystem, visualRandom } from './particles';
+import type { ShipMotion } from './motion';
 import type { BattleSource } from './source';
 import { HULL_RADIUS, VISUAL_SCALE } from './shipVisual';
 
@@ -14,7 +15,7 @@ const REPLAY_WINDOW = 45;
 
 /** HTML text drawn over the 3D view at positions of the battle. */
 export class Labels {
-  private readonly transient: { el: HTMLElement; x: number; y: number; t0: number; life: number; rise: number }[] = [];
+  private readonly transient: { el: HTMLElement; x: number; y: number; base: number; t0: number; life: number; rise: number }[] = [];
   private readonly persistent = new Map<string, HTMLElement>();
   private seen = new Set<string>();
   private readonly v = new THREE.Vector3();
@@ -22,9 +23,9 @@ export class Labels {
   constructor(private readonly layer: HTMLElement) {}
 
   /** Text that floats up and fades away. */
-  float(x: number, y: number, text: string, color: string, t0: number, life: number): void {
+  float(x: number, y: number, text: string, color: string, t0: number, life: number, base = 0): void {
     const el = this.make(text, color, 'cos-float');
-    this.transient.push({ el, x, y, t0, life, rise: 5 });
+    this.transient.push({ el, x, y, base, t0, life, rise: 5 });
   }
 
   clearTransient(): void {
@@ -69,7 +70,7 @@ export class Labels {
       }
       const k = age / t.life;
       t.el.style.opacity = String(1 - k * k);
-      this.place(t.el, t.x, 0, t.y, camera, width, height, 1.5 + t.rise * k);
+      this.place(t.el, t.x, t.base, t.y, camera, width, height, 1.5 + t.rise * k);
     }
   }
 
@@ -107,6 +108,17 @@ interface TimedMesh {
 }
 
 const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+/** Lay a flat 1 by 1 strip (FLAT_PLANE) between two points of the battle, each at its own height, `width` wide. */
+export function placeStrip(mesh: THREE.Object3D, x1: number, y1: number, h1: number, x2: number, y2: number, h2: number, width: number): void {
+  const dx = x2 - x1;
+  const dz = -(y2 - y1);
+  const flat = Math.hypot(dx, dz);
+  mesh.position.set((x1 + x2) / 2, (h1 + h2) / 2, -(y1 + y2) / 2);
+  mesh.rotation.order = 'YZX';
+  mesh.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(h2 - h1, flat));
+  mesh.scale.set(Math.hypot(flat, h2 - h1), 1, width);
+}
 const QUADRANT_CENTER = { fore: 90, aft: 270, star: 0, port: 180 } as const; // degrees in the plane of the ring, nose = 90
 
 export interface EffectsOptions {
@@ -128,6 +140,7 @@ export class Effects {
     private readonly labels: Labels,
     /** Color of an empire (index) at a tick. */
     private readonly colorOf: (empire: number) => string,
+    private readonly motion: ShipMotion,
   ) {
     scene.add(this.spark.points, this.smokeParticles.points);
   }
@@ -160,6 +173,10 @@ export class Effects {
     return this.source.reader.shipAt(ship, tick);
   }
 
+  private h(ship: number, tick: number): number {
+    return this.motion.height(ship, tick);
+  }
+
   private mount(ship: number, weaponKey: string, at: { x: number; y: number; facing: number }): [number, number] {
     const info = this.source.recording.ships[ship]!;
     const points = (info.drone ? this.rules.constants.droneHardPoints : this.rules.constants.hardPoints[info.hull]) as Record<string, number[]> | undefined;
@@ -190,10 +207,11 @@ export class Effects {
           [x2, y2] = [x2 + Math.sin(a) * side, y2 + Math.cos(a) * side];
         }
         const color = this.colorOf(this.source.empireOf(e['ship'] as number, t));
-        this.beam(x1, y1, x2, y2, color, 0.9, t, 20, e['result'] === 'hit' ? 1 : 0.55);
-        this.beam(x1, y1, x2, y2, '#ffffff', 0.25, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
-        this.spark.add({ tick: t, life: 12, position: [x1, 1.2, -y1], velocity: [0, 0, 0], size: [2.2, 0.5], color, alpha: 0.9 });
-        if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2, -y2], velocity: [0, 0, 0], size: [3, 0.8], color: '#ffffff', alpha: 0.9 });
+        const [h1, h2] = [this.h(e['ship'] as number, t), this.h(e['target'] as number, t)];
+        this.beam(x1, y1, h1, x2, y2, h2, color, 0.9, t, 20, e['result'] === 'hit' ? 1 : 0.55);
+        this.beam(x1, y1, h1, x2, y2, h2, '#ffffff', 0.25, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
+        this.spark.add({ tick: t, life: 12, position: [x1, 1.2 + h1, -y1], velocity: [0, 0, 0], size: [2.2, 0.5], color, alpha: 0.9 });
+        if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2 + h2, -y2], velocity: [0, 0, 0], size: [3, 0.8], color: '#ffffff', alpha: 0.9 });
         break;
       }
       case 'ams': {
@@ -201,20 +219,20 @@ export class Effects {
         const missile = this.source.reader.missilesAt(t).find((m) => m.id === e['missile']) ?? this.source.reader.missilesAt(t - 1).find((m) => m.id === e['missile']);
         if (from === null || missile === undefined) return;
         const [x1, y1] = this.mount(e['ship'] as number, e['weapon'] as string, from);
-        this.beam(x1, y1, missile.x, missile.y, this.colorOf(this.source.empireOf(e['ship'] as number, t)), 0.35, t, 12, e['hit'] ? 0.95 : 0.45);
+        this.beam(x1, y1, this.h(e['ship'] as number, t), missile.x, missile.y, this.motion.missileHeight(missile.id, missile.x, missile.y, t), this.colorOf(this.source.empireOf(e['ship'] as number, t)), 0.35, t, 12, e['hit'] ? 0.95 : 0.45);
         break;
       }
       case 'launch': {
         const from = this.pose(e['ship'] as number, t);
         if (from === null) return;
         const [x, y] = this.mount(e['ship'] as number, e['weapon'] as string, from);
-        this.burst(t, x, y, 6, 0.08, 12, '#ffd9a0', 0.9, 0.5, visualRandom(t * 7 + (e['missile'] as number)));
+        this.burst(t, x, y, this.h(e['ship'] as number, t), 6, 0.08, 12, '#ffd9a0', 0.9, 0.5, visualRandom(t * 7 + (e['missile'] as number)));
         break;
       }
       case 'drone': {
         const from = this.pose(e['ship'] as number, t);
         if (from === null) return;
-        this.ring(from.x, from.y, this.spanOf(e['ship'] as number) * 0.8, '#9ad7ff', t, 20);
+        this.ring(from.x, from.y, this.h(e['ship'] as number, t), this.spanOf(e['ship'] as number) * 0.8, '#9ad7ff', t, 20);
         break;
       }
       case 'hit': {
@@ -223,18 +241,20 @@ export class Effects {
         if (at === null) return;
         const layer = e['layer'] as keyof typeof LAYER_COLORS;
         const color = LAYER_COLORS[layer];
-        this.labels.float(at.x, at.y, `${e['quad']} ${Math.round(e['amount'] as number)}`, color, t, 50);
-        if (layer !== 'hull') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, color, t, layer === 'shield' ? 14 : 8);
-        this.burst(t, at.x, at.y, layer === 'hull' ? 9 : 4, 0.06, 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3, visualRandom(t * 31 + ship));
+        const base = this.h(ship, t);
+        this.labels.float(at.x, at.y, `${e['quad']} ${Math.round(e['amount'] as number)}`, color, t, 50, base);
+        if (layer !== 'hull') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, base, color, t, layer === 'shield' ? 14 : 8);
+        this.burst(t, at.x, at.y, base, layer === 'hull' ? 9 : 4, 0.06, 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3, visualRandom(t * 31 + ship));
         break;
       }
       case 'missileEnd': {
         const last = this.source.reader.missilesAt(t - 1).find((m) => m.id === e['missile']) ?? this.source.reader.missilesAt(t).find((m) => m.id === e['missile']);
         if (last === undefined) return;
         const why = e['why'] as string;
-        if (why === 'hit') this.burst(t, last.x, last.y, 14, 0.12, 22, '#ffb347', 1, 0.5, visualRandom(t * 13 + (e['missile'] as number)));
-        else if (why === 'shot') this.burst(t, last.x, last.y, 18, 0.14, 26, '#ff7a1a', 1, 0.6, visualRandom(t * 17 + (e['missile'] as number)));
-        else this.burst(t, last.x, last.y, 4, 0.04, 16, '#8a8a8a', 0.5, 0.25, visualRandom(t * 19 + (e['missile'] as number)));
+        const mh = this.motion.missileHeight(last.id, last.x, last.y, t);
+        if (why === 'hit') this.burst(t, last.x, last.y, mh, 14, 0.12, 22, '#ffb347', 1, 0.5, visualRandom(t * 13 + (e['missile'] as number)));
+        else if (why === 'shot') this.burst(t, last.x, last.y, mh, 18, 0.14, 26, '#ff7a1a', 1, 0.6, visualRandom(t * 17 + (e['missile'] as number)));
+        else this.burst(t, last.x, last.y, mh, 4, 0.04, 16, '#8a8a8a', 0.5, 0.25, visualRandom(t * 19 + (e['missile'] as number)));
         break;
       }
       case 'destroyed': {
@@ -247,7 +267,7 @@ export class Effects {
       case 'takeover': {
         const ship = e['ship'] as number;
         const at = this.pose(ship, t);
-        if (at !== null) this.ring(at.x, at.y, this.spanOf(ship) * 1.4, this.colorOf(e['by'] as number), t, 40);
+        if (at !== null) this.ring(at.x, at.y, this.h(ship, t), this.spanOf(ship) * 1.4, this.colorOf(e['by'] as number), t, 40);
         break;
       }
       default:
@@ -267,47 +287,42 @@ export class Effects {
     return new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   }
 
-  /** A flat strip between two battle points. */
-  private beam(x1: number, y1: number, x2: number, y2: number, color: string, width: number, t0: number, life: number, opacity: number): void {
+  /** A flat strip between two battle points, each at its own height. */
+  private beam(x1: number, y1: number, h1: number, x2: number, y2: number, h2: number, color: string, width: number, t0: number, life: number, opacity: number): void {
     const material = this.basic(color);
     const mesh = new THREE.Mesh(FLAT_PLANE, material);
-    const dx = x2 - x1;
-    const dz = -(y2 - y1);
-    const length = Math.hypot(dx, dz);
-    mesh.position.set((x1 + x2) / 2, 1.1, -(y1 + y2) / 2);
-    mesh.rotation.y = Math.atan2(-dz, dx);
-    mesh.scale.set(length, 1, width);
+    placeStrip(mesh, x1, y1, 1.1 + h1, x2, y2, 1.1 + h2, width);
     this.timedMesh(mesh, material, t0, life, opacity, (k) => {
       mesh.scale.z = width * (1 - k * 0.7);
     });
   }
 
-  private ring(x: number, y: number, radius: number, color: string, t0: number, life: number): void {
+  private ring(x: number, y: number, h: number, radius: number, color: string, t0: number, life: number): void {
     const material = this.basic(color);
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), material);
-    mesh.position.set(x, 0.5, -y);
+    mesh.position.set(x, 0.5 + h, -y);
     this.timedMesh(mesh, material, t0, life, 0.9, (k) => mesh.scale.setScalar(radius * (0.4 + k)));
   }
 
   /** A flash on the side of a ship that shields or armor took a hit on. */
-  private shieldFlash(ship: number, quad: keyof typeof QUADRANT_CENTER, at: { x: number; y: number; facing: number }, color: string, t0: number, life: number): void {
+  private shieldFlash(ship: number, quad: keyof typeof QUADRANT_CENTER, at: { x: number; y: number; facing: number }, h: number, color: string, t0: number, life: number): void {
     const r = this.spanOf(ship) * 0.55;
     const start = rad(QUADRANT_CENTER[quad] - 45);
     const material = this.basic(color);
     const geometry = new THREE.RingGeometry(r * 0.92, r, 24, 1, start, rad(90)).rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.position.set(at.x, 0.4, -at.y);
+    mesh.position.set(at.x, 0.4 + h, -at.y);
     mesh.rotation.y = -rad(at.facing);
     this.timedMesh(mesh, material, t0, life, 0.95, () => undefined);
   }
 
-  private burst(tick: number, x: number, y: number, count: number, speed: number, life: number, color: string, alpha: number, size: number, random: () => number): void {
+  private burst(tick: number, x: number, y: number, h: number, count: number, speed: number, life: number, color: string, alpha: number, size: number, random: () => number): void {
     for (let i = 0; i < count; i++) {
       const a = random() * Math.PI * 2;
       const s = speed * (0.3 + random());
       this.spark.add({
         tick, life: life * (0.6 + random() * 0.8),
-        position: [x, 0.8, -y], velocity: [Math.cos(a) * s, (random() - 0.3) * s * 0.4, Math.sin(a) * s], size: [size * VISUAL_SCALE * 0.5, 0], color, alpha,
+        position: [x, 0.8 + h, -y], velocity: [Math.cos(a) * s, (random() - 0.3) * s * 0.4, Math.sin(a) * s], size: [size * VISUAL_SCALE * 0.5, 0], color, alpha,
       });
     }
   }
@@ -318,13 +333,14 @@ export class Effects {
     const size = this.source.recording.ships[ship]!.size;
     const bits = size === 'large' ? 150 : size === 'small' ? 90 : 55;
     const random = visualRandom(t * 97 + ship);
-    this.spark.add({ tick: t, life: 10, position: [at.x, 1, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
-    this.spark.add({ tick: t, life: 26, position: [at.x, 1, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
+    const h = this.h(ship, t);
+    this.spark.add({ tick: t, life: 10, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
+    this.spark.add({ tick: t, life: 26, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
     for (let i = 0; i < bits; i++) {
       const a = random() * Math.PI * 2;
       const s = span * (0.006 + random() * 0.04);
       this.spark.add({
-        tick: t, life: 30 + random() * 50, position: [at.x, 0.8, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
+        tick: t, life: 30 + random() * 50, position: [at.x, 0.8 + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
         size: [span * (0.22 + random() * 0.3), span * 0.05], color: random() < 0.5 ? color : '#ffb04a', alpha: 1,
       });
     }
@@ -332,7 +348,7 @@ export class Effects {
       const a = random() * Math.PI * 2;
       const s = span * 0.004 * random();
       this.smokeParticles.add({
-        tick: t, life: 90 + random() * 60, position: [at.x, 0.5, -at.y], velocity: [Math.cos(a) * s, 0.002 * span, Math.sin(a) * s],
+        tick: t, life: 90 + random() * 60, position: [at.x, 0.5 + h, -at.y], velocity: [Math.cos(a) * s, 0.002 * span, Math.sin(a) * s],
         size: [span * 0.5, span * 1.6], color: '#3a3a3a', alpha: 0.5,
       });
     }
@@ -350,13 +366,14 @@ export class Effects {
       const random = visualRandom(t * 7919);
       for (const m of this.source.reader.missilesAt(t)) {
         const back = rad(m.facing + 180);
+        const mh = this.motion.missileHeight(m.id, m.x, m.y, t);
         this.spark.add({
-          tick: t, life: 26, position: [m.x + Math.sin(back) * 0.6, 0.7, -(m.y + Math.cos(back) * 0.6)], velocity: [0, 0, 0],
+          tick: t, life: 26, position: [m.x + Math.sin(back) * 0.6, 0.7 + mh, -(m.y + Math.cos(back) * 0.6)], velocity: [0, 0, 0],
           size: [0.55, 0], color: '#ffc27a', alpha: 0.55,
         });
         if (random() < 0.5) {
           this.smokeParticles.add({
-            tick: t, life: 40, position: [m.x + Math.sin(back), 0.5, -(m.y + Math.cos(back))], velocity: [0, 0.004, 0], size: [0.5, 1.4], color: '#6a6a6a', alpha: 0.3,
+            tick: t, life: 40, position: [m.x + Math.sin(back), 0.5 + mh, -(m.y + Math.cos(back))], velocity: [0, 0.004, 0], size: [0.5, 1.4], color: '#6a6a6a', alpha: 0.3,
           });
         }
       }
@@ -375,7 +392,7 @@ export class Effects {
         const span = this.spanOf(ship);
         const back = rad(pose.facing + 180);
         this.smokeParticles.add({
-          tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6, -(pose.y + Math.cos(back) * span * 0.3)],
+          tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6 + this.h(ship, t), -(pose.y + Math.cos(back) * span * 0.3)],
           velocity: [(random() - 0.5) * 0.004 * span, 0.003 * span, 0], size: [span * 0.25, span * (0.6 + damage)], color: '#555555', alpha: 0.25 + damage * 0.35,
         });
       });
