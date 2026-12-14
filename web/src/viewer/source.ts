@@ -22,11 +22,22 @@ export interface Boarding {
   marines: { t: number; assault: number; defender: number }[];
 }
 
+export const QUADS = ['fore', 'aft', 'port', 'star'] as const;
+export type Quad = (typeof QUADS)[number];
+
+/** A shield quadrant that ran out: the tick of the last hit it took before hits started to reach armor or hull there. */
+export interface ShieldCollapse {
+  ship: number;
+  quad: Quad;
+  t: number;
+}
+
 export class BattleSource {
   readonly reader: RecordingReader;
   /** For each ship, the ticks at which it changed sides and to which empire (index), after its first empire. */
   private readonly owners: [number, number][][];
   readonly boardings: Boarding[] = [];
+  readonly collapses: ShieldCollapse[] = [];
 
   constructor(readonly recording: Recording) {
     this.reader = new RecordingReader(recording);
@@ -48,10 +59,45 @@ export class BattleSource {
         if (b !== undefined) b.end = e.t;
       }
     }
+    // shield collapses: a hit on a quadrant's shield followed by hits on that quadrant that got through to armor or hull
+    const lastShieldHit = new Map<string, number>();
+    for (const e of recording.events) {
+      if (e.k !== 'hit') continue;
+      const key = `${e['ship'] as number}-${e['quad'] as string}`;
+      if (e['layer'] === 'shield') lastShieldHit.set(key, e.t);
+      else if (lastShieldHit.has(key)) {
+        this.collapses.push({ ship: e['ship'] as number, quad: e['quad'] as Quad, t: lastShieldHit.get(key)! });
+        lastShieldHit.delete(key);
+      }
+    }
     // a boarding that never reported its end stops when either ship was destroyed, or with the battle
     for (const b of this.boardings) {
       if (b.end < 0) b.end = Math.min(destroyed.get(b.assault) ?? this.ticks, destroyed.get(b.ship) ?? this.ticks);
     }
+  }
+
+  /**
+   * How full each shield quadrant is at `tick` (0 to 1, fore, aft, port, star), between the status samples on either side, or
+   * null when the ship has no shields at all.
+   */
+  shieldStrength(ship: number, tick: number): [number, number, number, number] | null {
+    const r = this.reader;
+    const a = r.statusAt(Math.floor(tick));
+    const rowA = a?.rows[ship];
+    if (a === undefined || rowA === undefined || rowA === null) return null;
+    const b = r.statusAt(a.t + this.recording.statusEvery);
+    const rowB = b !== undefined && b.t > a.t ? b.rows[ship] : undefined;
+    const k = rowB === undefined || rowB === null || b === undefined ? 0 : Math.max(0, Math.min(1, (tick - a.t) / (b.t - a.t)));
+    let any = false;
+    const out = QUADS.map((q) => {
+      const max = r.column(rowA, `maxSp.${q}`);
+      if (max <= 0) return 0;
+      any = true;
+      const now = r.column(rowA, `sp.${q}`);
+      const next = rowB === undefined || rowB === null ? now : r.column(rowB, `sp.${q}`);
+      return Math.max(0, Math.min(1, (now + (next - now) * k) / max));
+    }) as [number, number, number, number];
+    return any ? out : null;
   }
 
   /** Boardings under way at `tick`, with the marines each side has then. */

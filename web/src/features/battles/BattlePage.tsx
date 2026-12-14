@@ -36,7 +36,7 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
-const SHOW = ['names', 'targetLines', 'smoke', 'depth', 'lights', 'glow'] as const;
+const SHOW = ['names', 'targetLines', 'numbers', 'smoke', 'depth', 'lights', 'glow', 'shields'] as const;
 
 const formatTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -51,7 +51,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   }, [playback, scene]);
   const [selected, setSelected] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('free');
-  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE });
+  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false });
   const seconds = view.tick * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
@@ -146,10 +146,12 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           >
             <ToggleGroupItem value="names">Names</ToggleGroupItem>
             <ToggleGroupItem value="targetLines">Targets</ToggleGroupItem>
+            <ToggleGroupItem value="numbers">Numbers</ToggleGroupItem>
             <ToggleGroupItem value="smoke">Smoke</ToggleGroupItem>
             <ToggleGroupItem value="depth">Depth</ToggleGroupItem>
             <ToggleGroupItem value="lights">Lights</ToggleGroupItem>
             <ToggleGroupItem value="glow">Glow</ToggleGroupItem>
+            <ToggleGroupItem value="shields">Shields</ToggleGroupItem>
           </ToggleGroup>
           <label className="flex w-44 items-center gap-2 text-xs text-muted-foreground">
             Shine

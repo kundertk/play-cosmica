@@ -20,7 +20,7 @@ test('lights on and off', async ({ page }) => {
       c.playback.seek(tick);
       const p = c.scene.source.reader.shipAt(ship, tick);
       c.scene.controls.target.set(p.x, 0, -p.y);
-      c.scene.camera.position.set(p.x, 22, -p.y + 26);
+      c.scene.camera.position.set(p.x, 14, -p.y + 17);
     }, [Number(shipText), Number(tickText), lights] as const);
     await page.waitForTimeout(700);
     await page.screenshot({ path: `e2e/shots/lights-${lights ? 'on' : 'off'}.png` });

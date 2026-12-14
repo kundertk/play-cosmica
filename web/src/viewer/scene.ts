@@ -12,6 +12,7 @@ import { SpriteTextures } from './assets';
 import type { HullOutlines } from './assets';
 import { Effects, Labels, placeStrip } from './effects';
 import { ShipMotion } from './motion';
+import { ShieldBubbles } from './shields';
 import { empireColor, spriteIndex } from './palette';
 import { DEFAULT_SHINE, ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
 import type { BattleSource } from './source';
@@ -32,6 +33,10 @@ export interface SceneOptions {
   glow: boolean;
   /** How shiny the hulls are, 0 (matte) to 1 (mirror-like). */
   shine: number;
+  /** Shield bubbles: how full each side's shield is, hits and collapses. */
+  shields: boolean;
+  /** Damage numbers over every hit (the selected ship always shows them). */
+  numbers: boolean;
 }
 
 /** Phones and tablets: small screens or touch only. Used for the default of the costly options. */
@@ -66,10 +71,11 @@ export class BattleScene {
   private width = 1;
   private height = 1;
   private readonly empireHex: string[];
-  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE };
+  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false };
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   readonly motion: ShipMotion;
+  private readonly shields: ShieldBubbles;
   /** Called when the user taps a ship (or empty space, with null). */
   onSelect: (ship: number | null) => void = () => undefined;
 
@@ -102,6 +108,7 @@ export class BattleScene {
     this.geometries = new ShipGeometries(outlines);
     this.motion = new ShipMotion(source);
     this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff', this.motion);
+    this.shields = new ShieldBubbles(this.scene, source, this.motion);
     this.effects.options.smoke = true;
 
     this.selectionRing = new THREE.Mesh(
@@ -303,6 +310,7 @@ export class BattleScene {
 
   setSelected(ship: number | null): void {
     this.selected = ship;
+    this.effects.selected = ship;
   }
 
   setCameraMode(mode: CameraMode): void {
@@ -325,8 +333,10 @@ export class BattleScene {
   setOptions(options: SceneOptions): void {
     this.options = options;
     this.effects.options.smoke = options.smoke;
+    this.effects.options.numbers = options.numbers;
     this.effects.lighting = options.lights;
     this.motion.enabled = options.depth;
+    this.shields.enabled = options.shields;
     for (const visual of this.ships.values()) visual.setShine(options.shine);
     if (options.glow && this.composer === null) this.makeComposer();
   }
@@ -391,6 +401,7 @@ export class BattleScene {
       }
     }
 
+    this.shields.update(tick, (i) => this.source.smoothFacing(i, tick));
     this.updateOverlays(tick, shown, status);
     this.effects.update(tick);
     this.labels.update(tick, this.camera, this.width, this.height);
@@ -501,6 +512,7 @@ export class BattleScene {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.effects.dispose();
+    this.shields.dispose();
     this.composer?.dispose();
     this.bloom?.dispose();
     this.scene.environment?.dispose();

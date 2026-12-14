@@ -123,6 +123,8 @@ const QUADRANT_CENTER = { fore: 90, aft: 270, star: 0, port: 180 } as const; // 
 
 export interface EffectsOptions {
   smoke: boolean;
+  /** Damage numbers over every hit (otherwise only over the selected ship). */
+  numbers: boolean;
 }
 
 /** A short burst of light: it lights up the hulls around it (see FlashLights). */
@@ -154,7 +156,9 @@ export class Effects {
   /** Lights on (they cost the most on a phone). */
   lighting = true;
   private lastSpawnTick = 0;
-  options: EffectsOptions = { smoke: true };
+  options: EffectsOptions = { smoke: true, numbers: false };
+  /** The selected ship gets damage numbers even when they are off. */
+  selected: number | null = null;
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -304,9 +308,14 @@ export class Effects {
         const layer = e['layer'] as keyof typeof LAYER_COLORS;
         const color = LAYER_COLORS[layer];
         const base = this.h(ship, t);
-        this.labels.float(at.x, at.y, `${e['quad']} ${Math.round(e['amount'] as number)}`, color, t, 50, base);
-        if (layer !== 'hull') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, base, color, t, layer === 'shield' ? 14 : 8);
-        this.burst(t, at.x, at.y, base, layer === 'hull' ? 9 : 4, 0.06, 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3, visualRandom(t * 31 + ship));
+        const amount = e['amount'] as number;
+        if (this.options.numbers || ship === this.selected) this.labels.float(at.x, at.y, `${e['quad']} ${Math.round(amount)}`, color, t, 50, base);
+        // without numbers the size of the hit shows how hard it was: more and bigger sparks, a bigger flash
+        const weight = Math.min(2.5, 0.6 + amount / 500);
+        // shield hits show on the shield bubble (shields.ts); armor gets a short arc on the side that was hit
+        if (layer === 'armor') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, base, color, t, 8);
+        this.burst(t, at.x, at.y, base, Math.round((layer === 'hull' ? 9 : 4) * weight), 0.06 * Math.sqrt(weight), 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3 * Math.sqrt(weight), visualRandom(t * 31 + ship));
+        if (layer === 'hull') this.flash(at.x, at.y, base, t, 16, '#ff8a3c', 150 * weight, 14 + 4 * weight);
         break;
       }
       case 'missileEnd': {
