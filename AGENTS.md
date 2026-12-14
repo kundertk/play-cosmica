@@ -143,6 +143,8 @@ Each item is a place where the TypeScript engine deliberately differs from the P
 Players need to be told when a round ends. This is a later item, not part of the first slices. Today the server does it by SMTP: `endRound` (`anwserver.py` line about 1508, mail at about 1546) and the "round will end in one hour" warning in `endRoundCounter` (about 1620) both call `sendSMTPMail`. The web port will need to keep this working, or add web push or in-page notices, once accounts exist.
 
 ## Web port: state
+The plan for the web service, API, frontend, battle replays and deployment is in `docs/web-architecture.md` (decisions the owner made are marked "Decided"; the rest are proposals). Read it before building any web part.
+
 The Python 3 server and a test suite exist; no web API or frontend yet. The earlier prototype is the unmerged `origin/cherrypy` branch of `../anw` (CherryPy + Mako + PixiJS, session login, read-only map and mail). See `docs/anw-era-notes.md`. It's a pattern reference only.
 
 Next steps:
