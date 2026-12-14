@@ -14,8 +14,8 @@ import { Effects, Labels, placeStrip } from './effects';
 import { ShipMotion } from './motion';
 import { ShieldBubbles } from './shields';
 import { empireColor, spriteIndex } from './palette';
-import { DEFAULT_SHINE, ShipGeometries, ShipVisual, VISUAL_SCALE, markSpot } from './shipVisual';
-import type { BattleSource } from './source';
+import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
+import type { BattleSource, ComponentLoss } from './source';
 
 export type CameraMode = 'free' | 'top' | 'follow';
 
@@ -55,6 +55,8 @@ export class BattleScene {
   private readonly effects: Effects;
   private readonly textures: SpriteTextures;
   private readonly geometries: ShipGeometries;
+  /** Where each hole sits on its ship's picture (u, v), by `ship:weapon` or `ship:hit-n`. */
+  private readonly holeSpots = new Map<string, [number, number]>();
   private readonly ships = new Map<number, ShipVisual>();
   private readonly missiles = new Map<number, THREE.Mesh>();
   private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
@@ -79,7 +81,7 @@ export class BattleScene {
   /** Called when the user taps a ship (or empty space, with null). */
   onSelect: (ship: number | null) => void = () => undefined;
 
-  constructor(private readonly container: HTMLElement, readonly source: BattleSource, rules: Rules, outlines: HullOutlines) {
+  constructor(private readonly container: HTMLElement, readonly source: BattleSource, private readonly rules: Rules, outlines: HullOutlines) {
     this.empireHex = source.recording.empires.map((e) => empireColor(e.color1));
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -110,6 +112,10 @@ export class BattleScene {
     this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff', this.motion);
     this.shields = new ShieldBubbles(this.scene, source, this.motion);
     this.effects.options.smoke = true;
+    this.effects.holeSpot = (ship, loss) => {
+      const [u, v] = this.holeAt(ship, loss);
+      return [u, v, this.geometries.surfaceAt(this.source.recording.ships[ship]!.hull, u, v)];
+    };
     this.effects.hullSpot = (ship, hit) => {
       const hull = this.source.recording.ships[ship]!.hull;
       const [u, v] = markSpot(hull, hit, this.geometries);
@@ -257,6 +263,19 @@ export class BattleScene {
 
   // ------------------------------------------------------------------------------------------------ controls
 
+  private holeAt(ship: number, loss: ComponentLoss): [number, number] {
+    const key = `${ship}:${loss.weapon ?? `hit-${loss.hit.n}`}`;
+    let spot = this.holeSpots.get(key);
+    if (spot === undefined) {
+      const info = this.source.recording.ships[ship]!;
+      const points = (info.drone ? this.rules.constants.droneHardPoints : this.rules.constants.hardPoints[info.hull]) as Record<string, number[]> | undefined;
+      const span = HULL_RADIUS[info.size] * 2 * VISUAL_SCALE;
+      spot = holeSpot(info.hull, loss, this.geometries, span, loss.weapon === null ? undefined : points?.[loss.weapon]);
+      this.holeSpots.set(key, spot);
+    }
+    return spot;
+  }
+
   /** Point the camera at the ships present at `tick`, from the tilted view, close enough to fill the screen. */
   frameShips(tick: number): void {
     let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
@@ -381,7 +400,7 @@ export class BattleScene {
       const attitude = this.motion.attitude(i, tick);
       const facing = this.source.smoothFacing(i, tick) ?? pose.facing;
       visual.setPose(pose.x, pose.y, facing, attitude.height, attitude.roll, attitude.pitch);
-      visual.setDamage(this.source.hullDamage(i, tick), this.geometries);
+      visual.setDamage(this.source.hullDamage(i, tick), this.geometries, (loss) => this.holeAt(i, loss));
       visual.group.visible = true;
     }
 

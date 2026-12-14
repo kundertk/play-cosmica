@@ -36,10 +36,27 @@ export interface ShieldCollapse {
 export interface HullHit {
   t: number;
   quad: Quad;
+  /** The damage that reached the hull: all of it past the shields, armor soak counted half. */
   amount: number;
+  /** 'hull' when some of it got past the armor into the components and structure. */
   layer: 'armor' | 'hull';
   /** Order among the ship's hull hits (to place it a little differently from the others). */
   n: number;
+}
+
+/**
+ * Components knocked out by a hit leave a hole in the hull: one crater in the middle of the hit's scorch mark for the
+ * ordinary parts, and one at its hard point for each weapon.
+ */
+export interface ComponentLoss {
+  t: number;
+  quad: Quad;
+  /** The slots of the components lost (one for a weapon). */
+  slots: string[];
+  /** The weapon's key (`quad-slot`) when this is a weapon's hole. */
+  weapon: string | null;
+  /** The hit that did it. */
+  hit: HullHit;
 }
 
 export interface HullDamage {
@@ -47,11 +64,14 @@ export interface HullDamage {
   wear: [number, number, number, number];
   /** The newest marks, oldest first. */
   marks: { hit: HullHit; hot: number }[];
+  /** The holes so far (the first MAX_HOLES), each with the ticks since it was made. */
+  holes: { loss: ComponentLoss; age: number }[];
 }
 
 /** Ticks a fresh scorch mark glows. */
 export const MARK_GLOW = 60;
 export const MAX_MARKS = 12;
+export const MAX_HOLES = 24;
 
 export class BattleSource {
   readonly reader: RecordingReader;
@@ -60,6 +80,7 @@ export class BattleSource {
   readonly boardings: Boarding[] = [];
   readonly collapses: ShieldCollapse[] = [];
   private readonly hullHits: HullHit[][];
+  private readonly losses: ComponentLoss[][];
   private readonly maxIsp: number[];
 
   constructor(readonly recording: Recording) {
@@ -83,11 +104,28 @@ export class BattleSource {
       }
     }
     // hits that got past the shields, per ship, in order
+    // (`layer` is the first defence a hit met; `through` is what got past shields and armor into the ship)
     this.hullHits = recording.ships.map(() => []);
+    this.losses = recording.ships.map(() => []);
     for (const e of recording.events) {
-      if (e.k !== 'hit' || e['layer'] === 'shield') continue;
-      const list = this.hullHits[e['ship'] as number]!;
-      list.push({ t: e.t, quad: e['quad'] as Quad, amount: e['amount'] as number, layer: e['layer'] as 'armor' | 'hull', n: list.length });
+      if (e.k !== 'hit') continue;
+      const ship = e['ship'] as number;
+      const quad = e['quad'] as Quad;
+      const through = e['through'] as number;
+      const layer = e['layer'] as 'shield' | 'armor' | 'hull';
+      if (layer === 'shield' && through <= 0) continue;
+      const amount = layer === 'shield' ? through : through + ((e['amount'] as number) - through) * 0.5;
+      const list = this.hullHits[ship]!;
+      const hit: HullHit = { t: e.t, quad, amount, layer: through > 0 ? 'hull' : 'armor', n: list.length };
+      list.push(hit);
+      const weapons = recording.ships[ship]!.weapons;
+      const parts: string[] = [];
+      for (const slot of (e['lost'] as string[] | undefined) ?? []) {
+        const key = `${quad}-${slot}`;
+        if (weapons.includes(key)) this.losses[ship]!.push({ t: e.t, quad, slots: [slot], weapon: key, hit });
+        else parts.push(slot);
+      }
+      if (parts.length > 0) this.losses[ship]!.push({ t: e.t, quad, slots: parts, weapon: null, hit });
     }
     const first = recording.status[0];
     this.maxIsp = recording.ships.map((_, i) => {
@@ -121,13 +159,18 @@ export class BattleSource {
     let last = -1;
     for (let i = 0; i < hits.length && hits[i]!.t <= tick; i++) {
       const h = hits[i]!;
-      totals[QUADS.indexOf(h.quad)]! += h.layer === 'hull' ? h.amount : h.amount * 0.5;
+      totals[QUADS.indexOf(h.quad)]! += h.amount;
       last = i;
     }
     const scale = (this.maxIsp[ship] ?? 1000) * 0.2;
     const wear = totals.map((d) => 1 - Math.exp(-d / scale)) as [number, number, number, number];
     const marks = hits.slice(Math.max(0, last + 1 - MAX_MARKS), last + 1).map((hit) => ({ hit, hot: Math.max(0, 1 - (tick - hit.t) / MARK_GLOW) }));
-    return { wear, marks };
+    const holes: HullDamage['holes'] = [];
+    for (const loss of this.losses[ship] ?? []) {
+      if (loss.t > tick || holes.length >= MAX_HOLES) break;
+      holes.push({ loss, age: tick - loss.t });
+    }
+    return { wear, marks, holes };
   }
 
   /**

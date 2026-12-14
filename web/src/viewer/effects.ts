@@ -6,8 +6,8 @@ import type { Rules, RecordedEvent, ShipPose } from '@cosmica/engine';
 import { LAYER_COLORS } from './palette';
 import { ParticleSystem, visualRandom } from './particles';
 import type { ShipMotion } from './motion';
-import { QUADS, type BattleSource, type HullHit } from './source';
-import { HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
+import { QUADS, type BattleSource, type ComponentLoss, type HullHit } from './source';
+import { HOLE_COOL, HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** Effects older than this many ticks are not drawn again after a jump in time. */
@@ -156,6 +156,8 @@ export class Effects {
    * Where a hull hit's mark sits on a ship: u, v on its picture (v up) and the height of the hull there, as a share of the
    * ship's span (set by the scene, which knows the hull shapes).
    */
+  /** Where a knocked-out component's hole sits on a ship, as hullSpot (set by the scene). */
+  holeSpot: (ship: number, loss: ComponentLoss) => [number, number, number] = (_ship, loss) => [...QUAD_UV[loss.quad], 0.14];
   hullSpot: (ship: number, hit: HullHit) => [number, number, number] = (_ship, hit) => [...QUAD_UV[hit.quad], 0.14];
   private lastEventTick = -1;
   private flashes: Flash[] = [];
@@ -471,6 +473,7 @@ export class Effects {
         if (alive === 0 || strength >= 99) return;
         const pose = this.pose(ship, t);
         if (pose === null || !pose.present) return;
+        this.emitHoles(ship, pose, t, random);
         const damage = (100 - strength) / 100;
         if (random() > 0.15 + damage * 0.7) return;
         const span = this.spanOf(ship);
@@ -551,6 +554,49 @@ export class Effects {
         }
       });
     });
+  }
+
+  /**
+   * Holes of knocked-out components: a fresh one sputters sparks while it cools (a weapon longer and harder), and every hole
+   * now and then lets out a thin wisp of smoke.
+   */
+  private emitHoles(ship: number, pose: ShipPose, t: number, random: () => number): void {
+    const { holes } = this.source.hullDamage(ship, t);
+    if (holes.length === 0) return;
+    const span = this.spanOf(ship);
+    const f = rad(pose.facing);
+    const [fx, fy, rx, ry] = [Math.sin(f), Math.cos(f), Math.cos(f), -Math.sin(f)];
+    for (const { loss, age } of holes) {
+      const weapon = loss.weapon !== null;
+      const sputter = weapon ? HOLE_COOL * 1.2 : HOLE_COOL * 0.6;
+      const fresh = Math.max(0, 1 - age / sputter);
+      const wisp = random() < 0.025;
+      if (fresh === 0 && !wisp) continue;
+      const [u, v, top] = this.holeSpot(ship, loss);
+      const a = (u - 0.5) * span;
+      const b = (v - 0.5) * span;
+      const [x, y] = [pose.x + rx * a + fx * b, pose.y + ry * a + fy * b];
+      const base = this.h(ship, t) + top * span;
+      // sputtering: bursts that come less often as the hole cools
+      if (fresh > 0 && random() < fresh * fresh * (weapon ? 0.45 : 0.3)) {
+        const out = Math.atan2(x - pose.x, y - pose.y);
+        const speed = (0.015 + random() * 0.05) * span * (0.5 + fresh);
+        for (let k = 0; k < 1 + Math.floor(random() * (weapon ? 5 : 3)); k++) {
+          const dir = out + (random() - 0.5) * 2.4;
+          this.spark.add({
+            tick: t, life: 6 + Math.floor(random() * 12), position: [x, base, -y],
+            velocity: [Math.sin(dir) * speed, (0.2 + random() * 0.8) * speed, -Math.cos(dir) * speed],
+            size: [span * 0.03, span * 0.008], color: random() < 0.6 ? '#fff4c2' : '#ffb347', alpha: 0.95,
+          });
+        }
+      }
+      if (wisp && this.options.smoke) {
+        this.smokeParticles.add({
+          tick: t, life: 60, position: [x, base, -y], velocity: [(random() - 0.5) * 0.002 * span, 0.004 * span, 0],
+          size: [span * 0.04, span * 0.16], color: '#4a4a4a', alpha: 0.22,
+        });
+      }
+    }
   }
 
   update(tick: number): void {

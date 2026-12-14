@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { HullOutlines } from './assets';
 import type { SpriteTextures } from './assets';
 import type { HullDamage, HullHit } from './source';
-import { MAX_MARKS } from './source';
+import { MAX_HOLES, MAX_MARKS } from './source';
+import type { ComponentLoss } from './source';
 
 /** Ships are drawn this many times bigger than their collision size, or they would be specks in a 400 unit arena. */
 export const VISUAL_SCALE = 4;
@@ -115,17 +116,30 @@ export const QUAD_UV = { fore: [0.5, 0.82], aft: [0.5, 0.18], port: [0.18, 0.5],
 interface DamageUniforms {
   uWear: { value: THREE.Vector4 };
   uMarks: { value: THREE.Vector4[] };
+  uHoles: { value: THREE.Vector4[] };
 }
 
 /**
  * Adds hull damage to a lit material: soot and dullness that grow with each side's wear, scorch marks where hits landed
  * (a fresh one glows hot at its rim), all over the picture's own colors.
  */
+/** Smooth value noise, 0 to 1 (no square blocks when seen up close). */
+const VALUE_NOISE = `
+float dHash(vec2 p) { return fract(sin(dot(p, vec2(39.3468, 11.135))) * 24634.6345); }
+float dValue(vec2 q) {
+  vec2 i = floor(q);
+  vec2 f = q - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(dHash(i), dHash(i + vec2(1.0, 0.0)), f.x), mix(dHash(i + vec2(0.0, 1.0)), dHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+`;
+
 function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniforms): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uWear'] = uniforms.uWear;
     shader.uniforms['uMarks'] = uniforms.uMarks;
-    shader.fragmentShader = `uniform vec4 uWear;\nuniform vec4 uMarks[${MAX_MARKS}];\n` + shader.fragmentShader
+    shader.uniforms['uHoles'] = uniforms.uHoles;
+    shader.fragmentShader = `uniform vec4 uWear;\nuniform vec4 uMarks[${MAX_MARKS}];\nuniform vec4 uHoles[${MAX_HOLES}];\n${VALUE_NOISE}` + shader.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         vec2 dUv = vMapUv;
         vec2 dC = dUv - 0.5;
@@ -150,6 +164,8 @@ function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniform
           float e = fract(sin(dot(qi + vec2(1.0, 1.0), vec2(39.3468, 11.135))) * 24634.6345);
           dNoise2 += mix(mix(a, b, qf.x), mix(c, e, qf.x), qf.y) * (o == 0 ? 0.65 : 0.35);
         }
+        // fine ragged edges for marks and holes
+        float dRag = dValue(dUv * 70.0) * 0.6 + dValue(dUv * 150.0) * 0.4;
         float dSoot = clamp(dWear * (0.55 + 0.6 * dNoise2), 0.0, 1.0);
         float dBurn = 0.0;
         float dHot = 0.0;
@@ -157,15 +173,31 @@ function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniform
           vec4 m = uMarks[i];
           if (m.z <= 0.0) continue;
           vec2 dv = dUv - m.xy;
-          float d = length(dv) / m.z * (0.8 + 0.25 * dNoise + 0.15 * dFine + 0.15 * sin(atan(dv.y, dv.x) * 5.0 + m.x * 40.0));
+          float d = length(dv) / m.z * (0.75 + 0.2 * dNoise2 + 0.25 * dRag + 0.12 * sin(atan(dv.y, dv.x) * 5.0 + m.x * 40.0));
           dBurn = max(dBurn, 1.0 - smoothstep(0.25, 1.0, d));
           // a glowing rim round the burnt core and a few embers inside it, cooling with the mark
           float dRim = smoothstep(0.36, 0.46, d) * (1.0 - smoothstep(0.5, 0.62, d));
-          float dEmber = (1.0 - smoothstep(0.38, 0.45, d)) * step(0.82, dFine);
+          float dEmber = (1.0 - smoothstep(0.38, 0.45, d)) * smoothstep(0.55, 0.8, dNoise2);
           dHot = max(dHot, (dRim * (0.6 + 0.4 * dNoise) + dEmber) * m.w * m.w);
         }
+        // holes where components were knocked out: a black pit with a ragged edge of torn metal, glowing when fresh and
+        // keeping a dull red rim (x, y: place; z: size; w: glow)
+        float dPit = 0.0;
+        float dTorn = 0.0;
+        for (int i = 0; i < ${MAX_HOLES}; i++) {
+          vec4 h = uHoles[i];
+          if (h.z <= 0.0) continue;
+          vec2 dv = dUv - h.xy;
+          float ha = atan(dv.y, dv.x);
+          float d = length(dv) / h.z * (0.8 + 0.08 * dNoise2 + 0.2 * dRag + 0.06 * sin(ha * 3.0 + h.x * 31.0) + 0.04 * sin(ha * 7.0 + h.y * 17.0));
+          float pit = 1.0 - smoothstep(0.6, 0.66, d);
+          float rim = smoothstep(0.55, 0.64, d) * (1.0 - smoothstep(0.68, 0.85, d));
+          dPit = max(dPit, pit);
+          dTorn = max(dTorn, rim);
+          dHot = max(dHot, rim * h.w * (0.7 + 0.3 * dNoise2) + pit * h.w * h.w * 0.7 * smoothstep(0.5, 0.75, dNoise2));
+        }
         // the hull is lit past white, so dim everything it reflects (diffuse, metal, clear coat), not only its color
-        float dDim = (1.0 - 0.8 * dSoot) * (1.0 - 0.95 * dBurn);
+        float dDim = (1.0 - 0.8 * dSoot) * (1.0 - 0.95 * dBurn) * (1.0 - 0.985 * dPit) * (1.0 - 0.45 * dTorn);
         diffuseColor.rgb *= dDim;`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         material.specularColorBlended *= dDim;
@@ -197,6 +229,32 @@ export function markSpot(hull: string, hit: HullHit, geometries: ShipGeometries)
   return [u, v];
 }
 
+/** Ticks a fresh hole takes to cool to its lasting dull rim. */
+export const HOLE_COOL = 180;
+
+/** How brightly a hole's edge glows `age` ticks after it was made. */
+export function holeGlow(age: number): number {
+  return Math.max(0.12, 1 - age / HOLE_COOL);
+}
+
+/**
+ * Where on the picture (u, v; v up) knocked-out components leave their hole: a weapon at its hard point (angle from the nose,
+ * distance in hundredths of a world unit, before VISUAL_SCALE), pulled in until it sits on the hull; other parts in the middle
+ * of the hit's scorch mark.
+ */
+export function holeSpot(hull: string, loss: ComponentLoss, geometries: ShipGeometries, span: number, hardPoint?: number[]): [number, number] {
+  if (hardPoint === undefined) return markSpot(hull, loss.hit, geometries);
+  const a = (hardPoint[0]! * Math.PI) / 180;
+  const d = (hardPoint[1]! / 100) * VISUAL_SCALE;
+  let u = 0.5 + (Math.sin(a) * d) / span;
+  let v = 0.5 + (Math.cos(a) * d) / span;
+  for (let step = 0; step < 6 && geometries.insetAt(hull, u, v) < 0.15; step++) {
+    u += (0.5 - u) * 0.3;
+    v += (0.5 - v) * 0.3;
+  }
+  return [u, v];
+}
+
 export class ShipVisual {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
@@ -209,6 +267,7 @@ export class ShipVisual {
   private readonly damage: DamageUniforms = {
     uWear: { value: new THREE.Vector4() },
     uMarks: { value: Array.from({ length: MAX_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uHoles: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) },
   };
 
   constructor(
@@ -241,8 +300,22 @@ export class ShipVisual {
     this.group.add(this.mesh);
   }
 
-  /** Show the hull's wear and scorch marks (see BattleSource.hullDamage). */
-  setDamage(damage: HullDamage, geometries: ShipGeometries): void {
+  /**
+   * Show the hull's wear, scorch marks and holes (see BattleSource.hullDamage). `holeAt` places a hole on the picture
+   * (see holeSpot).
+   */
+  setDamage(damage: HullDamage, geometries: ShipGeometries, holeAt: (loss: ComponentLoss) => [number, number]): void {
+    const holes = this.damage.uHoles.value;
+    for (let k = 0; k < MAX_HOLES; k++) {
+      const h = damage.holes[k];
+      if (h === undefined) {
+        holes[k]!.set(0, 0, 0, 0);
+        continue;
+      }
+      const [u, v] = holeAt(h.loss);
+      const size = h.loss.weapon === null ? 0.035 + 0.02 * Math.sqrt(h.loss.slots.length) : 0.05;
+      holes[k]!.set(u, v, size, holeGlow(h.age));
+    }
     this.damage.uWear.value.set(...damage.wear);
     const marks = this.damage.uMarks.value;
     for (let k = 0; k < MAX_MARKS; k++) {
