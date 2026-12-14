@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Playback, SPEEDS } from '@/viewer/playback';
 import { BattleView } from '@/viewer/BattleView';
+import { IS_HANDHELD } from '@/viewer/scene';
 import type { BattleScene, CameraMode, SceneOptions } from '@/viewer/scene';
 import { EventLog } from './EventLog';
 import { ShipDetails, ShipList } from './ShipPanel';
@@ -34,6 +35,8 @@ function Centered({ children }: { children: React.ReactNode }) {
   );
 }
 
+const SHOW = ['names', 'targetLines', 'smoke', 'depth', 'lights', 'glow'] as const;
+
 const formatTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 export function BattleScreen({ battle }: { battle: LoadedBattle }) {
@@ -47,7 +50,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   }, [playback, scene]);
   const [selected, setSelected] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('free');
-  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true });
+  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD });
   const seconds = view.tick * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
@@ -136,14 +139,16 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           </ToggleGroup>
           <ToggleGroup
             multiple
-            value={(['names', 'targetLines', 'smoke', 'depth'] as const).filter((k) => options[k])}
-            onValueChange={(v) => setOptions({ names: v.includes('names'), targetLines: v.includes('targetLines'), smoke: v.includes('smoke'), depth: v.includes('depth') })}
+            value={SHOW.filter((k) => options[k])}
+            onValueChange={(v) => setOptions(Object.fromEntries(SHOW.map((k) => [k, v.includes(k)])) as unknown as SceneOptions)}
             aria-label="Show"
           >
             <ToggleGroupItem value="names">Names</ToggleGroupItem>
             <ToggleGroupItem value="targetLines">Targets</ToggleGroupItem>
             <ToggleGroupItem value="smoke">Smoke</ToggleGroupItem>
             <ToggleGroupItem value="depth">Depth</ToggleGroupItem>
+            <ToggleGroupItem value="lights">Lights</ToggleGroupItem>
+            <ToggleGroupItem value="glow">Glow</ToggleGroupItem>
           </ToggleGroup>
         </div>
       </footer>

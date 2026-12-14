@@ -31,6 +31,20 @@ export class SpriteTextures {
     return texture;
   }
 
+  /** The normal map of a hull (same for every empire color). */
+  normal(hull: string): THREE.Texture {
+    const key = `${hull.toLowerCase()}_normal`;
+    let texture = this.cache.get(key);
+    if (texture === undefined) {
+      texture = this.loader.load(`${import.meta.env.BASE_URL}sprites/${key}.png`);
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.anisotropy = 4;
+      texture.offset.set(0.5, 0.5);
+      this.cache.set(key, texture);
+    }
+    return texture;
+  }
+
   dispose(): void {
     for (const t of this.cache.values()) t.dispose();
     this.cache.clear();

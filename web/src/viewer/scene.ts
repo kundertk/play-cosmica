@@ -2,6 +2,11 @@
 // It shows "the state at tick t" read from a BattleSource and has no idea where that came from.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Rules } from '@cosmica/engine';
 import { SpriteTextures } from './assets';
 import type { HullOutlines } from './assets';
@@ -21,7 +26,14 @@ export interface SceneOptions {
   smoke: boolean;
   /** Ships make room for each other in height and bank into turns. */
   depth: boolean;
+  /** Explosions and hits light up the hulls around them. */
+  lights: boolean;
+  /** A soft glow around bright things (costs a full screen pass: off by default on phones). */
+  glow: boolean;
 }
+
+/** Phones and tablets: small screens or touch only. Used for the default of the costly options. */
+export const IS_HANDHELD = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
 const ARENA = 200; // the battle area runs from -200 to +200
 const MODE_NAMES = ['closing', 'escaping', 'engaging', 'boarding'] as const;
@@ -52,7 +64,9 @@ export class BattleScene {
   private width = 1;
   private height = 1;
   private readonly empireHex: string[];
-  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true };
+  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD };
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
   readonly motion: ShipMotion;
   /** Called when the user taps a ship (or empty space, with null). */
   onSelect: (ship: number | null) => void = () => undefined;
@@ -70,10 +84,16 @@ export class BattleScene {
     this.labels = new Labels(layer);
 
     this.scene.background = new THREE.Color('#04060c');
-    this.scene.add(new THREE.AmbientLight('#ffffff', 1.1));
-    const sun = new THREE.DirectionalLight('#ffffff', 1.4);
+    // soft light from all around (so the colors of the sprites stay readable), a main light from above, and a simple room
+    // to reflect in, so the metal of the hulls shines as they turn
+    this.scene.add(new THREE.HemisphereLight('#c9d6ff', '#1a1420', 1.6));
+    const sun = new THREE.DirectionalLight('#fff4e0', 2.2);
     sun.position.set(-120, 300, 160);
     this.scene.add(sun);
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.35;
+    pmrem.dispose();
     this.buildArena();
 
     this.textures = new SpriteTextures();
@@ -171,6 +191,7 @@ export class BattleScene {
     this.renderer.domElement.style.height = `${h}px`;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.composer?.setSize(w, h);
     // pixels per world unit at distance 1, for particle sizes
     this.effects.setPixelScale((h * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
     if (!this.userMovedCamera) this.frameShips(0);
@@ -258,7 +279,9 @@ export class BattleScene {
   setOptions(options: SceneOptions): void {
     this.options = options;
     this.effects.options.smoke = options.smoke;
+    this.effects.lighting = options.lights;
     this.motion.enabled = options.depth;
+    if (options.glow && this.composer === null) this.makeComposer();
   }
 
   // ------------------------------------------------------------------------------------------------ per frame
@@ -408,15 +431,31 @@ export class BattleScene {
     this.labels.end();
   }
 
+  private makeComposer(): void {
+    const size = new THREE.Vector2(this.width, this.height);
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // only bright things glow: lasers, flashes, explosions
+    this.bloom = new UnrealBloomPass(size, 0.8, 0.4, 0.92);
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer.setSize(this.width, this.height);
+  }
+
   render(): void {
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    if (this.options.glow && this.composer !== null) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   dispose(): void {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.effects.dispose();
+    this.composer?.dispose();
+    this.bloom?.dispose();
+    this.scene.environment?.dispose();
     this.labels.dispose();
     for (const s of this.ships.values()) s.dispose();
     this.geometries.dispose();

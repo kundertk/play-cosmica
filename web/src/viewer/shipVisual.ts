@@ -35,8 +35,8 @@ export class ShipGeometries {
 export class ShipVisual {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
-  private readonly top: THREE.MeshBasicMaterial;
-  private readonly side: THREE.MeshLambertMaterial;
+  private readonly top: THREE.MeshStandardMaterial;
+  private readonly side: THREE.MeshStandardMaterial;
   /** World size of the ship's sprite side. */
   readonly span: number;
   private spriteEmpire = -1;
@@ -45,9 +45,12 @@ export class ShipVisual {
     readonly hull: string, size: keyof typeof HULL_RADIUS, geometries: ShipGeometries, private readonly textures: SpriteTextures, readonly index: number,
   ) {
     this.span = HULL_RADIUS[size] * 2 * VISUAL_SCALE;
+    // a lit, slightly metallic hull: the sprite gives the colors, its normal map the bumps (rivets, pods) that catch the light.
     // alphaTest drops the see-through pixels inside the outline (gaps between nacelles)
-    this.top = new THREE.MeshBasicMaterial({ transparent: false, alphaTest: 0.5 });
-    this.side = new THREE.MeshLambertMaterial({ color: 0x1a1d24 });
+    this.top = new THREE.MeshStandardMaterial({
+      alphaTest: 0.5, metalness: 0.45, roughness: 0.5, normalMap: textures.normal(hull), normalScale: new THREE.Vector2(1.2, 1.2),
+    });
+    this.side = new THREE.MeshStandardMaterial({ color: 0x1a1d24, metalness: 0.5, roughness: 0.6 });
     this.mesh = new THREE.Mesh(geometries.get(hull), [this.top, this.side]);
     this.mesh.scale.set(this.span, this.span, this.span);
     this.mesh.userData['ship'] = index;
@@ -60,7 +63,7 @@ export class ShipVisual {
     this.spriteEmpire = empire;
     this.top.map = this.textures.get(this.hull, empire);
     this.top.needsUpdate = true;
-    this.side.color.set(sideColor).multiplyScalar(0.45);
+    this.side.color.set(sideColor).multiplyScalar(0.55);
   }
 
   /**

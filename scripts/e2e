@@ -8,6 +8,6 @@ dc() { docker compose --profile e2e "$@"; }
 case "${1:-}" in
   build) dc build e2e ;;
   run)   shift; dc run --rm e2e "$@" ;;
-  test)  shift; dc run --rm -e SHOTS -e CLOSEUP e2e sh -c 'cd web && npx playwright test "$@"' _ "$@" ;;
+  test)  shift; dc run --rm -e SHOTS -e CLOSEUP -e LIGHTS e2e sh -c 'cd web && npx playwright test "$@"' _ "$@" ;;
   *) echo "Usage: $0 <build|run|test> [args]" >&2; exit 1 ;;
 esac

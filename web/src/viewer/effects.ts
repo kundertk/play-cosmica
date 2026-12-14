@@ -125,11 +125,34 @@ export interface EffectsOptions {
   smoke: boolean;
 }
 
+/** A short burst of light: it lights up the hulls around it (see FlashLights). */
+interface Flash {
+  t0: number;
+  life: number;
+  x: number;
+  y: number;
+  h: number;
+  color: THREE.Color;
+  /** Peak intensity (candela) and how far it reaches (world units). */
+  intensity: number;
+  range: number;
+}
+
+/**
+ * A fixed number of point lights that are moved each frame to the brightest flashes of the moment. The number never changes,
+ * because three.js rebuilds its shaders when the number of lights changes, which would stutter; unused lights are switched off.
+ */
+export const FLASH_LIGHTS = 8;
+
 export class Effects {
   private readonly timed: TimedMesh[] = [];
   readonly spark = new ParticleSystem(7000, true);
-  readonly smokeParticles = new ParticleSystem(5000, false);
+  readonly smokeParticles = new ParticleSystem(5000, false, 0.25);
   private lastEventTick = -1;
+  private flashes: Flash[] = [];
+  private readonly lights: THREE.PointLight[] = [];
+  /** Lights on (they cost the most on a phone). */
+  lighting = true;
   private lastSpawnTick = 0;
   options: EffectsOptions = { smoke: true };
 
@@ -143,6 +166,43 @@ export class Effects {
     private readonly motion: ShipMotion,
   ) {
     scene.add(this.spark.points, this.smokeParticles.points);
+    for (let i = 0; i < FLASH_LIGHTS; i++) {
+      const light = new THREE.PointLight('#ffffff', 0, 10, 2);
+      this.lights.push(light);
+      scene.add(light);
+    }
+  }
+
+  private flash(x: number, y: number, h: number, t0: number, life: number, color: string, intensity: number, range: number): void {
+    this.flashes.push({ t0, life, x, y, h, color: new THREE.Color(color), intensity, range });
+  }
+
+  /** Light up the hulls around the flashes of this moment. */
+  private updateLights(tick: number): void {
+    const live: { f: Flash; now: number }[] = [];
+    this.flashes = this.flashes.filter((f) => tick - f.t0 < f.life && tick >= f.t0 - REPLAY_WINDOW);
+    if (this.lighting) {
+      for (const f of this.flashes) {
+        const age = tick - f.t0;
+        if (age < 0) continue;
+        const k = age / f.life;
+        live.push({ f, now: f.intensity * (1 - k) * (1 - k) });
+      }
+      live.sort((a, b) => b.now - a.now);
+    }
+    this.lights.forEach((light, i) => {
+      const item = live[i];
+      if (item === undefined) {
+        light.intensity = 0;
+        light.visible = false;
+        return;
+      }
+      light.visible = true;
+      light.intensity = item.now;
+      light.distance = item.f.range;
+      light.color.copy(item.f.color);
+      light.position.set(item.f.x, 2.5 + item.f.h, -item.f.y);
+    });
   }
 
   // ------------------------------------------------------------------------------------------------ events
@@ -167,6 +227,7 @@ export class Effects {
     this.spark.clear();
     this.smokeParticles.clear();
     this.labels.clearTransient();
+    this.flashes = [];
   }
 
   private pose(ship: number, tick: number): ShipPose | null {
@@ -212,6 +273,8 @@ export class Effects {
         this.beam(x1, y1, h1, x2, y2, h2, '#ffffff', 0.25, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
         this.spark.add({ tick: t, life: 12, position: [x1, 1.2 + h1, -y1], velocity: [0, 0, 0], size: [2.2, 0.5], color, alpha: 0.9 });
         if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2 + h2, -y2], velocity: [0, 0, 0], size: [3, 0.8], color: '#ffffff', alpha: 0.9 });
+        this.flash(x1, y1, h1, t, 8, color, 60, 14);
+        if (e['result'] === 'hit') this.flash(x2, y2, h2, t, 14, color, 120, 16);
         break;
       }
       case 'ams': {
@@ -252,6 +315,8 @@ export class Effects {
         if (last === undefined) return;
         const why = e['why'] as string;
         const mh = this.motion.missileHeight(last.id, last.x, last.y, t);
+        if (why === 'hit') this.flash(last.x, last.y, mh, t, 22, '#ffb347', 500, 28);
+        else if (why === 'shot') this.flash(last.x, last.y, mh, t, 18, '#ff7a1a', 250, 20);
         if (why === 'hit') this.burst(t, last.x, last.y, mh, 14, 0.12, 22, '#ffb347', 1, 0.5, visualRandom(t * 13 + (e['missile'] as number)));
         else if (why === 'shot') this.burst(t, last.x, last.y, mh, 18, 0.14, 26, '#ff7a1a', 1, 0.6, visualRandom(t * 17 + (e['missile'] as number)));
         else this.burst(t, last.x, last.y, mh, 4, 0.04, 16, '#8a8a8a', 0.5, 0.25, visualRandom(t * 19 + (e['missile'] as number)));
@@ -334,6 +399,9 @@ export class Effects {
     const bits = size === 'large' ? 150 : size === 'small' ? 90 : 55;
     const random = visualRandom(t * 97 + ship);
     const h = this.h(ship, t);
+    // the blast lights up everything around it: brighter and farther for bigger hulls
+    this.flash(at.x, at.y, h, t, 60, '#ffa040', 900 * (span / 4) ** 2, 30 + span * 6);
+    this.flash(at.x, at.y, h, t, 12, '#ffffff', 1500 * (span / 4) ** 2, 20 + span * 4);
     this.spark.add({ tick: t, life: 10, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
     this.spark.add({ tick: t, life: 26, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
     for (let i = 0; i < bits; i++) {
@@ -415,6 +483,7 @@ export class Effects {
     }
     this.spark.update(tick);
     this.smokeParticles.update(tick);
+    this.updateLights(tick);
   }
 
   private remove(t: TimedMesh): void {
@@ -433,5 +502,9 @@ export class Effects {
     this.spark.dispose();
     this.smokeParticles.dispose();
     this.scene.remove(this.spark.points, this.smokeParticles.points);
+    for (const light of this.lights) {
+      this.scene.remove(light);
+      light.dispose();
+    }
   }
 }

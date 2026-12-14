@@ -3,6 +3,8 @@
 //
 // Input:  Packages/anw/gui/media/<hull>b_<empire>.png   512 px sprites, one per hull abbreviation and empire number 0 to 8
 // Output: web/public/sprites/<hull>_<empire>.webp       256 px copies, drawn on top of the extruded ships
+//         web/public/sprites/<hull>_normal.png          a normal map made from the sprite's painted shading (bright is
+//                                                       raised) and its edge (it slopes down to the outline), for lighting
 //         web/public/sprites/hulls.json                 the outline of each hull (from its transparent edge), as points
 //                                                       of a closed polygon in units of the sprite's side, x to the right,
 //                                                       y up, centered on the sprite
@@ -53,13 +55,73 @@ async function outline(file) {
 
 const round = (v) => Math.round(v * 1000) / 1000;
 
+/**
+ * A normal map from the painted shading: brightness is taken as height (the art is lit from the top left, so this is only an
+ * approximation), blurred a little so single pixels do not sparkle, and the alpha edge is turned into a rounded rim.
+ */
+async function normalMap(file, outFile) {
+  const size = SPRITE;
+  const { data } = await sharp(file).resize(size, size).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    const [r, g, b, a] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3] / 255];
+    const light = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    height[i] = a * (0.55 + 0.45 * light);
+  }
+  const blurred = blur(height, size, 2);
+  const out = Buffer.alloc(size * size * 3);
+  const strength = 3.2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const h = (xx, yy) => blurred[Math.min(size - 1, Math.max(0, yy)) * size + Math.min(size - 1, Math.max(0, xx))];
+      const dx = (h(x + 1, y) - h(x - 1, y)) * strength;
+      const dy = (h(x, y + 1) - h(x, y - 1)) * strength;
+      // image y grows downward, texture v grows upward
+      const nx = -dx;
+      const ny = dy;
+      const nz = 1;
+      const len = Math.hypot(nx, ny, nz);
+      const o = (y * size + x) * 3;
+      out[o] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+      out[o + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      out[o + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+    }
+  }
+  await sharp(out, { raw: { width: size, height: size, channels: 3 } }).png({ compressionLevel: 9 }).toFile(outFile);
+}
+
+function blur(values, size, radius) {
+  const tmp = new Float32Array(values.length);
+  const out = new Float32Array(values.length);
+  const pass = (src, dst, horizontal) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        let sum = 0;
+        let n = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const xx = horizontal ? x + k : x;
+          const yy = horizontal ? y : y + k;
+          if (xx < 0 || yy < 0 || xx >= size || yy >= size) continue;
+          sum += src[yy * size + xx];
+          n++;
+        }
+        dst[y * size + x] = sum / n;
+      }
+    }
+  };
+  pass(values, tmp, true);
+  pass(tmp, out, false);
+  return out;
+}
+
 const result = {};
 for (const hull of hulls) {
   // the shape is the same in every color, so trace one
   result[hull] = { outline: await outline(join(media, `${hull}b_1.png`)) };
+  await normalMap(join(media, `${hull}b_1.png`), join(out, `${hull}_normal.png`));
   for (const m of files.filter((f) => f[1] === hull)) {
     await sharp(join(media, m[0])).resize(SPRITE, SPRITE).webp({ quality: 92, alphaQuality: 100, effort: 5 }).toFile(join(out, `${hull}_${m[2]}.webp`));
   }
 }
-writeFileSync(join(out, 'hulls.json'), JSON.stringify({ sprite: SPRITE, hulls: result }));
+writeFileSync(join(out, 'hulls.json'), JSON.stringify({ sprite: SPRITE, version: 2, hulls: result }));
 console.log(`sprites: ${hulls.length} hulls, ${files.length} images, outlines of ${Object.values(result).map((h) => h.outline.length).join('/')} points`);

@@ -67,7 +67,8 @@ export class ParticleSystem {
   private list: Particle[] = [];
   private readonly color = new THREE.Color();
 
-  constructor(private readonly capacity: number, additive: boolean) {
+  /** @param fadeIn share of its life over which a particle fades in (smoke should not start dark on top of a flash) */
+  constructor(private readonly capacity: number, additive: boolean, private readonly fadeIn = 0) {
     this.positions = new Float32Array(capacity * 3);
     this.sizes = new Float32Array(capacity);
     this.alphas = new Float32Array(capacity);
@@ -123,7 +124,7 @@ export class ParticleSystem {
       this.positions[n * 3 + 1] = p.y + p.vy * age;
       this.positions[n * 3 + 2] = p.z + p.vz * age;
       this.sizes[n] = p.size0 + (p.size1 - p.size0) * k;
-      this.alphas[n] = p.alpha * (1 - k) * (1 - k * 0.3);
+      this.alphas[n] = p.alpha * (1 - k) * (1 - k * 0.3) * (this.fadeIn > 0 ? Math.min(1, k / this.fadeIn) : 1);
       this.tints[n * 3] = p.r;
       this.tints[n * 3 + 1] = p.g;
       this.tints[n * 3 + 2] = p.b;
