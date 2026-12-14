@@ -192,3 +192,23 @@ describe('the drawn heading does not shake', () => {
     }
   });
 });
+
+describe('ships do not rock', async () => {
+  const { ShipMotion } = await import('../src/viewer/motion');
+  it('no pitch, and roll and height change gradually from tick to tick', { timeout: 60_000 }, () => {
+    const source = new BattleSource(demo('duel'));
+    const motion = new ShipMotion(source);
+    let rollStep = 0;
+    let heightStep = 0;
+    for (let i = 0; i < source.recording.ships.length; i++) {
+      for (let t = 1; t < source.recording.ships[i]!.track.end; t++) {
+        const [a, b] = [motion.attitude(i, t - 1), motion.attitude(i, t)];
+        expect(b.pitch).toBe(0);
+        rollStep = Math.max(rollStep, Math.abs(b.roll - a.roll));
+        heightStep = Math.max(heightStep, Math.abs(b.height - a.height));
+      }
+    }
+    expect((rollStep * 180) / Math.PI).toBeLessThan(2);
+    expect(heightStep).toBeLessThan(0.25);
+  });
+});

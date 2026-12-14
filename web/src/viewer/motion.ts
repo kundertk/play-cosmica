@@ -4,7 +4,8 @@
 // looks the same every time:
 // - Ships that come close to each other ease apart in height: the bigger one goes down, the smaller one up (equal sizes:
 //   the ship with the lower index goes down). The push grows smoothly as they close in, so there are no jumps.
-// - Ships roll into their turns (from their turn rate, averaged over a few ticks) and pitch a little when they speed up or slow down.
+// - Ships roll into their turns (from the turn rate of their smoothed heading). They do not pitch: speed comes from stored
+//   positions rounded to 1/64 of a unit, too coarse for a steady speed change, and the nose rocked back and forth.
 // - A missile flies at a height between its shooter's and its target's, by how far along it is.
 import type { BattleSource } from './source';
 import { HULL_RADIUS, VISUAL_SCALE } from './shipVisual';
@@ -18,7 +19,6 @@ const MAX_HEIGHT = 1.2;
 /** Ticks on each side used to measure the turn rate and the speed change. */
 const WINDOW = 12;
 const MAX_ROLL = (35 * Math.PI) / 180;
-const MAX_PITCH = (8 * Math.PI) / 180;
 /** Roll per degree per tick of turning. */
 const ROLL_PER_TURN = 0.55;
 /** Ticks a destroyed ship keeps pushing its neighbors away, fading out, so they do not snap back to level. */
@@ -112,9 +112,8 @@ export class ShipMotion {
     const fAfter = this.source.smoothFacing(ship, to);
     const degreesPerTick = fBefore === null || fAfter === null ? 0 : turnBetween(fBefore, fAfter) / Math.max(1, to - from);
     const roll = Math.max(-MAX_ROLL, Math.min(MAX_ROLL, degreesPerTick * ROLL_PER_TURN));
-    const speedBefore = Math.hypot(now.x - before.x, now.y - before.y) / Math.max(1, tick - from);
-    const speedAfter = Math.hypot(after.x - now.x, after.y - now.y) / Math.max(1, to - tick);
-    const pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (speedAfter - speedBefore) * 40));
+    // no pitch: speed comes from positions rounded to 1/64 of a unit, too coarse for a steady speed change (it rocked the nose)
+    const pitch = 0;
     return { roll, pitch };
   }
 
