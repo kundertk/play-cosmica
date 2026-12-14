@@ -29,7 +29,7 @@ const PAD = 2; // empty border so every outline closes
 const SPRITE = 256;
 const INSET_GRID = 64;
 /** Distance from the edge (in sprite sides) at which the pillow reaches its full height. */
-const INSET_FULL = 0.14;
+const INSET_FULL = 0.32;
 
 const files = readdirSync(media)
   .map((name) => /^([a-z]{3})b_([0-8])\.png$/.exec(name))

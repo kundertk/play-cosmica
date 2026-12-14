@@ -7,7 +7,7 @@ const [demo, shipText, tickText] = (process.env['CLOSEUP'] ?? 'duel:0:0').split(
 test('closeup', async ({ page }) => {
   await page.goto(`/battle/${demo}`);
   await page.waitForFunction(() => (window as unknown as { __cosmica?: { scene: unknown } }).__cosmica?.scene != null, null, { timeout: 60_000 });
-  for (const [name, up, back] of [['top', 30, 0.01], ['angle', 14, 14], ['wide', 30, 34]] as const) {
+  for (const [name, up, back] of [['top', 30, 0.01], ['angle', 14, 14], ['wide', 30, 34], ['low', 2.5, 16]] as const) {
     const info = await page.evaluate(([up, back, ship, tick]) => {
       type C = {
         playback: { seek(t: number): void };
