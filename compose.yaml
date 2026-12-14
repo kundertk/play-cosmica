@@ -32,3 +32,8 @@ services:
     volumes:
       - .:/app
     working_dir: /app
+    # the web dev server (scripts/node dev); other commands do not publish it
+    ports:
+      - "5173:5173"
+    environment:
+      CHOKIDAR_USEPOLLING: "1"
