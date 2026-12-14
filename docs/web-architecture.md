@@ -274,7 +274,7 @@ Phase 1 scope (proposed, to confirm): list and create games (map, name, round le
 
 Phase 0, housekeeping
 - Upgrade Python in the Docker image and fix what breaks.
-- Decide the open rule questions listed in `AGENTS.md`.
+- The open rule questions in `AGENTS.md` are not decided now. They are tuned after the simulator pilot exists, using it to see the effect (decision of the owner).
 - Engine: position frame recorder, engine version, state version.
 
 Phase 1, battle viewer pilot (no server)
