@@ -110,6 +110,8 @@ export class Wrecks {
   private readonly live = new Map<number, Wreck>();
   private readonly ticksPerSecond: number;
   private shine = DEFAULT_SHINE;
+  /** How big ships are drawn, on top of their usual size (smaller in the cockpit view). */
+  scale = 1;
   private readonly tumble = new THREE.Quaternion();
 
   constructor(
@@ -266,6 +268,7 @@ export class Wrecks {
       p.uniforms.uPiece.value.z = glow;
       p.uniforms.uPiece.value.w = burn;
       p.group.position.copy(p.start).addScaledVector(p.velocity, age);
+      p.group.scale.setScalar(this.scale);
       this.tumble.setFromAxisAngle(p.axis, p.spin * age);
       p.group.quaternion.copy(this.tumble).multiply(wreck.base);
     }

@@ -18,7 +18,7 @@ import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, h
 import type { BattleSource, ComponentLoss } from './source';
 import { Wrecks } from './wreck';
 import { WarpIntro, introTicks } from './intro';
-import { Cockpit, type CockpitAim } from './cockpit';
+import { COCKPIT_SHIP_SCALE, Cockpit, type CockpitAim } from './cockpit';
 
 export type CameraMode = 'free' | 'top' | 'follow' | 'cockpit';
 
@@ -303,7 +303,7 @@ export class BattleScene {
     let aim: CockpitAim | null = null;
     if (pose !== null && pose.present) {
       const info = this.source.recording.ships[ship]!;
-      const span = this.motion.span(ship);
+      const span = this.motion.span(ship) * COCKPIT_SHIP_SCALE;
       const empire = this.source.empireOf(ship, Math.floor(tick));
       this.cockpit.setShip(info.hull, span, this.empireHex[empire] ?? '#88aaff');
       const attitude = this.motion.attitude(ship, tick);
@@ -314,7 +314,7 @@ export class BattleScene {
       aim = {
         eye, span, facing: this.source.smoothFacing(ship, tick) ?? pose.facing, roll: attitude.roll,
         target: target === null || tp === null ? null : new THREE.Vector3(tp.x, this.motion.height(target, tick), -tp.y),
-        targetSpan: target === null ? 1 : this.motion.span(target),
+        targetSpan: target === null ? 1 : this.motion.span(target) * COCKPIT_SHIP_SCALE,
       };
     }
     this.cockpit.update(this.camera, aim, tick, seconds);
@@ -527,8 +527,11 @@ export class BattleScene {
     const shown = Math.floor(tick);
     const status = this.source.reader.statusAt(shown);
 
-    // ships
+    // ships (drawn smaller in the cockpit)
     const rec = this.source.recording;
+    const shipScale = this.mode === 'cockpit' && this.selected !== null ? COCKPIT_SHIP_SCALE : 1;
+    this.shields.scale = shipScale;
+    this.wrecks.scale = shipScale;
     for (let i = 0; i < rec.ships.length; i++) {
       const pose = this.source.shipPose(i, tick);
       const visual = pose === null ? this.ships.get(i) : this.visualFor(i);
@@ -547,6 +550,7 @@ export class BattleScene {
         v.setPose(warp.x, warp.y, warp.facing, attitude.height, 0, 0);
         v.setWarp(warp.stretch, warp.glow);
         v.setDamage(this.source.hullDamage(i, 0), this.geometries, (loss) => this.holeAt(i, loss));
+        v.group.scale.setScalar(shipScale);
         v.group.visible = true;
         continue;
       }
@@ -562,6 +566,7 @@ export class BattleScene {
       const facing = this.source.smoothFacing(i, tick) ?? pose.facing;
       visual.setPose(pose.x, pose.y, facing, attitude.height, attitude.roll, attitude.pitch);
       visual.setDamage(this.source.hullDamage(i, tick), this.geometries, (loss) => this.holeAt(i, loss));
+      visual.group.scale.setScalar(shipScale);
       visual.group.visible = true;
     }
 
@@ -581,6 +586,7 @@ export class BattleScene {
         this.missiles.set(m.id, mesh);
       }
       mesh.position.set(m.x, 0.7 + this.motion.missileHeight(m.id, m.x, m.y, tick), -m.y);
+      mesh.scale.setScalar(shipScale);
       mesh.rotation.y = -(m.facing * Math.PI) / 180;
     }
     for (const [id, mesh] of this.missiles) {

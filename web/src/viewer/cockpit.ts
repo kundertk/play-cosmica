@@ -7,8 +7,10 @@ import type { ShipGeometries } from './shipVisual';
 
 /** Objects on this layer are drawn by the canopy camera only. */
 export const COCKPIT_LAYER = 1;
-/** The target fills about this share of the view's height (an eighth: the lens is long, but there is room around it). */
-const TARGET_SHARE = 0.12;
+/** The target fills about this share of the view's height (a twelfth: the lens is long, but there is room around it). */
+/** In the cockpit ships are drawn this much smaller than usual (their usual size is made for the view from far above). */
+export const COCKPIT_SHIP_SCALE = 0.5;
+const TARGET_SHARE = 0.08;
 const MIN_FOV = 3;
 const MAX_FOV = 70;
 /** Ticks for the aim and the lens to settle on a new target. */

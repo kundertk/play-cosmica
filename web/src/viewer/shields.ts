@@ -79,6 +79,8 @@ export class ShieldBubbles {
   enabled = true;
   /** The ship we sit in (cockpit view): its bubble is drawn by the canopy camera, from the inside. */
   cockpit: number | null = null;
+  /** How big ships are drawn, on top of their usual size (smaller in the cockpit view). */
+  scale = 1;
   private readonly bubbles = new Map<number, Bubble>();
   private readonly geometry = new THREE.SphereGeometry(1, 40, 20);
   private readonly hitDirs: THREE.Vector3[] = Array.from({ length: MAX_HITS }, () => new THREE.Vector3());
@@ -102,9 +104,6 @@ export class ShieldBubbles {
       });
       const mesh = new THREE.Mesh(this.geometry, material);
       mesh.renderOrder = 3;
-      const span = this.motion.span(ship);
-      // a flattened shell a bit bigger than the hull
-      mesh.scale.set(span * 0.66, span * 0.32, span * 0.66);
       this.scene.add(mesh);
       b = { mesh, material };
       this.bubbles.set(ship, b);
@@ -142,6 +141,9 @@ export class ShieldBubbles {
       b.material.side = own ? THREE.DoubleSide : THREE.FrontSide;
       // from inside, our own bubble surrounds the view: much fainter, so a hit is a flicker over the canopy
       (b.material.uniforms['uColor']!.value as THREE.Color).copy(SHIELD_COLOR).multiplyScalar(own ? 0.22 : 1);
+      const span = this.motion.span(i) * this.scale;
+      // a flattened shell a bit bigger than the hull
+      b.mesh.scale.set(span * 0.66, span * 0.32, span * 0.66);
       b.mesh.position.set(pose.x, this.motion.height(i, tick) + this.motion.span(i) * 0.04, -pose.y);
       b.mesh.rotation.y = -((facingOf(i) ?? pose.facing) * Math.PI) / 180;
       const u = b.material.uniforms;
