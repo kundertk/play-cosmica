@@ -504,7 +504,19 @@ export class Battle {
     return this.state.ships.some((s) => s.underAssault && s.alive);
   }
 
+  /** Run a change to a ship's target or mode and report it when something changed. */
+  private reporting(i: number, change: () => void): void {
+    const ship = this.state.ships[i]!;
+    const [target, mode] = [ship.currentTarget, ship.mode];
+    change();
+    if (ship.currentTarget !== target || ship.mode !== mode) this.emit({ k: 'target', ship: i, target: ship.currentTarget, mode: ship.mode });
+  }
+
   private setCurrentTarget(i: number): void {
+    this.reporting(i, () => this.chooseTarget(i));
+  }
+
+  private chooseTarget(i: number): void {
     const ship = this.state.ships[i]!;
     const { ids, views } = this.candidates(ship);
     if (ship.isAssault) {
@@ -530,6 +542,10 @@ export class Battle {
   }
 
   private setMode(i: number): void {
+    this.reporting(i, () => this.chooseMode(i));
+  }
+
+  private chooseMode(i: number): void {
     const ship = this.state.ships[i]!;
     const target = ship.currentTarget === null ? null : this.state.ships[ship.currentTarget]!;
     ship.mode = chooseMode({
@@ -620,6 +636,7 @@ export class Battle {
   private takeHit(index: number, amount: number, type: 'energy' | 'impact', position: Quadrant, enemy: number): void {
     const ship = this.state.ships[index]!;
     const quad = ship.quads[ship.isDrone ? 'fore' : position];
+    const layer = quad.currentSP > 0 ? 'shield' : quad.currentAP > 0 ? 'armor' : 'hull';
     const outcome = takeQuadHit(quad, quad.components as HitComponent[], ship.currentISP, amount, type, this.rules.constants);
     // captains on both sides learn from damage that gets through (drones give none)
     const experience = experienceFor(outcome.throughDefences);
@@ -627,7 +644,7 @@ export class Battle {
       this.addExperience(ship.captain, experience);
       this.addExperience(this.state.ships[enemy]!.captain, experience);
     }
-    this.emit({ k: 'hit', ship: index, quad: ship.isDrone ? 'fore' : position, amount, through: outcome.throughDefences, lost: outcome.removed });
+    this.emit({ k: 'hit', ship: index, quad: ship.isDrone ? 'fore' : position, amount, through: outcome.throughDefences, lost: outcome.removed, layer });
     if (outcome.componentsHit) this.restat(ship);
     if (outcome.destroyed) {
       this.destroyShip(index);
@@ -662,7 +679,7 @@ export class Battle {
     other.underAssault = true;
     assault.currentAssault = assault.assaultStrength;
     other.currentAssault = other.assaultStrength;
-    this.emit({ k: 'board', assault: assaultIndex, ship: otherIndex });
+    this.emit({ k: 'board', assault: assaultIndex, ship: otherIndex, assaultMarines: assault.currentAssault, defenderMarines: other.currentAssault });
     this.tellNewFriendsToStopTargeting(otherIndex, assault.empire);
   }
 
@@ -712,8 +729,11 @@ export class Battle {
     const other = this.state.ships[otherIndex]!;
     if (assault.currentAssault <= 0) this.endAssault(assaultIndex, otherIndex, otherIndex);
     else if (other.currentAssault <= 0) this.endAssault(assaultIndex, otherIndex, assaultIndex);
-    else if (this.rng.d100() <= 50) other.currentAssault -= 1;
-    else assault.currentAssault -= 1;
+    else {
+      if (this.rng.d100() <= 50) other.currentAssault -= 1;
+      else assault.currentAssault -= 1;
+      this.emit({ k: 'boardRound', assault: assaultIndex, ship: otherIndex, assaultMarines: assault.currentAssault, defenderMarines: other.currentAssault });
+    }
   }
 
   private endAssault(assaultIndex: number, otherIndex: number, winner: number): void {
@@ -740,7 +760,7 @@ export class Battle {
     for (const k of [otherIndex, assaultIndex]) {
       const s = ships[k]!;
       s.underAssault = false;
-      s.currentTarget = null;
+      this.reporting(k, () => { s.currentTarget = null; });
       if (s.alive) {
         this.restat(s);
         if (retargetDue(s.retarget)) {

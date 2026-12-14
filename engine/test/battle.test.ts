@@ -320,3 +320,56 @@ describe('the end of a battle', () => {
     expect(r.ships['3']).toMatchObject({ alive: false });
   });
 });
+
+describe('events for the viewer', () => {
+  it('a hit says what it met first: shields, then armor, then the bare hull', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -30 },
+      { id: '2', empire: '2', parts: { fore: { components: ['1', '2', '3', '4', '5'] } }, x: 30 },
+    ]), rules);
+    battle.recordEvents();
+    const ship = battle.state.ships[1]!;
+    expect(ship.quads.fore.currentSP).toBe(300);
+    inside(battle).takeHit(1, 10, 'energy', 'fore', 0);
+    ship.quads.fore.currentSP = 0;
+    inside(battle).takeHit(1, 10, 'energy', 'fore', 0);
+    ship.quads.fore.currentAP = 0;
+    inside(battle).takeHit(1, 10, 'energy', 'fore', 0);
+    const layers = battle.takeEvents().filter((e) => e.k === 'hit').map((e) => (e as { layer: string }).layer);
+    expect(layers).toEqual(['shield', 'armor', 'hull']);
+  });
+  it('boarding reports the starting marines and every round, ending with who won', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3', '7', '7', '7', '7'] } }, hullId: '2', x: -20, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 20, facing: 270 },
+    ]), rules);
+    battle.recordEvents();
+    const events: ReturnType<Battle['takeEvents']> = [];
+    while (battle.step()) events.push(...battle.takeEvents());
+    const start = events.find((e) => e.k === 'board') as { assaultMarines: number; defenderMarines: number };
+    expect(start.assaultMarines).toBeGreaterThan(0);
+    expect(start.defenderMarines).toBeGreaterThan(0);
+    const rounds = events.filter((e) => e.k === 'boardRound') as { assaultMarines: number; defenderMarines: number }[];
+    expect(rounds.length).toBeGreaterThan(2);
+    let [a, d] = [start.assaultMarines, start.defenderMarines];
+    for (const r of rounds) {
+      // exactly one side loses exactly one marine each round
+      expect((a - r.assaultMarines) + (d - r.defenderMarines)).toBe(1);
+      [a, d] = [r.assaultMarines, r.defenderMarines];
+    }
+    expect(events.filter((e) => e.k === 'boardEnd')).toHaveLength(1);
+  });
+  it('ships report their first target and mode on the first tick, and again only when one changes', () => {
+    const battle = new Battle(makeRequest([
+      { id: '1', empire: '1', parts: GUNSHIP, x: -30, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 30, facing: 270 },
+    ]), rules);
+    battle.recordEvents();
+    battle.step();
+    const first = battle.takeEvents().filter((e) => e.k === 'target');
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.find((e) => e.k === 'target' && e.ship === 0)).toMatchObject({ target: 1 });
+    battle.step();
+    expect(battle.takeEvents().filter((e) => e.k === 'target')).toEqual([]);
+  });
+});

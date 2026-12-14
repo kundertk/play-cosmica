@@ -9,10 +9,18 @@ export type BattleEvent =
   | { k: 'ams'; ship: number; weapon: string; missile: number; hit: boolean }
   | { k: 'launch'; ship: number; weapon: string; missile: number; target: number }
   | { k: 'drone'; ship: number; drone: number }
-  /** Damage reached a ship: `amount` was fired at the quadrant, `through` got past its shields and armor. */
-  | { k: 'hit'; ship: number; quad: Quadrant; amount: number; through: number; lost: string[] }
+  /**
+   * Damage reached a ship: `amount` was fired at the quadrant, `through` got past its shields and armor.
+   * `layer` is what the hit met first: its shields (still up), else its armor, else the bare hull.
+   */
+  | { k: 'hit'; ship: number; quad: Quadrant; amount: number; through: number; lost: string[]; layer: 'shield' | 'armor' | 'hull' }
   | { k: 'missileEnd'; missile: number; why: 'hit' | 'burnout' | 'shot'; ship?: number }
   | { k: 'destroyed'; ship: number }
-  | { k: 'board'; assault: number; ship: number }
+  /** Boarding starts. Marines are the strengths of the two sides. */
+  | { k: 'board'; assault: number; ship: number; assaultMarines: number; defenderMarines: number }
+  /** A round of boarding was decided; the marines left on each side. */
+  | { k: 'boardRound'; assault: number; ship: number; assaultMarines: number; defenderMarines: number }
   | { k: 'boardEnd'; assault: number; ship: number; winner: number }
+  /** A ship chose a new target or changed its mode (`target` is null for none). */
+  | { k: 'target'; ship: number; target: number | null; mode: 'close' | 'escape' | 'engage' | 'assault' }
   | { k: 'takeover'; ship: number; by: number };
