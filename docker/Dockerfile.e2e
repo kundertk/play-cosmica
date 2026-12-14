@@ -1,0 +1,5 @@
+# Browser tests and screenshots for the web app (Playwright with Chromium, Firefox and WebKit).
+# The image tag must match the @playwright/test version in web/package.json.
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
+WORKDIR /app
+CMD ["node", "--version"]

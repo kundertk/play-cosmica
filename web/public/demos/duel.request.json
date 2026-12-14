@@ -1679,7 +1679,7 @@
     "targets": [
      "224"
     ],
-    "x": -70,
+    "x": -35.0,
     "y": 0.0
    },
    "224": {
@@ -1695,7 +1695,7 @@
     "targets": [
      "223"
     ],
-    "x": 70,
+    "x": 35.0,
     "y": 0.0
    }
   },
@@ -1705,7 +1705,7 @@
  "options": {
   "hashInterval": 0,
   "keyframeInterval": 0,
-  "maxTicks": 20000,
+  "maxTicks": 7500,
   "record": true
  },
  "protocol": 1,

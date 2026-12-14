@@ -5,18 +5,26 @@
   "description": "Cosmica web app: battle viewer pilot first",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 5173",
+    "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sprites": "node scripts/build-sprites.mjs",
+    "predev": "test -f public/sprites/hulls.json || npm run sprites",
+    "prebuild": "test -f public/sprites/hulls.json || npm run sprites"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "4.3.5",
+    "@types/d3-contour": "3.0.6",
     "@types/node": "24.19.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.3.1",
+    "d3-contour": "4.0.2",
+    "sharp": "0.35.6",
+    "simplify-js": "1.2.4",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "8.4.2",

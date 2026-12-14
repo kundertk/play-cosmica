@@ -1,3 +1,14 @@
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BattlePage } from '@/features/battles/BattlePage';
+import { DemoList } from '@/features/battles/DemoList';
+
 export function App() {
-  return <div className="p-6 text-lg">Cosmica</div>;
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<DemoList />} />
+        <Route path="/battle/:id" element={<BattlePage />} />
+      </Routes>
+    </BrowserRouter>
+  );
 }

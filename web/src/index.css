@@ -128,3 +128,12 @@
     @apply font-sans;
     }
 }
+/* labels drawn over the 3D view (see viewer/effects.ts) */
+.cos-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cos-float, .cos-tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; will-change: transform;
+  font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; text-shadow: 0 0 3px #000, 0 0 6px #000;
+}
+.cos-tag { font-size: 11px; opacity: 0.92; }
+html, body, #root { height: 100%; }
+body { background: #04060c; overscroll-behavior: none; }

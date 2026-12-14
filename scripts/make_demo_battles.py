@@ -26,7 +26,9 @@ from battle_helpers import put_ships_in_system, make_battle   # noqa: E402
 from anw.war import engineio                      # noqa: E402
 
 OUT = os.path.join(ROOT, 'web', 'public', 'demos')
-MAX_TICKS = 20000
+MAX_TICKS = 7500  # 2.5 minutes: a demo that does not end on its own stops there
+# distance between the two front lines: just outside weapon range, so the fighting starts within seconds
+START_GAP = 70
 
 
 def weapon_abrs(design):
@@ -80,7 +82,7 @@ def lay_out(request):
         for k, ship_id in enumerate(ids):
             column, row = divmod(k, per_column)
             sign = -1 if side == 0 else 1
-            ships[ship_id]['x'] = round(sign * (70 + column * 9), 3)
+            ships[ship_id]['x'] = round(sign * (START_GAP / 2 + column * 9), 3)
             ships[ship_id]['y'] = round((row - (per_column - 1) / 2.0) * spacing, 3)
             ships[ship_id]['facing'] = 90 if side == 0 else 270
 

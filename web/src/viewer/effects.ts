@@ -1,0 +1,420 @@
+// Everything that is drawn because something happened: laser lines, damage text, shield flashes, explosions, smoke, boarding
+// links, missiles' trails. It is driven by the recording's events and by the tick shown, never by frames, so pausing and
+// scrubbing look right.
+import * as THREE from 'three';
+import type { Rules, RecordedEvent, ShipPose } from '@cosmica/engine';
+import { LAYER_COLORS } from './palette';
+import { ParticleSystem, visualRandom } from './particles';
+import type { BattleSource } from './source';
+import { HULL_RADIUS, VISUAL_SCALE } from './shipVisual';
+
+const rad = (deg: number): number => (deg * Math.PI) / 180;
+/** Effects older than this many ticks are not drawn again after a jump in time. */
+const REPLAY_WINDOW = 45;
+
+/** HTML text drawn over the 3D view at positions of the battle. */
+export class Labels {
+  private readonly transient: { el: HTMLElement; x: number; y: number; t0: number; life: number; rise: number }[] = [];
+  private readonly persistent = new Map<string, HTMLElement>();
+  private seen = new Set<string>();
+  private readonly v = new THREE.Vector3();
+
+  constructor(private readonly layer: HTMLElement) {}
+
+  /** Text that floats up and fades away. */
+  float(x: number, y: number, text: string, color: string, t0: number, life: number): void {
+    const el = this.make(text, color, 'cos-float');
+    this.transient.push({ el, x, y, t0, life, rise: 5 });
+  }
+
+  clearTransient(): void {
+    for (const t of this.transient) t.el.remove();
+    this.transient.length = 0;
+  }
+
+  /** Mark the start of a frame for the labels that stay (they are listed with `put` each frame). */
+  begin(): void {
+    this.seen = new Set();
+  }
+
+  put(key: string, x: number, y: number, text: string, color: string, camera: THREE.Camera, width: number, height: number, lift = 2): void {
+    let el = this.persistent.get(key);
+    if (el === undefined) {
+      el = this.make(text, color, 'cos-tag');
+      this.persistent.set(key, el);
+    }
+    if (el.textContent !== text) el.textContent = text;
+    el.style.color = color;
+    this.place(el, x, 0, y, camera, width, height, lift);
+    this.seen.add(key);
+  }
+
+  end(): void {
+    for (const [key, el] of this.persistent) {
+      if (!this.seen.has(key)) {
+        el.remove();
+        this.persistent.delete(key);
+      }
+    }
+  }
+
+  update(tick: number, camera: THREE.Camera, width: number, height: number): void {
+    for (let i = this.transient.length - 1; i >= 0; i--) {
+      const t = this.transient[i]!;
+      const age = tick - t.t0;
+      if (age >= t.life || age < 0) {
+        t.el.remove();
+        this.transient.splice(i, 1);
+        continue;
+      }
+      const k = age / t.life;
+      t.el.style.opacity = String(1 - k * k);
+      this.place(t.el, t.x, 0, t.y, camera, width, height, 1.5 + t.rise * k);
+    }
+  }
+
+  private place(el: HTMLElement, x: number, y: number, battleY: number, camera: THREE.Camera, width: number, height: number, lift: number): void {
+    this.v.set(x, y + lift, -battleY).project(camera);
+    const visible = this.v.z < 1 && Math.abs(this.v.x) < 1.2 && Math.abs(this.v.y) < 1.2;
+    el.style.display = visible ? 'block' : 'none';
+    el.style.transform = `translate(-50%, -100%) translate(${((this.v.x + 1) / 2) * width}px, ${((1 - this.v.y) / 2) * height}px)`;
+  }
+
+  private make(text: string, color: string, className: string): HTMLElement {
+    const el = document.createElement('div');
+    el.className = className;
+    el.textContent = text;
+    el.style.color = color;
+    this.layer.appendChild(el);
+    return el;
+  }
+
+  dispose(): void {
+    this.clearTransient();
+    for (const el of this.persistent.values()) el.remove();
+    this.persistent.clear();
+  }
+}
+
+interface TimedMesh {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  t0: number;
+  life: number;
+  opacity: number;
+  /** Called every frame with 0..1 progress, to grow or move the mesh. */
+  animate?: (k: number) => void;
+}
+
+const FLAT_PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const QUADRANT_CENTER = { fore: 90, aft: 270, star: 0, port: 180 } as const; // degrees in the plane of the ring, nose = 90
+
+export interface EffectsOptions {
+  smoke: boolean;
+}
+
+export class Effects {
+  private readonly timed: TimedMesh[] = [];
+  readonly spark = new ParticleSystem(7000, true);
+  readonly smokeParticles = new ParticleSystem(5000, false);
+  private lastEventTick = -1;
+  private lastSpawnTick = 0;
+  options: EffectsOptions = { smoke: true };
+
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly source: BattleSource,
+    private readonly rules: Rules,
+    private readonly labels: Labels,
+    /** Color of an empire (index) at a tick. */
+    private readonly colorOf: (empire: number) => string,
+  ) {
+    scene.add(this.spark.points, this.smokeParticles.points);
+  }
+
+  // ------------------------------------------------------------------------------------------------ events
+
+  /** Bring the effects up to `tick`: new events are turned into effects; after a jump everything starts afresh. */
+  sync(tick: number): void {
+    const now = Math.floor(tick);
+    let from = this.lastEventTick;
+    if (now < this.lastEventTick || now - this.lastEventTick > REPLAY_WINDOW) {
+      this.clear();
+      from = Math.max(-1, now - REPLAY_WINDOW);
+      this.lastSpawnTick = now;
+    }
+    for (const e of this.source.events(from, now)) this.spawn(e);
+    this.lastEventTick = now;
+    this.emitContinuous(now);
+  }
+
+  clear(): void {
+    for (const t of this.timed) this.remove(t);
+    this.timed.length = 0;
+    this.spark.clear();
+    this.smokeParticles.clear();
+    this.labels.clearTransient();
+  }
+
+  private pose(ship: number, tick: number): ShipPose | null {
+    return this.source.reader.shipAt(ship, tick);
+  }
+
+  private mount(ship: number, weaponKey: string, at: { x: number; y: number; facing: number }): [number, number] {
+    const info = this.source.recording.ships[ship]!;
+    const points = (info.drone ? this.rules.constants.droneHardPoints : this.rules.constants.hardPoints[info.hull]) as Record<string, number[]> | undefined;
+    const point = points?.[weaponKey];
+    if (point === undefined) return [at.x, at.y];
+    const a = rad(at.facing + point[0]!);
+    const d = (point[1]! / 100) * VISUAL_SCALE;
+    return [at.x + Math.sin(a) * d, at.y + Math.cos(a) * d];
+  }
+
+  private spanOf(ship: number): number {
+    return HULL_RADIUS[this.source.recording.ships[ship]!.size] * 2 * VISUAL_SCALE;
+  }
+
+  private spawn(e: RecordedEvent): void {
+    const t = e.t;
+    switch (e.k) {
+      case 'shot': {
+        const from = this.pose(e['ship'] as number, t);
+        const to = this.pose(e['target'] as number, t);
+        if (from === null || to === null) return;
+        const [x1, y1] = this.mount(e['ship'] as number, e['weapon'] as string, from);
+        let [x2, y2] = [to.x, to.y];
+        if (e['result'] !== 'hit') {
+          // a miss is drawn landing beside the target
+          const side = this.spanOf(e['target'] as number) * 0.9;
+          const a = Math.atan2(x2 - x1, y2 - y1) + Math.PI / 2;
+          [x2, y2] = [x2 + Math.sin(a) * side, y2 + Math.cos(a) * side];
+        }
+        const color = this.colorOf(this.source.empireOf(e['ship'] as number, t));
+        this.beam(x1, y1, x2, y2, color, 0.9, t, 20, e['result'] === 'hit' ? 1 : 0.55);
+        this.beam(x1, y1, x2, y2, '#ffffff', 0.25, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
+        this.spark.add({ tick: t, life: 12, position: [x1, 1.2, -y1], velocity: [0, 0, 0], size: [2.2, 0.5], color, alpha: 0.9 });
+        if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2, -y2], velocity: [0, 0, 0], size: [3, 0.8], color: '#ffffff', alpha: 0.9 });
+        break;
+      }
+      case 'ams': {
+        const from = this.pose(e['ship'] as number, t);
+        const missile = this.source.reader.missilesAt(t).find((m) => m.id === e['missile']) ?? this.source.reader.missilesAt(t - 1).find((m) => m.id === e['missile']);
+        if (from === null || missile === undefined) return;
+        const [x1, y1] = this.mount(e['ship'] as number, e['weapon'] as string, from);
+        this.beam(x1, y1, missile.x, missile.y, this.colorOf(this.source.empireOf(e['ship'] as number, t)), 0.35, t, 12, e['hit'] ? 0.95 : 0.45);
+        break;
+      }
+      case 'launch': {
+        const from = this.pose(e['ship'] as number, t);
+        if (from === null) return;
+        const [x, y] = this.mount(e['ship'] as number, e['weapon'] as string, from);
+        this.burst(t, x, y, 6, 0.08, 12, '#ffd9a0', 0.9, 0.5, visualRandom(t * 7 + (e['missile'] as number)));
+        break;
+      }
+      case 'drone': {
+        const from = this.pose(e['ship'] as number, t);
+        if (from === null) return;
+        this.ring(from.x, from.y, this.spanOf(e['ship'] as number) * 0.8, '#9ad7ff', t, 20);
+        break;
+      }
+      case 'hit': {
+        const ship = e['ship'] as number;
+        const at = this.pose(ship, t);
+        if (at === null) return;
+        const layer = e['layer'] as keyof typeof LAYER_COLORS;
+        const color = LAYER_COLORS[layer];
+        this.labels.float(at.x, at.y, `${e['quad']} ${Math.round(e['amount'] as number)}`, color, t, 50);
+        if (layer !== 'hull') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, color, t, layer === 'shield' ? 14 : 8);
+        this.burst(t, at.x, at.y, layer === 'hull' ? 9 : 4, 0.06, 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3, visualRandom(t * 31 + ship));
+        break;
+      }
+      case 'missileEnd': {
+        const last = this.source.reader.missilesAt(t - 1).find((m) => m.id === e['missile']) ?? this.source.reader.missilesAt(t).find((m) => m.id === e['missile']);
+        if (last === undefined) return;
+        const why = e['why'] as string;
+        if (why === 'hit') this.burst(t, last.x, last.y, 14, 0.12, 22, '#ffb347', 1, 0.5, visualRandom(t * 13 + (e['missile'] as number)));
+        else if (why === 'shot') this.burst(t, last.x, last.y, 18, 0.14, 26, '#ff7a1a', 1, 0.6, visualRandom(t * 17 + (e['missile'] as number)));
+        else this.burst(t, last.x, last.y, 4, 0.04, 16, '#8a8a8a', 0.5, 0.25, visualRandom(t * 19 + (e['missile'] as number)));
+        break;
+      }
+      case 'destroyed': {
+        const ship = e['ship'] as number;
+        const at = this.pose(ship, t);
+        if (at === null) return;
+        this.explosion(ship, at, this.colorOf(this.source.empireOf(ship, t)), t);
+        break;
+      }
+      case 'takeover': {
+        const ship = e['ship'] as number;
+        const at = this.pose(ship, t);
+        if (at !== null) this.ring(at.x, at.y, this.spanOf(ship) * 1.4, this.colorOf(e['by'] as number), t, 40);
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ builders
+
+  private timedMesh(mesh: THREE.Mesh, material: THREE.MeshBasicMaterial, t0: number, life: number, opacity: number, animate?: (k: number) => void): void {
+    mesh.renderOrder = 4;
+    this.scene.add(mesh);
+    this.timed.push({ mesh, material, t0, life, opacity, ...(animate !== undefined ? { animate } : {}) });
+  }
+
+  private basic(color: string): THREE.MeshBasicMaterial {
+    return new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  }
+
+  /** A flat strip between two battle points. */
+  private beam(x1: number, y1: number, x2: number, y2: number, color: string, width: number, t0: number, life: number, opacity: number): void {
+    const material = this.basic(color);
+    const mesh = new THREE.Mesh(FLAT_PLANE, material);
+    const dx = x2 - x1;
+    const dz = -(y2 - y1);
+    const length = Math.hypot(dx, dz);
+    mesh.position.set((x1 + x2) / 2, 1.1, -(y1 + y2) / 2);
+    mesh.rotation.y = Math.atan2(-dz, dx);
+    mesh.scale.set(length, 1, width);
+    this.timedMesh(mesh, material, t0, life, opacity, (k) => {
+      mesh.scale.z = width * (1 - k * 0.7);
+    });
+  }
+
+  private ring(x: number, y: number, radius: number, color: string, t0: number, life: number): void {
+    const material = this.basic(color);
+    const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), material);
+    mesh.position.set(x, 0.5, -y);
+    this.timedMesh(mesh, material, t0, life, 0.9, (k) => mesh.scale.setScalar(radius * (0.4 + k)));
+  }
+
+  /** A flash on the side of a ship that shields or armor took a hit on. */
+  private shieldFlash(ship: number, quad: keyof typeof QUADRANT_CENTER, at: { x: number; y: number; facing: number }, color: string, t0: number, life: number): void {
+    const r = this.spanOf(ship) * 0.55;
+    const start = rad(QUADRANT_CENTER[quad] - 45);
+    const material = this.basic(color);
+    const geometry = new THREE.RingGeometry(r * 0.92, r, 24, 1, start, rad(90)).rotateX(-Math.PI / 2);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(at.x, 0.4, -at.y);
+    mesh.rotation.y = -rad(at.facing);
+    this.timedMesh(mesh, material, t0, life, 0.95, () => undefined);
+  }
+
+  private burst(tick: number, x: number, y: number, count: number, speed: number, life: number, color: string, alpha: number, size: number, random: () => number): void {
+    for (let i = 0; i < count; i++) {
+      const a = random() * Math.PI * 2;
+      const s = speed * (0.3 + random());
+      this.spark.add({
+        tick, life: life * (0.6 + random() * 0.8),
+        position: [x, 0.8, -y], velocity: [Math.cos(a) * s, (random() - 0.3) * s * 0.4, Math.sin(a) * s], size: [size * VISUAL_SCALE * 0.5, 0], color, alpha,
+      });
+    }
+  }
+
+  /** A ship coming apart: a flash, bits flying out in the empire's color, and a puff of smoke. */
+  private explosion(ship: number, at: { x: number; y: number; facing: number }, color: string, t: number): void {
+    const span = this.spanOf(ship);
+    const size = this.source.recording.ships[ship]!.size;
+    const bits = size === 'large' ? 150 : size === 'small' ? 90 : 55;
+    const random = visualRandom(t * 97 + ship);
+    this.spark.add({ tick: t, life: 10, position: [at.x, 1, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
+    this.spark.add({ tick: t, life: 26, position: [at.x, 1, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
+    for (let i = 0; i < bits; i++) {
+      const a = random() * Math.PI * 2;
+      const s = span * (0.006 + random() * 0.04);
+      this.spark.add({
+        tick: t, life: 30 + random() * 50, position: [at.x, 0.8, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
+        size: [span * (0.22 + random() * 0.3), span * 0.05], color: random() < 0.5 ? color : '#ffb04a', alpha: 1,
+      });
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = random() * Math.PI * 2;
+      const s = span * 0.004 * random();
+      this.smokeParticles.add({
+        tick: t, life: 90 + random() * 60, position: [at.x, 0.5, -at.y], velocity: [Math.cos(a) * s, 0.002 * span, Math.sin(a) * s],
+        size: [span * 0.5, span * 1.6], color: '#3a3a3a', alpha: 0.5,
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------------ per frame
+
+  /** Smoke from damaged ships and trails behind missiles, a few puffs per tick while time runs. */
+  private emitContinuous(now: number): void {
+    if (now - this.lastSpawnTick > 3) {
+      this.lastSpawnTick = now;
+      return;
+    }
+    for (let t = this.lastSpawnTick + 1; t <= now; t++) {
+      const random = visualRandom(t * 7919);
+      for (const m of this.source.reader.missilesAt(t)) {
+        const back = rad(m.facing + 180);
+        this.spark.add({
+          tick: t, life: 26, position: [m.x + Math.sin(back) * 0.6, 0.7, -(m.y + Math.cos(back) * 0.6)], velocity: [0, 0, 0],
+          size: [0.55, 0], color: '#ffc27a', alpha: 0.55,
+        });
+        if (random() < 0.5) {
+          this.smokeParticles.add({
+            tick: t, life: 40, position: [m.x + Math.sin(back), 0.5, -(m.y + Math.cos(back))], velocity: [0, 0.004, 0], size: [0.5, 1.4], color: '#6a6a6a', alpha: 0.3,
+          });
+        }
+      }
+      if (!this.options.smoke) continue;
+      const sample = this.source.reader.statusAt(t);
+      if (sample === undefined) continue;
+      sample.rows.forEach((row, ship) => {
+        if (row === null) return;
+        const strength = this.source.reader.column(row, 'strength');
+        const alive = this.source.reader.column(row, 'alive');
+        if (alive === 0 || strength >= 99) return;
+        const pose = this.pose(ship, t);
+        if (pose === null || !pose.present) return;
+        const damage = (100 - strength) / 100;
+        if (random() > 0.15 + damage * 0.7) return;
+        const span = this.spanOf(ship);
+        const back = rad(pose.facing + 180);
+        this.smokeParticles.add({
+          tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6, -(pose.y + Math.cos(back) * span * 0.3)],
+          velocity: [(random() - 0.5) * 0.004 * span, 0.003 * span, 0], size: [span * 0.25, span * (0.6 + damage)], color: '#555555', alpha: 0.25 + damage * 0.35,
+        });
+      });
+    }
+    this.lastSpawnTick = now;
+  }
+
+  update(tick: number): void {
+    for (let i = this.timed.length - 1; i >= 0; i--) {
+      const t = this.timed[i]!;
+      const age = tick - t.t0;
+      if (age >= t.life || age < 0) {
+        this.remove(t);
+        this.timed.splice(i, 1);
+        continue;
+      }
+      const k = age / t.life;
+      t.material.opacity = t.opacity * (1 - k);
+      t.animate?.(k);
+    }
+    this.spark.update(tick);
+    this.smokeParticles.update(tick);
+  }
+
+  private remove(t: TimedMesh): void {
+    this.scene.remove(t.mesh);
+    t.material.dispose();
+    if (t.mesh.geometry !== FLAT_PLANE) t.mesh.geometry.dispose();
+  }
+
+  setPixelScale(pixelsPerUnit: number): void {
+    this.spark.setScale(pixelsPerUnit);
+    this.smokeParticles.setScale(pixelsPerUnit);
+  }
+
+  dispose(): void {
+    this.clear();
+    this.spark.dispose();
+    this.smokeParticles.dispose();
+    this.scene.remove(this.spark.points, this.smokeParticles.points);
+  }
+}

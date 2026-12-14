@@ -1,0 +1,396 @@
+// The 3D view of a battle: ships as extruded sprites on a flat arena under a perspective camera, missiles, effects and labels.
+// It shows "the state at tick t" read from a BattleSource and has no idea where that came from.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Rules } from '@cosmica/engine';
+import { SpriteTextures } from './assets';
+import type { HullOutlines } from './assets';
+import { Effects, Labels } from './effects';
+import { empireColor, spriteIndex } from './palette';
+import { ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
+import type { BattleSource } from './source';
+
+export type CameraMode = 'free' | 'top' | 'follow';
+
+export interface SceneOptions {
+  /** Names and modes above every ship (otherwise only the selected one). */
+  names: boolean;
+  /** Target lines for every ship (otherwise only the selected one). */
+  targetLines: boolean;
+  smoke: boolean;
+}
+
+const ARENA = 200; // the battle area runs from -200 to +200
+const MODE_NAMES = ['closing', 'escaping', 'engaging', 'boarding'] as const;
+const FLAT = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+export class BattleScene {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly camera = new THREE.PerspectiveCamera(42, 1, 1, 4000);
+  readonly controls: OrbitControls;
+  private readonly scene = new THREE.Scene();
+  private readonly labels: Labels;
+  private readonly effects: Effects;
+  private readonly textures: SpriteTextures;
+  private readonly geometries: ShipGeometries;
+  private readonly ships = new Map<number, ShipVisual>();
+  private readonly missiles = new Map<number, THREE.Mesh>();
+  private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
+  private readonly selectionRing: THREE.Mesh;
+  private readonly targetLines = new Map<number, THREE.Mesh>();
+  private readonly lineMaterial = new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
+  private readonly boardLinks = new Map<number, THREE.Mesh>();
+  private readonly resizeObserver: ResizeObserver;
+  private readonly ray = new THREE.Raycaster();
+  private selected: number | null = null;
+  /** Until the user moves the camera, it keeps the fleets framed when the view changes size. */
+  private userMovedCamera = false;
+  private mode: CameraMode = 'free';
+  private width = 1;
+  private height = 1;
+  private readonly empireHex: string[];
+  options: SceneOptions = { names: false, targetLines: false, smoke: true };
+  /** Called when the user taps a ship (or empty space, with null). */
+  onSelect: (ship: number | null) => void = () => undefined;
+
+  constructor(private readonly container: HTMLElement, readonly source: BattleSource, rules: Rules, outlines: HullOutlines) {
+    this.empireHex = source.recording.empires.map((e) => empireColor(e.color1));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.touchAction = 'none';
+    container.appendChild(this.renderer.domElement);
+    const layer = document.createElement('div');
+    layer.className = 'cos-labels';
+    container.appendChild(layer);
+    this.labels = new Labels(layer);
+
+    this.scene.background = new THREE.Color('#04060c');
+    this.scene.add(new THREE.AmbientLight('#ffffff', 1.1));
+    const sun = new THREE.DirectionalLight('#ffffff', 1.4);
+    sun.position.set(-120, 300, 160);
+    this.scene.add(sun);
+    this.buildArena();
+
+    this.textures = new SpriteTextures();
+    this.geometries = new ShipGeometries(outlines);
+    this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff');
+    this.effects.options.smoke = true;
+
+    this.selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    this.selectionRing.visible = false;
+    this.selectionRing.position.y = 0.15;
+    this.scene.add(this.selectionRing);
+
+    this.camera.position.set(0, 330, 300);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.1;
+    this.controls.maxPolarAngle = Math.PI * 0.49;
+    this.controls.minDistance = 6;
+    this.controls.maxDistance = 1200;
+    this.controls.screenSpacePanning = false;
+    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls.target.set(0, 0, 0);
+    this.controls.addEventListener('start', () => {
+      this.userMovedCamera = true;
+    });
+
+    this.frameShips(0);
+    this.attachTap();
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+  }
+
+  // ------------------------------------------------------------------------------------------------ setup
+
+  private buildArena(): void {
+    const grid = new THREE.GridHelper(ARENA * 2, 16, '#1b2d52', '#0d1730');
+    grid.position.y = -0.3;
+    this.scene.add(grid);
+    const edge = new THREE.LineLoop(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-ARENA, -0.2, -ARENA), new THREE.Vector3(ARENA, -0.2, -ARENA), new THREE.Vector3(ARENA, -0.2, ARENA), new THREE.Vector3(-ARENA, -0.2, ARENA),
+      ]),
+      new THREE.LineBasicMaterial({ color: '#2b6cff', transparent: true, opacity: 0.6 }),
+    );
+    this.scene.add(edge);
+    // stars, the same every time
+    let seed = 12345;
+    const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const positions = new Float32Array(1800 * 3);
+    for (let i = 0; i < 1800; i++) {
+      const theta = random() * Math.PI * 2;
+      const phi = Math.acos(1 - random() * 1.0);
+      const r = 1500 + random() * 500;
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi) * 0.9 + 100;
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#9fb4ff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
+  }
+
+  private attachTap(): void {
+    const el = this.renderer.domElement;
+    let down: { x: number; y: number; t: number } | null = null;
+    el.addEventListener('pointerdown', (e) => {
+      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    el.addEventListener('pointerup', (e) => {
+      if (down === null) return;
+      const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      const quick = performance.now() - down.t < 500;
+      down = null;
+      if (moved > 8 || !quick) return;
+      const rect = el.getBoundingClientRect();
+      this.ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+      const meshes = [...this.ships.values()].filter((s) => s.group.visible).map((s) => s.mesh);
+      const hit = this.ray.intersectObjects(meshes, false)[0];
+      this.onSelect(hit === undefined ? null : (hit.object.userData['ship'] as number));
+    });
+  }
+
+  resize(): void {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.width = w;
+    this.height = h;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    // pixels per world unit at distance 1, for particle sizes
+    this.effects.setPixelScale((h * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    if (!this.userMovedCamera) this.frameShips(0);
+  }
+
+  // ------------------------------------------------------------------------------------------------ controls
+
+  /** Point the camera at the ships present at `tick`, from the tilted view, close enough to fill the screen. */
+  frameShips(tick: number): void {
+    let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < this.source.recording.ships.length; i++) {
+      const p = this.source.reader.shipAt(i, tick);
+      if (p === null || !p.present) continue;
+      minX = Math.min(minX, p.x);
+      maxX = Math.max(maxX, p.x);
+      minY = Math.min(minY, p.y);
+      maxY = Math.max(maxY, p.y);
+    }
+    if (!Number.isFinite(minX)) return;
+    const cx = (minX + maxX) / 2;
+    const cy = (minY + maxY) / 2;
+    // fit the width (x) into the horizontal view and the depth (y) into the vertical view, with a margin
+    const tanHalf = Math.tan((this.camera.fov * Math.PI) / 360);
+    const width = (maxX - minX) * 1.25 + 30;
+    const depth = maxY - minY + 30;
+    const distance = Math.max(40, width / (2 * tanHalf * this.camera.aspect), depth / (2 * tanHalf));
+    this.controls.target.set(cx, 0, -cy);
+    this.camera.position.set(cx, distance * 0.72, -cy + distance * 0.62);
+    this.camera.lookAt(this.controls.target);
+  }
+
+  setSelected(ship: number | null): void {
+    this.selected = ship;
+  }
+
+  setCameraMode(mode: CameraMode): void {
+    this.mode = mode;
+    const target = this.controls.target;
+    if (mode === 'top') {
+      const distance = Math.max(120, this.camera.position.distanceTo(target));
+      this.camera.position.set(target.x, distance, target.z + 0.01);
+    } else if (mode === 'free') {
+      const distance = this.camera.position.distanceTo(target);
+      const flat = Math.hypot(this.camera.position.x - target.x, this.camera.position.z - target.z);
+      if (flat < distance * 0.2) this.camera.position.set(target.x, target.y + distance * 0.75, target.z + distance * 0.66);
+    }
+  }
+
+  get cameraMode(): CameraMode {
+    return this.mode;
+  }
+
+  setOptions(options: SceneOptions): void {
+    this.options = options;
+    this.effects.options.smoke = options.smoke;
+  }
+
+  // ------------------------------------------------------------------------------------------------ per frame
+
+  private visualFor(ship: number): ShipVisual {
+    let visual = this.ships.get(ship);
+    if (visual === undefined) {
+      const info = this.source.recording.ships[ship]!;
+      visual = new ShipVisual(info.hull, info.size, this.geometries, this.textures, ship);
+      this.scene.add(visual.group);
+      this.ships.set(ship, visual);
+    }
+    return visual;
+  }
+
+  /** Show the battle at `tick` (it may have a fraction). */
+  update(tick: number): void {
+    this.effects.sync(tick);
+    const shown = Math.floor(tick);
+    const status = this.source.reader.statusAt(shown);
+
+    // ships
+    const rec = this.source.recording;
+    for (let i = 0; i < rec.ships.length; i++) {
+      const pose = this.source.shipPose(i, tick);
+      const visual = pose === null ? this.ships.get(i) : this.visualFor(i);
+      if (visual === undefined) continue;
+      if (pose === null || !pose.present) {
+        visual.group.visible = false;
+        continue;
+      }
+      const empire = this.source.empireOf(i, shown);
+      visual.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
+      visual.setPose(pose.x, pose.y, pose.facing);
+      visual.group.visible = true;
+    }
+
+    // missiles
+    const live = new Set<number>();
+    for (const m of this.source.missiles(tick)) {
+      live.add(m.id);
+      let mesh = this.missiles.get(m.id);
+      if (mesh === undefined) {
+        const shooter = rec.missiles.find((r) => r.id === m.id)?.shooter ?? 0;
+        mesh = new THREE.Mesh(this.missileGeometry, new THREE.MeshBasicMaterial({ color: this.empireHex[this.source.empireOf(shooter, shown)] ?? '#ffffff' }));
+        this.scene.add(mesh);
+        this.missiles.set(m.id, mesh);
+      }
+      mesh.position.set(m.x, 0.7, -m.y);
+      mesh.rotation.y = -(m.facing * Math.PI) / 180;
+    }
+    for (const [id, mesh] of this.missiles) {
+      if (!live.has(id)) {
+        this.scene.remove(mesh);
+        (mesh.material as THREE.Material).dispose();
+        this.missiles.delete(id);
+      }
+    }
+
+    this.updateOverlays(tick, shown, status);
+    this.effects.update(tick);
+    this.labels.update(tick, this.camera, this.width, this.height);
+    if (this.mode === 'follow' && this.selected !== null) {
+      const pose = this.source.shipPose(this.selected, tick);
+      if (pose !== null && pose.present) {
+        const next = new THREE.Vector3(pose.x, 0, -pose.y);
+        this.camera.position.add(next.clone().sub(this.controls.target));
+        this.controls.target.copy(next);
+      }
+    }
+  }
+
+  private updateOverlays(tick: number, shown: number, status: ReturnType<BattleSource['reader']['statusAt']>): void {
+    const reader = this.source.reader;
+    const rec = this.source.recording;
+    this.labels.begin();
+
+    // selection ring
+    const selectedPose = this.selected === null ? null : this.source.shipPose(this.selected, tick);
+    if (this.selected !== null && selectedPose !== null && selectedPose.present) {
+      const span = this.ships.get(this.selected)?.span ?? 4;
+      this.selectionRing.visible = true;
+      this.selectionRing.position.set(selectedPose.x, 0.15, -selectedPose.y);
+      this.selectionRing.scale.setScalar(span * 0.8);
+    } else this.selectionRing.visible = false;
+
+    // names, modes, target lines (for the selected ship, or for all of them when asked)
+    const lineShown = new Set<number>();
+    const lineFor = (from: number, to: number): void => {
+      if (to < 0) return;
+      const a = this.source.shipPose(from, tick);
+      const b = this.source.shipPose(to, tick);
+      if (a === null || b === null || !a.present || !b.present) return;
+      let mesh = this.targetLines.get(from);
+      if (mesh === undefined) {
+        mesh = new THREE.Mesh(FLAT, this.lineMaterial);
+        this.scene.add(mesh);
+        this.targetLines.set(from, mesh);
+      }
+      mesh.visible = true;
+      this.drawLine(mesh, a.x, a.y, b.x, b.y, 0.1);
+      lineShown.add(from);
+    };
+    status?.rows.forEach((row, i) => {
+      if (row === null) return;
+      const isSelected = i === this.selected;
+      if (!isSelected && !this.options.names && !this.options.targetLines) return;
+      const pose = this.source.shipPose(i, tick);
+      if (pose === null || !pose.present) return;
+      if (reader.column(row, 'alive') === 0) return;
+      if (isSelected || this.options.targetLines) lineFor(i, reader.column(row, 'target'));
+      if (!isSelected && !this.options.names) return;
+      const mode = MODE_NAMES[reader.column(row, 'mode')] ?? '';
+      const color = this.empireHex[this.source.empireOf(i, shown)] ?? '#ffffff';
+      this.labels.put(`ship-${i}`, pose.x, pose.y, `${rec.ships[i]!.name} · ${mode}`, color, this.camera, this.width, this.height, (this.ships.get(i)?.span ?? 4) * 0.7 + 1);
+    });
+    for (const [i, mesh] of this.targetLines) if (!lineShown.has(i)) mesh.visible = false;
+
+    // boarding: a link between the ships and the marines on each side, a star for every two
+    const active = this.source.activeBoardings(shown);
+    const seen = new Set<number>();
+    for (const b of active) {
+      const a = this.source.shipPose(b.assault, tick);
+      const d = this.source.shipPose(b.ship, tick);
+      if (a === null || d === null || !a.present || !d.present) continue;
+      seen.add(b.assault);
+      let link = this.boardLinks.get(b.assault);
+      if (link === undefined) {
+        link = new THREE.Mesh(FLAT, new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+        this.scene.add(link);
+        this.boardLinks.set(b.assault, link);
+      }
+      this.drawLine(link, a.x, a.y, d.x, d.y, 0.35);
+      // the old game drew a star per two marines; with fleets this size the counts are clearer
+      this.labels.put(`board-${b.assault}`, (a.x + d.x) / 2, (a.y + d.y) / 2, `boarding ${Math.round(b.assaultMarines)} ⚔ ${Math.round(b.defenderMarines)}`, '#ffb347', this.camera, this.width, this.height, 3);
+    }
+    for (const [id, link] of this.boardLinks) {
+      if (!seen.has(id)) {
+        this.scene.remove(link);
+        (link.material as THREE.Material).dispose();
+        this.boardLinks.delete(id);
+      }
+    }
+    this.labels.end();
+  }
+
+  private drawLine(mesh: THREE.Mesh, x1: number, y1: number, x2: number, y2: number, width: number): void {
+    const dx = x2 - x1;
+    const dz = -(y2 - y1);
+    mesh.position.set((x1 + x2) / 2, 0.35, -(y1 + y2) / 2);
+    mesh.rotation.y = Math.atan2(-dz, dx);
+    mesh.scale.set(Math.hypot(dx, dz), 1, width);
+  }
+
+  render(): void {
+    this.controls.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  dispose(): void {
+    this.resizeObserver.disconnect();
+    this.controls.dispose();
+    this.effects.dispose();
+    this.labels.dispose();
+    for (const s of this.ships.values()) s.dispose();
+    this.geometries.dispose();
+    this.textures.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+    this.container.querySelector('.cos-labels')?.remove();
+    void VISUAL_SCALE;
+  }
+}

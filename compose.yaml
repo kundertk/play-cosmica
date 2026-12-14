@@ -37,3 +37,14 @@ services:
       - "5173:5173"
     environment:
       CHOKIDAR_USEPOLLING: "1"
+
+  # Browser tests for the web app (Playwright). Same repo mounted at /app.
+  e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.e2e
+    volumes:
+      - .:/app
+    working_dir: /app
+    ipc: host

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Run web browser tests (Playwright) in Docker.   scripts/e2e test          run the tests
+#                                                 scripts/e2e shot <name>   screenshot of a demo, written to web/e2e/shots
+#                                                 scripts/e2e run <cmd>     any command in the browser image
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dc() { docker compose --profile e2e "$@"; }
+case "${1:-}" in
+  build) dc build e2e ;;
+  run)   shift; dc run --rm e2e "$@" ;;
+  test)  shift; dc run --rm -e SHOTS -e CLOSEUP e2e sh -c 'cd web && npx playwright test "$@"' _ "$@" ;;
+  *) echo "Usage: $0 <build|run|test> [args]" >&2; exit 1 ;;
+esac
