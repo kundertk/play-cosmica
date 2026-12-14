@@ -7,7 +7,7 @@ import { LAYER_COLORS } from './palette';
 import { ParticleSystem, visualRandom } from './particles';
 import type { ShipMotion } from './motion';
 import { QUADS, type BattleSource, type ComponentLoss, type HullHit } from './source';
-import { HOLE_COOL, HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
+import { FX, HOLE_COOL, HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** Effects older than this many ticks are not drawn again after a jump in time. */
@@ -25,7 +25,7 @@ export class Labels {
   /** Text that floats up and fades away. */
   float(x: number, y: number, text: string, color: string, t0: number, life: number, base = 0): void {
     const el = this.make(text, color, 'cos-float');
-    this.transient.push({ el, x, y, base, t0, life, rise: 5 });
+    this.transient.push({ el, x, y, base, t0, life, rise: 5 * FX });
   }
 
   clearTransient(): void {
@@ -215,7 +215,7 @@ export class Effects {
       light.intensity = item.now;
       light.distance = item.f.range;
       light.color.copy(item.f.color);
-      light.position.set(item.f.x, 2.5 + item.f.h, -item.f.y);
+      light.position.set(item.f.x, 2.5 * FX + item.f.h, -item.f.y);
     });
   }
 
@@ -285,12 +285,13 @@ export class Effects {
         }
         const color = this.colorOf(this.source.empireOf(e['ship'] as number, t));
         const [h1, h2] = [this.h(e['ship'] as number, t), this.h(e['target'] as number, t)];
-        this.beam(x1, y1, h1, x2, y2, h2, color, 0.9, t, 20, e['result'] === 'hit' ? 1 : 0.55);
-        this.beam(x1, y1, h1, x2, y2, h2, '#ffffff', 0.25, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
-        this.spark.add({ tick: t, life: 12, position: [x1, 1.2 + h1, -y1], velocity: [0, 0, 0], size: [2.2, 0.5], color, alpha: 0.9 });
-        if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2 + h2, -y2], velocity: [0, 0, 0], size: [3, 0.8], color: '#ffffff', alpha: 0.9 });
-        this.flash(x1, y1, h1, t, 8, color, 60, 14);
-        if (e['result'] === 'hit') this.flash(x2, y2, h2, t, 14, color, 120, 16);
+        this.beam(x1, y1, h1, x2, y2, h2, color, 0.9 * FX, t, 20, e['result'] === 'hit' ? 1 : 0.55);
+        this.beam(x1, y1, h1, x2, y2, h2, '#ffffff', 0.25 * FX, t, 10, e['result'] === 'hit' ? 0.9 : 0.4);
+        this.spark.add({ tick: t, life: 12, position: [x1, 1.2 * FX + h1, -y1], velocity: [0, 0, 0], size: [2.2 * FX, 0.5 * FX], color, alpha: 0.9 });
+        if (e['result'] === 'hit') this.spark.add({ tick: t, life: 16, position: [x2, 1.2 * FX + h2, -y2], velocity: [0, 0, 0], size: [3 * FX, 0.8 * FX], color: '#ffffff', alpha: 0.9 });
+        // a light falls off with the square of distance: a smaller reach needs the brightness scaled by its square
+        this.flash(x1, y1, h1, t, 8, color, 60 * FX * FX, 14 * FX);
+        if (e['result'] === 'hit') this.flash(x2, y2, h2, t, 14, color, 120 * FX * FX, 16 * FX);
         break;
       }
       case 'ams': {
@@ -298,7 +299,7 @@ export class Effects {
         const missile = this.source.reader.missilesAt(t).find((m) => m.id === e['missile']) ?? this.source.reader.missilesAt(t - 1).find((m) => m.id === e['missile']);
         if (from === null || missile === undefined) return;
         const [x1, y1] = this.mount(e['ship'] as number, e['weapon'] as string, from);
-        this.beam(x1, y1, this.h(e['ship'] as number, t), missile.x, missile.y, this.motion.missileHeight(missile.id, missile.x, missile.y, t), this.colorOf(this.source.empireOf(e['ship'] as number, t)), 0.35, t, 12, e['hit'] ? 0.95 : 0.45);
+        this.beam(x1, y1, this.h(e['ship'] as number, t), missile.x, missile.y, this.motion.missileHeight(missile.id, missile.x, missile.y, t), this.colorOf(this.source.empireOf(e['ship'] as number, t)), 0.35 * FX, t, 12, e['hit'] ? 0.95 : 0.45);
         break;
       }
       case 'launch': {
@@ -328,7 +329,7 @@ export class Effects {
         // shield hits show on the shield bubble (shields.ts); armor gets a short arc on the side that was hit
         if (layer === 'armor') this.shieldFlash(ship, e['quad'] as keyof typeof QUADRANT_CENTER, at, base, color, t, 8);
         this.burst(t, at.x, at.y, base, Math.round((layer === 'hull' ? 9 : 4) * weight), 0.06 * Math.sqrt(weight), 18, layer === 'hull' ? '#ff8a3c' : color, 0.9, 0.3 * Math.sqrt(weight), visualRandom(t * 31 + ship));
-        if (layer === 'hull') this.flash(at.x, at.y, base, t, 16, '#ff8a3c', 150 * weight, 14 + 4 * weight);
+        if (layer === 'hull') this.flash(at.x, at.y, base, t, 16, '#ff8a3c', 150 * weight * FX * FX, (14 + 4 * weight) * FX);
         break;
       }
       case 'missileEnd': {
@@ -336,8 +337,8 @@ export class Effects {
         if (last === undefined) return;
         const why = e['why'] as string;
         const mh = this.motion.missileHeight(last.id, last.x, last.y, t);
-        if (why === 'hit') this.flash(last.x, last.y, mh, t, 22, '#ffb347', 500, 28);
-        else if (why === 'shot') this.flash(last.x, last.y, mh, t, 18, '#ff7a1a', 250, 20);
+        if (why === 'hit') this.flash(last.x, last.y, mh, t, 22, '#ffb347', 500 * FX * FX, 28 * FX);
+        else if (why === 'shot') this.flash(last.x, last.y, mh, t, 18, '#ff7a1a', 250 * FX * FX, 20 * FX);
         if (why === 'hit') this.burst(t, last.x, last.y, mh, 14, 0.12, 22, '#ffb347', 1, 0.5, visualRandom(t * 13 + (e['missile'] as number)));
         else if (why === 'shot') this.burst(t, last.x, last.y, mh, 18, 0.14, 26, '#ff7a1a', 1, 0.6, visualRandom(t * 17 + (e['missile'] as number)));
         else this.burst(t, last.x, last.y, mh, 4, 0.04, 16, '#8a8a8a', 0.5, 0.25, visualRandom(t * 19 + (e['missile'] as number)));
@@ -364,8 +365,8 @@ export class Effects {
   /** A ship drops out of warp: a blue-white flash that lights its neighbors, a quick ring and a puff of sparks. */
   private arrive(a: { ship: number; t: number; x: number; y: number; h: number }): void {
     const span = this.spanOf(a.ship);
-    this.flash(a.x, a.y, a.h, a.t, 22, '#bfe0ff', 500 * (span / 4) ** 2, 20 + span * 5);
-    this.spark.add({ tick: a.t, life: 12, position: [a.x, 1 + a.h, -a.y], velocity: [0, 0, 0], size: [span * 1.6, span * 0.4], color: '#dff0ff', alpha: 0.8 });
+    this.flash(a.x, a.y, a.h, a.t, 22, '#bfe0ff', 500 * (span / 4) ** 2, 20 * FX + span * 5);
+    this.spark.add({ tick: a.t, life: 12, position: [a.x, FX + a.h, -a.y], velocity: [0, 0, 0], size: [span * 1.6, span * 0.4], color: '#dff0ff', alpha: 0.8 });
     this.ring(a.x, a.y, a.h, span * 1.4, '#9fd0ff', a.t, 20);
   }
 
@@ -385,7 +386,7 @@ export class Effects {
   private beam(x1: number, y1: number, h1: number, x2: number, y2: number, h2: number, color: string, width: number, t0: number, life: number, opacity: number): void {
     const material = this.basic(color);
     const mesh = new THREE.Mesh(FLAT_PLANE, material);
-    placeStrip(mesh, x1, y1, 1.1 + h1, x2, y2, 1.1 + h2, width);
+    placeStrip(mesh, x1, y1, 1.1 * FX + h1, x2, y2, 1.1 * FX + h2, width);
     this.timedMesh(mesh, material, t0, life, opacity, (k) => {
       mesh.scale.z = width * (1 - k * 0.7);
     });
@@ -394,7 +395,7 @@ export class Effects {
   private ring(x: number, y: number, h: number, radius: number, color: string, t0: number, life: number): void {
     const material = this.basic(color);
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 48).rotateX(-Math.PI / 2), material);
-    mesh.position.set(x, 0.5 + h, -y);
+    mesh.position.set(x, 0.5 * FX + h, -y);
     this.timedMesh(mesh, material, t0, life, 0.9, (k) => mesh.scale.setScalar(radius * (0.4 + k)));
   }
 
@@ -413,10 +414,10 @@ export class Effects {
   private burst(tick: number, x: number, y: number, h: number, count: number, speed: number, life: number, color: string, alpha: number, size: number, random: () => number): void {
     for (let i = 0; i < count; i++) {
       const a = random() * Math.PI * 2;
-      const s = speed * (0.3 + random());
+      const s = speed * FX * (0.3 + random());
       this.spark.add({
         tick, life: life * (0.6 + random() * 0.8),
-        position: [x, 0.8 + h, -y], velocity: [Math.cos(a) * s, (random() - 0.3) * s * 0.4, Math.sin(a) * s], size: [size * VISUAL_SCALE * 0.5, 0], color, alpha,
+        position: [x, 0.8 * FX + h, -y], velocity: [Math.cos(a) * s, (random() - 0.3) * s * 0.4, Math.sin(a) * s], size: [size * VISUAL_SCALE * 0.5, 0], color, alpha,
       });
     }
   }
@@ -431,15 +432,15 @@ export class Effects {
     const random = visualRandom(t * 97 + ship);
     const h = this.h(ship, t);
     // the blast lights up everything around it: brighter and farther for bigger hulls
-    this.flash(at.x, at.y, h, t, 60, '#ffa040', 900 * (span / 4) ** 2, 30 + span * 6);
-    this.flash(at.x, at.y, h, t, 12, '#ffffff', 1500 * (span / 4) ** 2, 20 + span * 4);
-    this.spark.add({ tick: t, life: 10, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
-    this.spark.add({ tick: t, life: 26, position: [at.x, 1 + h, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
+    this.flash(at.x, at.y, h, t, 60, '#ffa040', 900 * (span / 4) ** 2, 30 * FX + span * 6);
+    this.flash(at.x, at.y, h, t, 12, '#ffffff', 1500 * (span / 4) ** 2, 20 * FX + span * 4);
+    this.spark.add({ tick: t, life: 10, position: [at.x, FX + h, -at.y], velocity: [0, 0, 0], size: [span * 2, span * 0.8], color: '#ffffff', alpha: 0.9 });
+    this.spark.add({ tick: t, life: 26, position: [at.x, FX + h, -at.y], velocity: [0, 0, 0], size: [span * 1.4, span * 2.4], color: '#ff9a3c', alpha: 0.7 });
     for (let i = 0; i < bits; i++) {
       const a = random() * Math.PI * 2;
       const s = span * (0.006 + random() * 0.04);
       this.spark.add({
-        tick: t, life: 30 + random() * 50, position: [at.x, 0.8 + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
+        tick: t, life: 30 + random() * 50, position: [at.x, 0.8 * FX + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
         size: [span * (0.22 + random() * 0.3), span * 0.05], color: random() < 0.5 ? color : '#ffb04a', alpha: 1,
       });
     }
@@ -448,7 +449,7 @@ export class Effects {
       const a = random() * Math.PI * 2;
       const s = span * (0.01 + random() * 0.035);
       this.smokeParticles.add({
-        tick: t, life: 50 + random() * 60, position: [at.x, 0.8 + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.5) * s * 0.6, Math.sin(a) * s],
+        tick: t, life: 50 + random() * 60, position: [at.x, 0.8 * FX + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.5) * s * 0.6, Math.sin(a) * s],
         size: [span * (0.03 + random() * 0.04), span * 0.03], color: '#1c1c1e', alpha: 0.95,
       });
     }
@@ -456,7 +457,7 @@ export class Effects {
       const a = random() * Math.PI * 2;
       const s = span * 0.004 * random();
       this.smokeParticles.add({
-        tick: t, life: 90 + random() * 60, position: [at.x, 0.5 + h, -at.y], velocity: [Math.cos(a) * s, 0.002 * span, Math.sin(a) * s],
+        tick: t, life: 90 + random() * 60, position: [at.x, 0.5 * FX + h, -at.y], velocity: [Math.cos(a) * s, 0.002 * span, Math.sin(a) * s],
         size: [span * 0.5, span * 1.6], color: '#3a3a3a', alpha: 0.5,
       });
     }
@@ -476,12 +477,12 @@ export class Effects {
         const back = rad(m.facing + 180);
         const mh = this.motion.missileHeight(m.id, m.x, m.y, t);
         this.spark.add({
-          tick: t, life: 26, position: [m.x + Math.sin(back) * 0.6, 0.7 + mh, -(m.y + Math.cos(back) * 0.6)], velocity: [0, 0, 0],
-          size: [0.55, 0], color: '#ffc27a', alpha: 0.55,
+          tick: t, life: 26, position: [m.x + Math.sin(back) * 0.6 * FX, 0.7 * FX + mh, -(m.y + Math.cos(back) * 0.6 * FX)], velocity: [0, 0, 0],
+          size: [0.55 * FX, 0], color: '#ffc27a', alpha: 0.55,
         });
         if (random() < 0.5) {
           this.smokeParticles.add({
-            tick: t, life: 40, position: [m.x + Math.sin(back), 0.5 + mh, -(m.y + Math.cos(back))], velocity: [0, 0.004, 0], size: [0.5, 1.4], color: '#6a6a6a', alpha: 0.3,
+            tick: t, life: 40, position: [m.x + Math.sin(back) * FX, 0.5 * FX + mh, -(m.y + Math.cos(back) * FX)], velocity: [0, 0.004 * FX, 0], size: [0.5 * FX, 1.4 * FX], color: '#6a6a6a', alpha: 0.3,
           });
         }
       }
@@ -501,7 +502,7 @@ export class Effects {
         const span = this.spanOf(ship);
         const back = rad(pose.facing + 180);
         this.smokeParticles.add({
-          tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6 + this.h(ship, t), -(pose.y + Math.cos(back) * span * 0.3)],
+          tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6 * FX + this.h(ship, t), -(pose.y + Math.cos(back) * span * 0.3)],
           velocity: [(random() - 0.5) * 0.004 * span, 0.003 * span, 0], size: [span * 0.25, span * (0.6 + damage)], color: '#555555', alpha: 0.25 + damage * 0.35,
         });
         this.emitHullFire(ship, pose, t, random);

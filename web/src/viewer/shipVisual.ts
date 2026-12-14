@@ -6,8 +6,13 @@ import type { HullDamage, HullHit } from './source';
 import { MAX_HOLES, MAX_MARKS } from './source';
 import type { ComponentLoss } from './source';
 
-/** Ships are drawn this many times bigger than their collision size, or they would be specks in a 400 unit arena. */
-export const VISUAL_SCALE = 4;
+/** Ships are drawn this many times bigger than their collision size (1: their true size, so distances look right). */
+export const VISUAL_SCALE = 1;
+/**
+ * The effects with a fixed size (beams, muzzle sparks, missiles, label heights) were made for ships drawn 4 times their size:
+ * they are scaled by this to stay in proportion with the ships.
+ */
+export const FX = VISUAL_SCALE / 4;
 export const HULL_RADIUS = { tiny: 0.35, small: 0.5, large: 1.0 } as const;
 
 /**

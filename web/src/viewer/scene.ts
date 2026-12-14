@@ -14,7 +14,7 @@ import { Effects, Labels, placeStrip } from './effects';
 import { ShipMotion } from './motion';
 import { ShieldBubbles } from './shields';
 import { empireColor, spriteIndex } from './palette';
-import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
+import { DEFAULT_SHINE, FX, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
 import type { BattleSource, ComponentLoss } from './source';
 import { Wrecks } from './wreck';
 import { WarpIntro, introTicks } from './intro';
@@ -72,7 +72,7 @@ export class BattleScene {
   private lastFrame = performance.now();
   private readonly ships = new Map<number, ShipVisual>();
   private readonly missiles = new Map<number, THREE.Mesh>();
-  private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
+  private readonly missileGeometry = new THREE.ConeGeometry(0.22 * FX, 1.5 * FX, 6).rotateX(-Math.PI / 2);
   private readonly selectionRing: THREE.Mesh;
   private readonly targetLines = new Map<number, THREE.Mesh>();
   private readonly lineMaterial = new THREE.MeshBasicMaterial({ color: '#8fd0ff', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide });
@@ -158,7 +158,7 @@ export class BattleScene {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.1;
     this.controls.maxPolarAngle = Math.PI * 0.49;
-    this.controls.minDistance = 6;
+    this.controls.minDistance = 6 * FX;
     this.controls.maxDistance = 1200;
     this.controls.screenSpacePanning = false;
     this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
@@ -422,9 +422,9 @@ export class BattleScene {
     const cy = (minY + maxY) / 2;
     // fit the width (x) into the horizontal view and the depth (y) into the vertical view, with a margin
     const tanHalf = Math.tan((this.camera.fov * Math.PI) / 360);
-    const width = (maxX - minX) * 1.25 + 30;
-    const depth = maxY - minY + 30;
-    const distance = Math.max(40, width / (2 * tanHalf * this.camera.aspect), depth / (2 * tanHalf));
+    const width = (maxX - minX) * 1.15 + 120 * FX;
+    const depth = maxY - minY + 120 * FX;
+    const distance = Math.max(160 * FX, width / (2 * tanHalf * this.camera.aspect), depth / (2 * tanHalf));
     this.controls.target.set(cx, 0, -cy);
     this.camera.position.set(cx, distance * 0.72, -cy + distance * 0.62);
     this.camera.lookAt(this.controls.target);
@@ -585,7 +585,7 @@ export class BattleScene {
         this.scene.add(mesh);
         this.missiles.set(m.id, mesh);
       }
-      mesh.position.set(m.x, 0.7 + this.motion.missileHeight(m.id, m.x, m.y, tick), -m.y);
+      mesh.position.set(m.x, 0.7 * FX + this.motion.missileHeight(m.id, m.x, m.y, tick), -m.y);
       mesh.scale.setScalar(shipScale);
       mesh.rotation.y = -(m.facing * Math.PI) / 180;
     }
@@ -639,7 +639,7 @@ export class BattleScene {
         this.targetLines.set(from, mesh);
       }
       mesh.visible = true;
-      placeStrip(mesh, a.x, a.y, 0.35 + this.motion.height(from, tick), b.x, b.y, 0.35 + this.motion.height(to, tick), 0.1);
+      placeStrip(mesh, a.x, a.y, 0.35 * FX + this.motion.height(from, tick), b.x, b.y, 0.35 * FX + this.motion.height(to, tick), 0.1 * FX);
       lineShown.add(from);
     };
     status?.rows.forEach((row, i) => {
@@ -653,7 +653,7 @@ export class BattleScene {
       if (!isSelected && !this.options.names) return;
       const mode = MODE_NAMES[reader.column(row, 'mode')] ?? '';
       const color = this.empireHex[this.source.empireOf(i, shown)] ?? '#ffffff';
-      this.labels.put(`ship-${i}`, pose.x, pose.y, `${rec.ships[i]!.name} · ${mode}`, color, this.camera, this.width, this.height, (this.ships.get(i)?.span ?? 4) * 0.7 + 1 + this.motion.height(i, tick));
+      this.labels.put(`ship-${i}`, pose.x, pose.y, `${rec.ships[i]!.name} · ${mode}`, color, this.camera, this.width, this.height, (this.ships.get(i)?.span ?? 4 * FX) * 0.7 + FX + this.motion.height(i, tick));
     });
     for (const [i, mesh] of this.targetLines) if (!lineShown.has(i)) mesh.visible = false;
 
@@ -672,7 +672,7 @@ export class BattleScene {
         this.boardLinks.set(b.assault, link);
       }
       const [ha, hd] = [this.motion.height(b.assault, tick), this.motion.height(b.ship, tick)];
-      placeStrip(link, a.x, a.y, 0.35 + ha, d.x, d.y, 0.35 + hd, 0.35);
+      placeStrip(link, a.x, a.y, 0.35 * FX + ha, d.x, d.y, 0.35 * FX + hd, 0.35 * FX);
       // the old game drew a star per two marines; with fleets this size the counts are clearer
       this.labels.put(`board-${b.assault}`, (a.x + d.x) / 2, (a.y + d.y) / 2, `boarding ${Math.round(b.assaultMarines)} ⚔ ${Math.round(b.defenderMarines)}`, '#ffb347', this.camera, this.width, this.height, 3 + (ha + hd) / 2);
     }

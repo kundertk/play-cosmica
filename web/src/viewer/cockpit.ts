@@ -9,7 +9,7 @@ import type { ShipGeometries } from './shipVisual';
 export const COCKPIT_LAYER = 1;
 /** The target fills about this share of the view's height (a twelfth: the lens is long, but there is room around it). */
 /** In the cockpit ships are drawn this much smaller than usual (their usual size is made for the view from far above). */
-export const COCKPIT_SHIP_SCALE = 0.5;
+export const COCKPIT_SHIP_SCALE = 1;
 const TARGET_SHARE = 0.08;
 const MIN_FOV = 3;
 const MAX_FOV = 70;
