@@ -6,8 +6,8 @@ import type { Rules, RecordedEvent, ShipPose } from '@cosmica/engine';
 import { LAYER_COLORS } from './palette';
 import { ParticleSystem, visualRandom } from './particles';
 import type { ShipMotion } from './motion';
-import type { BattleSource } from './source';
-import { HULL_RADIUS, VISUAL_SCALE } from './shipVisual';
+import { QUADS, type BattleSource } from './source';
+import { HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 /** Effects older than this many ticks are not drawn again after a jump in time. */
@@ -471,9 +471,54 @@ export class Effects {
           tick: t, life: 70, position: [pose.x + Math.sin(back) * span * 0.3 + (random() - 0.5) * span * 0.3, 0.6 + this.h(ship, t), -(pose.y + Math.cos(back) * span * 0.3)],
           velocity: [(random() - 0.5) * 0.004 * span, 0.003 * span, 0], size: [span * 0.25, span * (0.6 + damage)], color: '#555555', alpha: 0.25 + damage * 0.35,
         });
+        this.emitHullFire(ship, pose, t, random);
       });
     }
     this.lastSpawnTick = now;
+  }
+
+  /**
+   * Sparks and small flames from the worn sides of a ship (see BattleSource.hullDamage): each side sputters in proportion to its
+   * wear, badly worn sides also burn.
+   */
+  private emitHullFire(ship: number, pose: ShipPose, t: number, random: () => number): void {
+    const { wear } = this.source.hullDamage(ship, t);
+    const span = this.spanOf(ship);
+    const f = rad(pose.facing);
+    const [fx, fy, rx, ry] = [Math.sin(f), Math.cos(f), Math.cos(f), -Math.sin(f)];
+    const h = this.h(ship, t) + span * 0.14;
+    QUADS.forEach((quad, q) => {
+      const w = wear[q]!;
+      if (w < 0.15) return;
+      const [u, v] = QUAD_UV[quad];
+      const at = (spread: number): [number, number] => {
+        const a = (u - 0.5 + (random() - 0.5) * spread) * span;
+        const b = (v - 0.5 + (random() - 0.5) * spread) * span;
+        return [pose.x + rx * a + fx * b, pose.y + ry * a + fy * b];
+      };
+      // sparks: quick bright specks thrown outward, now and then
+      if (random() < w * 0.18) {
+        const [x, y] = at(0.3);
+        const out = Math.atan2(x - pose.x, y - pose.y) + (random() - 0.5) * 1.6;
+        const speed = (0.02 + random() * 0.05) * span;
+        for (let k = 0; k < 2 + Math.floor(random() * 3); k++) {
+          this.spark.add({
+            tick: t, life: 8 + Math.floor(random() * 10), position: [x, h, -y],
+            velocity: [Math.sin(out + (random() - 0.5) * 0.8) * speed, (random() - 0.2) * speed * 0.6, -Math.cos(out + (random() - 0.5) * 0.8) * speed],
+            size: [span * 0.035, span * 0.01], color: random() < 0.5 ? '#ffe9a8' : '#ffb347', alpha: 0.95,
+          });
+        }
+      }
+      // flames: a flicker of fire licking up from a badly worn side
+      if (w > 0.45 && random() < (w - 0.45) * 0.9) {
+        const [x, y] = at(0.22);
+        this.spark.add({
+          tick: t, life: 14 + Math.floor(random() * 12), position: [x, h, -y],
+          velocity: [(random() - 0.5) * 0.004 * span, 0.006 * span, 0], size: [span * 0.09, span * 0.02],
+          color: random() < 0.3 ? '#ffd27a' : '#ff6a1f', alpha: 0.5 + w * 0.3,
+        });
+      }
+    });
   }
 
   update(tick: number): void {

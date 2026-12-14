@@ -376,6 +376,7 @@ export class BattleScene {
       const attitude = this.motion.attitude(i, tick);
       const facing = this.source.smoothFacing(i, tick) ?? pose.facing;
       visual.setPose(pose.x, pose.y, facing, attitude.height, attitude.roll, attitude.pitch);
+      visual.setDamage(this.source.hullDamage(i, tick), this.geometries);
       visual.group.visible = true;
     }
 

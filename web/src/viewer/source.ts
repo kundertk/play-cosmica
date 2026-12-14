@@ -32,12 +32,35 @@ export interface ShieldCollapse {
   t: number;
 }
 
+/** A hit that got past the shields: it marks the hull. */
+export interface HullHit {
+  t: number;
+  quad: Quad;
+  amount: number;
+  layer: 'armor' | 'hull';
+  /** Order among the ship's hull hits (to place it a little differently from the others). */
+  n: number;
+}
+
+export interface HullDamage {
+  /** How worn each side is, 0 to 1 (fore, aft, port, star). */
+  wear: [number, number, number, number];
+  /** The newest marks, oldest first. */
+  marks: { hit: HullHit; hot: number }[];
+}
+
+/** Ticks a fresh scorch mark glows. */
+export const MARK_GLOW = 60;
+export const MAX_MARKS = 12;
+
 export class BattleSource {
   readonly reader: RecordingReader;
   /** For each ship, the ticks at which it changed sides and to which empire (index), after its first empire. */
   private readonly owners: [number, number][][];
   readonly boardings: Boarding[] = [];
   readonly collapses: ShieldCollapse[] = [];
+  private readonly hullHits: HullHit[][];
+  private readonly maxIsp: number[];
 
   constructor(readonly recording: Recording) {
     this.reader = new RecordingReader(recording);
@@ -59,6 +82,18 @@ export class BattleSource {
         if (b !== undefined) b.end = e.t;
       }
     }
+    // hits that got past the shields, per ship, in order
+    this.hullHits = recording.ships.map(() => []);
+    for (const e of recording.events) {
+      if (e.k !== 'hit' || e['layer'] === 'shield') continue;
+      const list = this.hullHits[e['ship'] as number]!;
+      list.push({ t: e.t, quad: e['quad'] as Quad, amount: e['amount'] as number, layer: e['layer'] as 'armor' | 'hull', n: list.length });
+    }
+    const first = recording.status[0];
+    this.maxIsp = recording.ships.map((_, i) => {
+      const row = first?.rows[i];
+      return row === undefined || row === null ? 1000 : Math.max(1, this.reader.column(row, 'maxIsp'));
+    });
     // shield collapses: a hit on a quadrant's shield followed by hits on that quadrant that got through to armor or hull
     const lastShieldHit = new Map<string, number>();
     for (const e of recording.events) {
@@ -74,6 +109,25 @@ export class BattleSource {
     for (const b of this.boardings) {
       if (b.end < 0) b.end = Math.min(destroyed.get(b.assault) ?? this.ticks, destroyed.get(b.ship) ?? this.ticks);
     }
+  }
+
+  /**
+   * The damage a ship's hull shows at `tick`: how worn each side is (from the damage that got past the shields on that side,
+   * against the ship's structure) and its newest scorch marks, each glowing for a while after the hit.
+   */
+  hullDamage(ship: number, tick: number): HullDamage {
+    const hits = this.hullHits[ship] ?? [];
+    const totals = [0, 0, 0, 0];
+    let last = -1;
+    for (let i = 0; i < hits.length && hits[i]!.t <= tick; i++) {
+      const h = hits[i]!;
+      totals[QUADS.indexOf(h.quad)]! += h.layer === 'hull' ? h.amount : h.amount * 0.5;
+      last = i;
+    }
+    const scale = (this.maxIsp[ship] ?? 1000) * 0.2;
+    const wear = totals.map((d) => 1 - Math.exp(-d / scale)) as [number, number, number, number];
+    const marks = hits.slice(Math.max(0, last + 1 - MAX_MARKS), last + 1).map((hit) => ({ hit, hot: Math.max(0, 1 - (tick - hit.t) / MARK_GLOW) }));
+    return { wear, marks };
   }
 
   /**

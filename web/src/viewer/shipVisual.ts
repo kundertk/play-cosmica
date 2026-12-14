@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import type { HullOutlines } from './assets';
 import type { SpriteTextures } from './assets';
+import type { HullDamage } from './source';
+import { MAX_MARKS } from './source';
 
 /** Ships are drawn this many times bigger than their collision size, or they would be specks in a 400 unit arena. */
 export const VISUAL_SCALE = 4;
@@ -75,12 +77,104 @@ export class ShipGeometries {
     return geometry;
   }
 
+  private readonly insets = new Map<string, Uint8Array | null>();
+
+  /** How far inside the hull a point of the picture is (u, v from 0 to 1, v up), 0 outside to 1 deep inside. */
+  insetAt(hull: string, u: number, v: number): number {
+    const key = hull.toLowerCase();
+    let inset = this.insets.get(key);
+    if (inset === undefined) {
+      const data = this.outlines.hulls[key]?.inset;
+      inset = data === undefined ? null : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      this.insets.set(key, inset);
+    }
+    if (inset === null) return 1;
+    const grid = this.outlines.insetGrid ?? 64;
+    const gx = Math.round(Math.max(0, Math.min(1, u)) * grid);
+    const gy = Math.round((1 - Math.max(0, Math.min(1, v))) * grid);
+    return inset[gy * (grid + 1) + gx]! / 255;
+  }
+
   dispose(): void {
     for (const g of this.sides.values()) g.dispose();
     for (const g of this.tops.values()) g.dispose();
     this.sides.clear();
     this.tops.clear();
   }
+}
+
+/** Where each side's damage centres on the picture (u, v; v up, the nose at the top). */
+export const QUAD_UV = { fore: [0.5, 0.82], aft: [0.5, 0.18], port: [0.18, 0.5], star: [0.82, 0.5] } as const;
+
+interface DamageUniforms {
+  uWear: { value: THREE.Vector4 };
+  uMarks: { value: THREE.Vector4[] };
+}
+
+/**
+ * Adds hull damage to a lit material: soot and dullness that grow with each side's wear, scorch marks where hits landed
+ * (a fresh one glows hot at its rim), all over the picture's own colors.
+ */
+function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniforms): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms['uWear'] = uniforms.uWear;
+    shader.uniforms['uMarks'] = uniforms.uMarks;
+    shader.fragmentShader = `uniform vec4 uWear;\nuniform vec4 uMarks[${MAX_MARKS}];\n` + shader.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 dUv = vMapUv;
+        vec2 dC = dUv - 0.5;
+        float dA = atan(dC.x, dC.y);
+        vec4 dW = vec4(max(0.0, cos(dA)), max(0.0, -cos(dA)), max(0.0, -sin(dA)), max(0.0, sin(dA)));
+        dW *= dW;
+        dW /= max(1e-4, dW.x + dW.y + dW.z + dW.w);
+        float dWear = dot(dW, uWear);
+        vec2 dCell = floor(dUv * 48.0);
+        float dNoise = fract(sin(dot(dCell, vec2(12.9898, 78.233))) * 43758.5453);
+        float dFine = fract(sin(dot(floor(dUv * 160.0), vec2(93.989, 67.345))) * 24634.6345);
+        // smooth value noise (two octaves) so the soot has soft blotches rather than squares
+        float dNoise2 = 0.0;
+        for (int o = 0; o < 2; o++) {
+          vec2 q = dUv * (o == 0 ? 9.0 : 23.0);
+          vec2 qi = floor(q);
+          vec2 qf = q - qi;
+          qf = qf * qf * (3.0 - 2.0 * qf);
+          float a = fract(sin(dot(qi, vec2(39.3468, 11.135))) * 24634.6345);
+          float b = fract(sin(dot(qi + vec2(1.0, 0.0), vec2(39.3468, 11.135))) * 24634.6345);
+          float c = fract(sin(dot(qi + vec2(0.0, 1.0), vec2(39.3468, 11.135))) * 24634.6345);
+          float e = fract(sin(dot(qi + vec2(1.0, 1.0), vec2(39.3468, 11.135))) * 24634.6345);
+          dNoise2 += mix(mix(a, b, qf.x), mix(c, e, qf.x), qf.y) * (o == 0 ? 0.65 : 0.35);
+        }
+        float dSoot = clamp(dWear * (0.55 + 0.6 * dNoise2), 0.0, 1.0);
+        float dBurn = 0.0;
+        float dHot = 0.0;
+        for (int i = 0; i < ${MAX_MARKS}; i++) {
+          vec4 m = uMarks[i];
+          if (m.z <= 0.0) continue;
+          vec2 dv = dUv - m.xy;
+          float d = length(dv) / m.z * (0.8 + 0.25 * dNoise + 0.15 * dFine + 0.15 * sin(atan(dv.y, dv.x) * 5.0 + m.x * 40.0));
+          dBurn = max(dBurn, 1.0 - smoothstep(0.25, 1.0, d));
+          // a glowing rim round the burnt core and a few embers inside it, cooling with the mark
+          float dRim = smoothstep(0.36, 0.46, d) * (1.0 - smoothstep(0.5, 0.62, d));
+          float dEmber = (1.0 - smoothstep(0.38, 0.45, d)) * step(0.82, dFine);
+          dHot = max(dHot, (dRim * (0.6 + 0.4 * dNoise) + dEmber) * m.w * m.w);
+        }
+        // the hull is lit past white, so dim everything it reflects (diffuse, metal, clear coat), not only its color
+        float dDim = (1.0 - 0.8 * dSoot) * (1.0 - 0.95 * dBurn);
+        diffuseColor.rgb *= dDim;`)
+      .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+        material.specularColorBlended *= dDim;
+        #ifdef USE_CLEARCOAT
+          material.clearcoat *= dDim;
+        #endif`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = min(1.0, roughnessFactor + 0.45 * dSoot + 0.35 * dBurn);`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor *= 1.0 - 0.6 * dBurn;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(1.0, 0.32, 0.05) * dHot * 1.8;`);
+  };
+  // the patched shader differs from a plain physical one
+  material.customProgramCacheKey = () => 'hull-damage';
 }
 
 export class ShipVisual {
@@ -92,6 +186,10 @@ export class ShipVisual {
   /** World size of the ship's sprite side. */
   readonly span: number;
   private spriteEmpire = -1;
+  private readonly damage: DamageUniforms = {
+    uWear: { value: new THREE.Vector4() },
+    uMarks: { value: Array.from({ length: MAX_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  };
 
   constructor(
     readonly hull: string, size: keyof typeof HULL_RADIUS, geometries: ShipGeometries, private readonly textures: SpriteTextures, readonly index: number,
@@ -104,11 +202,13 @@ export class ShipVisual {
     this.top = new THREE.MeshPhysicalMaterial({
       alphaTest: 0.5, ...finish(DEFAULT_SHINE), normalMap: textures.normal(hull), normalScale: new THREE.Vector2(1.2, 1.2),
     });
+    addDamage(this.top, this.damage);
     this.side = new THREE.MeshStandardMaterial({ color: 0x1a1d24, metalness: 0.5, roughness: 0.6 });
     // the belly: the same rounded shape mirrored, a little darker
     this.bottom = new THREE.MeshPhysicalMaterial({
       alphaTest: 0.5, ...finish(DEFAULT_SHINE), color: 0xa0a0a0, normalMap: this.top.normalMap, normalScale: new THREE.Vector2(1.2, -1.2),
     });
+    addDamage(this.bottom, this.damage);
     // the rounded top carries the picture; the extruded outline below it is the sides
     this.mesh = new THREE.Mesh(geometries.top(hull), this.top);
     this.mesh.add(new THREE.Mesh(geometries.get(hull), this.side));
@@ -119,6 +219,31 @@ export class ShipVisual {
     this.mesh.scale.set(this.span, this.span, this.span);
     this.mesh.userData['ship'] = index;
     this.group.add(this.mesh);
+  }
+
+  /** Show the hull's wear and scorch marks (see BattleSource.hullDamage). */
+  setDamage(damage: HullDamage, geometries: ShipGeometries): void {
+    this.damage.uWear.value.set(...damage.wear);
+    const marks = this.damage.uMarks.value;
+    for (let k = 0; k < MAX_MARKS; k++) {
+      const m = damage.marks[k];
+      if (m === undefined) {
+        marks[k]!.set(0, 0, 0, 0);
+        continue;
+      }
+      // spread the marks over their side, then pull each in until it sits on the hull
+      const [cu, cv] = QUAD_UV[m.hit.quad];
+      const a = m.hit.n * 2.399963;
+      const r = 0.06 + ((m.hit.n * 0.381966) % 1) * 0.16;
+      let u = cu + Math.cos(a) * r;
+      let v = cv + Math.sin(a) * r;
+      for (let step = 0; step < 6 && geometries.insetAt(this.hull, u, v) < 0.12; step++) {
+        u += (0.5 - u) * 0.3;
+        v += (0.5 - v) * 0.3;
+      }
+      const size = (m.hit.layer === 'hull' ? 0.07 : 0.045) * (0.7 + Math.min(1.3, m.hit.amount / 600));
+      marks[k]!.set(u, v, size, m.hot);
+    }
   }
 
   setShine(shine: number): void {
