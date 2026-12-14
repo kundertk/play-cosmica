@@ -172,6 +172,11 @@ Needed engine addition: a per-tick position frame callback in `Recorder`, next t
 - Frames: for every tick, for every ship and missile alive, x, y, facing (quantized, for example 1/64 unit and 0.1 degree), delta encoded against the previous tick, with an alive flag for ships. New ships (drones) and missiles carry a creation record.
 - Status samples every N ticks (for the details panel): structure, shields and armor per quadrant, power, weapon states.
 - Events: the engine's typed events (shot, ams, launch, drone, hit, missileEnd, destroyed, board, boardEnd, takeover) with their tick.
+- Additions found by reading the old Panda3D viewer (`gui/warsim.py`, `shipsim.py`, `line.py`, `explosion.py`, `smoketrail.py`), to be made in the engine:
+  - `hit` gets a `layer` (`shield`, `armor` or `hull`: what absorbed the hit first). The old viewer colored floating damage text green, blue and red by it.
+  - A `boardRound` event with both sides' marine counts (the old viewer drew "Assaulter = [***] Defender = [**]", a star per two marines).
+  - Target and mode changes as events (target lines and mode text). Ship strength in the status samples (smoke trails begin below 99% strength and grow as strength falls).
+  - Old effects to reproduce: laser lines in the empire color (a miss lands beside the target; anti-missile lines are thinner), floating damage text with the quadrant and amount, smoke trails, explosions of about 200 bits sized by hull size, target lines, mode and name text, a selection ring. Sounds (laser, missile launch, missile hit, destruction) are left for later because iOS only plays audio after a tap.
 - The whole file is gzip compressed. Earlier measurement: about 3 KB for 56 s and 6 ships, about 42 KB for 120 s and 52 ships (positions only). A tuned format must be measured again.
 - Seeking is by tick index; a table of byte offsets every 100 ticks makes scrubbing fast. No engine is needed to play it, which is why an iPhone can watch battles cheaply.
 
