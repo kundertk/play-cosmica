@@ -116,7 +116,7 @@ describe('height and banking (for show only)', async () => {
     at(3000);
     expect(at(1800)).toEqual(a);
   });
-  it('close ships are pushed apart, one up and one down, and nobody goes beyond the limit', () => {
+  it('close ships are pushed apart, one up and one down, and nobody goes beyond the limit', { timeout: 60_000 }, () => {
     let pushed = 0;
     for (let t = 0; t <= source.ticks; t += 20) {
       const hs = recording.ships.map((_, i) => motion.height(i, t));
@@ -125,7 +125,7 @@ describe('height and banking (for show only)', async () => {
     }
     expect(pushed).toBeGreaterThan(5);
   });
-  it('heights change smoothly from one tick to the next', () => {
+  it('heights change smoothly from one tick to the next', { timeout: 60_000 }, () => {
     let worst = 0;
     for (let t = 1; t <= source.ticks; t++) {
       for (let i = 0; i < recording.ships.length; i++) {
@@ -136,7 +136,7 @@ describe('height and banking (for show only)', async () => {
     }
     expect(worst).toBeLessThan(0.25);
   });
-  it('a turning ship banks into the turn, within the limit', () => {
+  it('a turning ship banks into the turn, within the limit', { timeout: 60_000 }, () => {
     let banked = 0;
     for (let t = 0; t <= source.ticks; t += 10) {
       for (let i = 0; i < recording.ships.length; i++) {

@@ -9,6 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Playback, SPEEDS } from '@/viewer/playback';
 import { BattleView } from '@/viewer/BattleView';
 import { IS_HANDHELD } from '@/viewer/scene';
+import { DEFAULT_SHINE } from '@/viewer/shipVisual';
 import type { BattleScene, CameraMode, SceneOptions } from '@/viewer/scene';
 import { EventLog } from './EventLog';
 import { ShipDetails, ShipList } from './ShipPanel';
@@ -50,7 +51,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   }, [playback, scene]);
   const [selected, setSelected] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('free');
-  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD });
+  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE });
   const seconds = view.tick * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
@@ -140,7 +141,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           <ToggleGroup
             multiple
             value={SHOW.filter((k) => options[k])}
-            onValueChange={(v) => setOptions(Object.fromEntries(SHOW.map((k) => [k, v.includes(k)])) as unknown as SceneOptions)}
+            onValueChange={(v) => setOptions({ ...options, ...Object.fromEntries(SHOW.map((k) => [k, v.includes(k)])) })}
             aria-label="Show"
           >
             <ToggleGroupItem value="names">Names</ToggleGroupItem>
@@ -150,6 +151,11 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
             <ToggleGroupItem value="lights">Lights</ToggleGroupItem>
             <ToggleGroupItem value="glow">Glow</ToggleGroupItem>
           </ToggleGroup>
+          <label className="flex w-44 items-center gap-2 text-xs text-muted-foreground">
+            Shine
+            <Slider min={0} max={100} step={1} value={[Math.round(options.shine * 100)]} aria-label="Shine"
+              onValueChange={(v) => setOptions({ ...options, shine: (Array.isArray(v) ? (v[0] ?? 0) : v) / 100 })} />
+          </label>
         </div>
       </footer>
     </div>

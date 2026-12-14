@@ -13,7 +13,7 @@ import type { HullOutlines } from './assets';
 import { Effects, Labels, placeStrip } from './effects';
 import { ShipMotion } from './motion';
 import { empireColor, spriteIndex } from './palette';
-import { ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
+import { DEFAULT_SHINE, ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
 import type { BattleSource } from './source';
 
 export type CameraMode = 'free' | 'top' | 'follow';
@@ -30,6 +30,8 @@ export interface SceneOptions {
   lights: boolean;
   /** A soft glow around bright things (costs a full screen pass: off by default on phones). */
   glow: boolean;
+  /** How shiny the hulls are, 0 (matte) to 1 (mirror-like). */
+  shine: number;
 }
 
 /** Phones and tablets: small screens or touch only. Used for the default of the costly options. */
@@ -64,7 +66,7 @@ export class BattleScene {
   private width = 1;
   private height = 1;
   private readonly empireHex: string[];
-  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD };
+  options: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE };
   private composer: EffectComposer | null = null;
   private bloom: UnrealBloomPass | null = null;
   readonly motion: ShipMotion;
@@ -86,13 +88,13 @@ export class BattleScene {
     this.scene.background = new THREE.Color('#04060c');
     // soft light from all around (so the colors of the sprites stay readable), a main light from above, and a simple room
     // to reflect in, so the metal of the hulls shines as they turn
-    this.scene.add(new THREE.HemisphereLight('#c9d6ff', '#1a1420', 1.6));
+    this.scene.add(new THREE.HemisphereLight('#c9d6ff', '#1a1420', 1.1));
     const sun = new THREE.DirectionalLight('#fff4e0', 2.2);
     sun.position.set(-120, 300, 160);
     this.scene.add(sun);
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.35;
+    this.scene.environmentIntensity = 0.8;
     pmrem.dispose();
     this.buildArena();
 
@@ -144,21 +146,65 @@ export class BattleScene {
       new THREE.LineBasicMaterial({ color: '#2b6cff', transparent: true, opacity: 0.6 }),
     );
     this.scene.add(edge);
-    // stars, the same every time
+    this.buildSky();
+  }
+
+  /**
+   * Stars all around (the camera mostly looks down at the battle, so most of them must be below the horizon too), in two
+   * layers of size and a little color, plus a few faint nebula glows. Always the same sky.
+   */
+  private buildSky(): void {
     let seed = 12345;
     const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-    const positions = new Float32Array(1800 * 3);
-    for (let i = 0; i < 1800; i++) {
-      const theta = random() * Math.PI * 2;
-      const phi = Math.acos(1 - random() * 1.0);
-      const r = 1500 + random() * 500;
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi) * 0.9 + 100;
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+    const layer = (count: number, size: number, brightness: number) => {
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const tint = new THREE.Color();
+      for (let i = 0; i < count; i++) {
+        // a uniform point on a sphere
+        const z = random() * 2 - 1;
+        const a = random() * Math.PI * 2;
+        const r = Math.sqrt(1 - z * z);
+        const d = 1800 + random() * 400;
+        positions.set([Math.cos(a) * r * d, z * d, Math.sin(a) * r * d], i * 3);
+        const warmth = random();
+        tint.setRGB(0.75 + 0.25 * warmth, 0.8 + 0.1 * random(), 1 - 0.25 * warmth).multiplyScalar(brightness * (0.5 + 0.5 * random()));
+        colors.set([tint.r, tint.g, tint.b], i * 3);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const points = new THREE.Points(geometry, new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false }));
+      points.renderOrder = -2;
+      this.scene.add(points);
+    };
+    layer(5000, 1.4, 0.7);
+    layer(600, 2.4, 1);
+    layer(60, 3.6, 1.2);
+
+    // nebulae: big soft glows far away
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 128;
+    const g = canvas.getContext('2d')!;
+    const gradient = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gradient.addColorStop(0, 'rgba(255,255,255,1)');
+    gradient.addColorStop(0.4, 'rgba(255,255,255,0.35)');
+    gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 128, 128);
+    const glow = new THREE.CanvasTexture(canvas);
+    const colors = ['#3b4cff', '#7a2fd0', '#1aa3c9', '#c23b8a', '#2f5fd0'];
+    for (let i = 0; i < 9; i++) {
+      const material = new THREE.SpriteMaterial({ map: glow, color: colors[i % colors.length]!, transparent: true, opacity: 0.08 + random() * 0.08, depthWrite: false, blending: THREE.AdditiveBlending });
+      const sprite = new THREE.Sprite(material);
+      const z = random() * 1.6 - 0.95;
+      const a = random() * Math.PI * 2;
+      const r = Math.sqrt(1 - z * z);
+      sprite.position.set(Math.cos(a) * r * 1700, z * 1700, Math.sin(a) * r * 1700);
+      sprite.scale.setScalar(700 + random() * 900);
+      sprite.renderOrder = -3;
+      this.scene.add(sprite);
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.scene.add(new THREE.Points(geometry, new THREE.PointsMaterial({ color: '#9fb4ff', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0.7 })));
   }
 
   private attachTap(): void {
@@ -281,6 +327,7 @@ export class BattleScene {
     this.effects.options.smoke = options.smoke;
     this.effects.lighting = options.lights;
     this.motion.enabled = options.depth;
+    for (const visual of this.ships.values()) visual.setShine(options.shine);
     if (options.glow && this.composer === null) this.makeComposer();
   }
 
@@ -291,6 +338,7 @@ export class BattleScene {
     if (visual === undefined) {
       const info = this.source.recording.ships[ship]!;
       visual = new ShipVisual(info.hull, info.size, this.geometries, this.textures, ship);
+      visual.setShine(this.options.shine);
       this.scene.add(visual.group);
       this.ships.set(ship, visual);
     }

@@ -11,6 +11,7 @@ import { Slider } from '@/components/ui/slider';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { resimulate } from '@/engine-worker/resimulate';
 import { BattleView } from '@/viewer/BattleView';
+import { DEFAULT_SHINE } from '@/viewer/shipVisual';
 import { compareRecordings } from '@/viewer/compare';
 import type { Comparison } from '@/viewer/compare';
 import { loadDemoIndex, loadJson } from '@/viewer/loader';
@@ -23,7 +24,7 @@ import { usePlayback } from './usePlayback';
 
 type Live = { status: 'running'; tick: number } | { status: 'error'; message: string } | { status: 'done'; battle: LoadedBattle; ms: number; comparison: Comparison };
 
-const OPTIONS: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: false };
+const OPTIONS: SceneOptions = { names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: false, shine: DEFAULT_SHINE };
 
 export function ComparePage() {
   const { id } = useParams();

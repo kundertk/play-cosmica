@@ -14,6 +14,14 @@ export const HULL_RADIUS = { tiny: 0.35, small: 0.5, large: 1.0 } as const;
 const SEAM = 0.025; // in sprite sides
 /** How much higher than the sides the middle of a hull rises (the pillow), in sprite sides. */
 export const BULGE = 0.2;
+/** How shiny hulls are by default, 0 (matte) to 1 (mirror-like lacquered metal). */
+export const DEFAULT_SHINE = 0.25;
+
+/** The hull finish for a shine of 0 to 1. */
+export function finish(shine: number): { metalness: number; roughness: number; clearcoat: number; clearcoatRoughness: number; envMapIntensity: number } {
+  const s = Math.max(0, Math.min(1, shine));
+  return { metalness: 0.25 + 0.6 * s, roughness: 0.65 - 0.45 * s, clearcoat: s, clearcoatRoughness: 0.4 - 0.36 * s, envMapIntensity: 0.3 + 1.3 * s };
+}
 /** Grid of the rounded top (32 by 32 is about 1,100 points a ship; the outline itself comes from the picture). */
 const TOP_SEGMENTS = 32;
 
@@ -78,8 +86,8 @@ export class ShipGeometries {
 export class ShipVisual {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
-  private readonly top: THREE.MeshStandardMaterial;
-  private readonly bottom: THREE.MeshStandardMaterial;
+  private readonly top: THREE.MeshPhysicalMaterial;
+  private readonly bottom: THREE.MeshPhysicalMaterial;
   private readonly side: THREE.MeshStandardMaterial;
   /** World size of the ship's sprite side. */
   readonly span: number;
@@ -91,13 +99,15 @@ export class ShipVisual {
     this.span = HULL_RADIUS[size] * 2 * VISUAL_SCALE;
     // a lit, slightly metallic hull: the sprite gives the colors, its normal map the bumps (rivets, pods) that catch the light.
     // alphaTest drops the see-through pixels inside the outline (gaps between nacelles)
-    this.top = new THREE.MeshStandardMaterial({
-      alphaTest: 0.5, metalness: 0.45, roughness: 0.5, normalMap: textures.normal(hull), normalScale: new THREE.Vector2(1.2, 1.2),
+    // a polished, lacquered metal: metallic and smooth, under a clear glossy coat that gives mirror-like reflections while the
+    // sprite's colors stay visible (pure chrome would reflect black space and lose them)
+    this.top = new THREE.MeshPhysicalMaterial({
+      alphaTest: 0.5, ...finish(DEFAULT_SHINE), normalMap: textures.normal(hull), normalScale: new THREE.Vector2(1.2, 1.2),
     });
     this.side = new THREE.MeshStandardMaterial({ color: 0x1a1d24, metalness: 0.5, roughness: 0.6 });
     // the belly: the same rounded shape mirrored, a little darker
-    this.bottom = new THREE.MeshStandardMaterial({
-      alphaTest: 0.5, metalness: 0.45, roughness: 0.6, color: 0xa0a0a0, normalMap: this.top.normalMap, normalScale: new THREE.Vector2(1.2, -1.2),
+    this.bottom = new THREE.MeshPhysicalMaterial({
+      alphaTest: 0.5, ...finish(DEFAULT_SHINE), color: 0xa0a0a0, normalMap: this.top.normalMap, normalScale: new THREE.Vector2(1.2, -1.2),
     });
     // the rounded top carries the picture; the extruded outline below it is the sides
     this.mesh = new THREE.Mesh(geometries.top(hull), this.top);
@@ -109,6 +119,12 @@ export class ShipVisual {
     this.mesh.scale.set(this.span, this.span, this.span);
     this.mesh.userData['ship'] = index;
     this.group.add(this.mesh);
+  }
+
+  setShine(shine: number): void {
+    const f = finish(shine);
+    for (const m of [this.top, this.bottom]) Object.assign(m, f);
+    this.bottom.roughness = Math.min(1, f.roughness + 0.1);
   }
 
   /** Show the ship in the colors of an empire (sprite number). */
