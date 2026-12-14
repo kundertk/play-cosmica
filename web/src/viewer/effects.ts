@@ -6,7 +6,7 @@ import type { Rules, RecordedEvent, ShipPose } from '@cosmica/engine';
 import { LAYER_COLORS } from './palette';
 import { ParticleSystem, visualRandom } from './particles';
 import type { ShipMotion } from './motion';
-import { QUADS, type BattleSource } from './source';
+import { QUADS, type BattleSource, type HullHit } from './source';
 import { HULL_RADIUS, QUAD_UV, VISUAL_SCALE } from './shipVisual';
 
 const rad = (deg: number): number => (deg * Math.PI) / 180;
@@ -150,6 +150,13 @@ export class Effects {
   private readonly timed: TimedMesh[] = [];
   readonly spark = new ParticleSystem(7000, true);
   readonly smokeParticles = new ParticleSystem(5000, false, 0.25);
+  /** Flames: additive, hot at the base and red at the tips. */
+  readonly fire = new ParticleSystem(4000, true);
+  /**
+   * Where a hull hit's mark sits on a ship: u, v on its picture (v up) and the height of the hull there, as a share of the
+   * ship's span (set by the scene, which knows the hull shapes).
+   */
+  hullSpot: (ship: number, hit: HullHit) => [number, number, number] = (_ship, hit) => [...QUAD_UV[hit.quad], 0.14];
   private lastEventTick = -1;
   private flashes: Flash[] = [];
   private readonly lights: THREE.PointLight[] = [];
@@ -169,7 +176,7 @@ export class Effects {
     private readonly colorOf: (empire: number) => string,
     private readonly motion: ShipMotion,
   ) {
-    scene.add(this.spark.points, this.smokeParticles.points);
+    scene.add(this.spark.points, this.smokeParticles.points, this.fire.points);
     for (let i = 0; i < FLASH_LIGHTS; i++) {
       const light = new THREE.PointLight('#ffffff', 0, 10, 2);
       this.lights.push(light);
@@ -229,6 +236,7 @@ export class Effects {
     this.timed.length = 0;
     this.spark.clear();
     this.smokeParticles.clear();
+    this.fire.clear();
     this.labels.clearTransient();
     this.flashes = [];
   }
@@ -482,7 +490,7 @@ export class Effects {
    * wear, badly worn sides also burn.
    */
   private emitHullFire(ship: number, pose: ShipPose, t: number, random: () => number): void {
-    const { wear } = this.source.hullDamage(ship, t);
+    const { wear, marks } = this.source.hullDamage(ship, t);
     const span = this.spanOf(ship);
     const f = rad(pose.facing);
     const [fx, fy, rx, ry] = [Math.sin(f), Math.cos(f), Math.cos(f), -Math.sin(f)];
@@ -509,15 +517,39 @@ export class Effects {
           });
         }
       }
-      // flames: a flicker of fire licking up from a badly worn side
-      if (w > 0.45 && random() < (w - 0.45) * 0.9) {
-        const [x, y] = at(0.22);
-        this.spark.add({
-          tick: t, life: 14 + Math.floor(random() * 12), position: [x, h, -y],
-          velocity: [(random() - 0.5) * 0.004 * span, 0.006 * span, 0], size: [span * 0.09, span * 0.02],
-          color: random() < 0.3 ? '#ffd27a' : '#ff6a1f', alpha: 0.5 + w * 0.3,
-        });
-      }
+      // flames: on a badly worn side the older scorch marks burn, each a steady tongue of fire rising off the hull
+      if (w < 0.45) return;
+      const heat = Math.min(1, (w - 0.45) / 0.4);
+      const spots = marks.filter((m) => m.hit.quad === quad && m.hot === 0).slice(-2);
+      spots.forEach((m, j) => {
+        const [su, sv, top] = this.hullSpot(ship, m.hit);
+        const a = (su - 0.5) * span;
+        const b = (sv - 0.5) * span;
+        const [x, y] = [pose.x + rx * a + fx * b, pose.y + ry * a + fy * b];
+        const base = this.h(ship, t) + top * span;
+        const size = span * (0.035 + 0.035 * heat) * (j === 0 ? 1 : 0.75);
+        // the flame sways and flickers, its own way for each spot
+        const phase = m.hit.n * 1.7 + ship;
+        const sway = Math.sin(t * 0.23 + phase) * 0.25 + Math.sin(t * 0.61 + phase * 2.3) * 0.15;
+        const count = 1 + (random() < 0.4 + heat * 0.5 ? 1 : 0) + (random() < heat * 0.5 ? 1 : 0);
+        for (let k = 0; k < count; k++) {
+          const rise = size * (0.12 + random() * 0.08);
+          const jitter = size * 0.25;
+          this.fire.add({
+            tick: t, life: 9 + Math.floor(random() * 8),
+            position: [x + (random() - 0.5) * jitter, base + random() * size * 0.2, -(y + (random() - 0.5) * jitter)],
+            velocity: [rx * sway * rise * 0.6 + (random() - 0.5) * rise * 0.2, rise, -(ry * sway * rise * 0.6) + (random() - 0.5) * rise * 0.2],
+            size: [size * (0.8 + random() * 0.4), size * 0.15], color: '#fff1b8', color1: '#ff2200', alpha: 0.5 + heat * 0.3,
+          });
+        }
+        // a dull red glow round the base, and now and then a thread of dark smoke off the tip
+        if (random() < 0.5) {
+          this.fire.add({ tick: t, life: 8, position: [x, base, -y], velocity: [0, 0, 0], size: [size * 2.2, size * 1.6], color: '#ff6a1a', color1: '#801000', alpha: 0.18 + heat * 0.12 });
+        }
+        if (this.options.smoke && random() < 0.15) {
+          this.smokeParticles.add({ tick: t, life: 45, position: [x, base + size * 1.6, -y], velocity: [0, size * 0.04, 0], size: [size * 0.6, size * 2], color: '#3a3a3a', alpha: 0.3 });
+        }
+      });
     });
   }
 
@@ -536,6 +568,7 @@ export class Effects {
     }
     this.spark.update(tick);
     this.smokeParticles.update(tick);
+    this.fire.update(tick);
     this.updateLights(tick);
   }
 
@@ -548,13 +581,15 @@ export class Effects {
   setPixelScale(pixelsPerUnit: number): void {
     this.spark.setScale(pixelsPerUnit);
     this.smokeParticles.setScale(pixelsPerUnit);
+    this.fire.setScale(pixelsPerUnit);
   }
 
   dispose(): void {
     this.clear();
     this.spark.dispose();
     this.smokeParticles.dispose();
-    this.scene.remove(this.spark.points, this.smokeParticles.points);
+    this.fire.dispose();
+    this.scene.remove(this.spark.points, this.smokeParticles.points, this.fire.points);
     for (const light of this.lights) {
       this.scene.remove(light);
       light.dispose();

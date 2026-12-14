@@ -16,6 +16,9 @@ interface Particle {
   r: number;
   g: number;
   b: number;
+  r1: number;
+  g1: number;
+  b1: number;
   alpha: number;
 }
 
@@ -28,6 +31,8 @@ export interface ParticleSpec {
   velocity: [number, number, number];
   size: [number, number];
   color: string;
+  /** Color at the end of its life (default: the same). */
+  color1?: string;
   alpha: number;
 }
 
@@ -95,9 +100,11 @@ export class ParticleSystem {
   add(spec: ParticleSpec): void {
     if (this.list.length >= this.capacity) this.list.shift();
     this.color.set(spec.color);
+    const [r, g, b] = [this.color.r, this.color.g, this.color.b];
+    if (spec.color1 !== undefined) this.color.set(spec.color1);
     this.list.push({
       birth: spec.tick, life: spec.life, x: spec.position[0], y: spec.position[1], z: spec.position[2], vx: spec.velocity[0], vy: spec.velocity[1],
-      vz: spec.velocity[2], size0: spec.size[0], size1: spec.size[1], r: this.color.r, g: this.color.g, b: this.color.b, alpha: spec.alpha,
+      vz: spec.velocity[2], size0: spec.size[0], size1: spec.size[1], r, g, b, r1: this.color.r, g1: this.color.g, b1: this.color.b, alpha: spec.alpha,
     });
   }
 
@@ -125,9 +132,9 @@ export class ParticleSystem {
       this.positions[n * 3 + 2] = p.z + p.vz * age;
       this.sizes[n] = p.size0 + (p.size1 - p.size0) * k;
       this.alphas[n] = p.alpha * (1 - k) * (1 - k * 0.3) * (this.fadeIn > 0 ? Math.min(1, k / this.fadeIn) : 1);
-      this.tints[n * 3] = p.r;
-      this.tints[n * 3 + 1] = p.g;
-      this.tints[n * 3 + 2] = p.b;
+      this.tints[n * 3] = p.r + (p.r1 - p.r) * k;
+      this.tints[n * 3 + 1] = p.g + (p.g1 - p.g) * k;
+      this.tints[n * 3 + 2] = p.b + (p.b1 - p.b) * k;
       n++;
     }
     this.list = live;

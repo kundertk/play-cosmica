@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { HullOutlines } from './assets';
 import type { SpriteTextures } from './assets';
-import type { HullDamage } from './source';
+import type { HullDamage, HullHit } from './source';
 import { MAX_MARKS } from './source';
 
 /** Ships are drawn this many times bigger than their collision size, or they would be specks in a 400 unit arena. */
@@ -95,6 +95,12 @@ export class ShipGeometries {
     return inset[gy * (grid + 1) + gx]! / 255;
   }
 
+  /** Height of the top surface above the ship's middle at (u, v), as a share of the ship's span (see top()). */
+  surfaceAt(hull: string, u: number, v: number): number {
+    const k = this.insetAt(hull, u, v);
+    return SEAM / 2 + BULGE * (1 - (1 - k) * (1 - k));
+  }
+
   dispose(): void {
     for (const g of this.sides.values()) g.dispose();
     for (const g of this.tops.values()) g.dispose();
@@ -177,6 +183,20 @@ function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniform
   material.customProgramCacheKey = () => 'hull-damage';
 }
 
+/** Where on the picture (u, v; v up) a hull hit leaves its mark: spread over its side, pulled in until it sits on the hull. */
+export function markSpot(hull: string, hit: HullHit, geometries: ShipGeometries): [number, number] {
+  const [cu, cv] = QUAD_UV[hit.quad];
+  const a = hit.n * 2.399963;
+  const r = 0.06 + ((hit.n * 0.381966) % 1) * 0.16;
+  let u = cu + Math.cos(a) * r;
+  let v = cv + Math.sin(a) * r;
+  for (let step = 0; step < 6 && geometries.insetAt(hull, u, v) < 0.12; step++) {
+    u += (0.5 - u) * 0.3;
+    v += (0.5 - v) * 0.3;
+  }
+  return [u, v];
+}
+
 export class ShipVisual {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
@@ -231,16 +251,7 @@ export class ShipVisual {
         marks[k]!.set(0, 0, 0, 0);
         continue;
       }
-      // spread the marks over their side, then pull each in until it sits on the hull
-      const [cu, cv] = QUAD_UV[m.hit.quad];
-      const a = m.hit.n * 2.399963;
-      const r = 0.06 + ((m.hit.n * 0.381966) % 1) * 0.16;
-      let u = cu + Math.cos(a) * r;
-      let v = cv + Math.sin(a) * r;
-      for (let step = 0; step < 6 && geometries.insetAt(this.hull, u, v) < 0.12; step++) {
-        u += (0.5 - u) * 0.3;
-        v += (0.5 - v) * 0.3;
-      }
+      const [u, v] = markSpot(this.hull, m.hit, geometries);
       const size = (m.hit.layer === 'hull' ? 0.07 : 0.045) * (0.7 + Math.min(1.3, m.hit.amount / 600));
       marks[k]!.set(u, v, size, m.hot);
     }

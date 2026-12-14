@@ -14,7 +14,7 @@ import { Effects, Labels, placeStrip } from './effects';
 import { ShipMotion } from './motion';
 import { ShieldBubbles } from './shields';
 import { empireColor, spriteIndex } from './palette';
-import { DEFAULT_SHINE, ShipGeometries, ShipVisual, VISUAL_SCALE } from './shipVisual';
+import { DEFAULT_SHINE, ShipGeometries, ShipVisual, VISUAL_SCALE, markSpot } from './shipVisual';
 import type { BattleSource } from './source';
 
 export type CameraMode = 'free' | 'top' | 'follow';
@@ -110,6 +110,11 @@ export class BattleScene {
     this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff', this.motion);
     this.shields = new ShieldBubbles(this.scene, source, this.motion);
     this.effects.options.smoke = true;
+    this.effects.hullSpot = (ship, hit) => {
+      const hull = this.source.recording.ships[ship]!.hull;
+      const [u, v] = markSpot(hull, hit, this.geometries);
+      return [u, v, this.geometries.surfaceAt(hull, u, v)];
+    };
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2),
