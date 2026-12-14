@@ -879,6 +879,11 @@ export const battleResultSchema = {
     "finalHash": {
       "type": "string",
       "description": "Hash of the engine state at the end; empty when the engine does not provide one."
+    },
+    "engineVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "ENGINE_VERSION of the engine that fought the battle (it changes whenever the same request would give a different battle). Absent in results made by the old Python simulator."
     }
   }
 } as const;

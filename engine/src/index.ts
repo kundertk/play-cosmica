@@ -32,3 +32,4 @@ export { Battle, compareIds } from './battle.js';
 export { launchMissile, stepMissile, damageMissile, missileImpact, MISSILE_RADIUS } from './missile.js';
 export type { MissileState, MissileLaunch } from './missile.js';
 export type { BattleState, ShipRt, WeaponRt, QuadRt, ComponentRt, CaptainRt } from './state.js';
+export { ENGINE_VERSION, STATE_VERSION, RECORDING_VERSION } from './version.js';

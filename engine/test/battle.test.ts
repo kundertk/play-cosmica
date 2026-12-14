@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Battle, simulate, validateResult } from '../src/index.js';
+import { Battle, ENGINE_VERSION, simulate, validateResult } from '../src/index.js';
 import type { BattleResult } from '../src/index.js';
 import { makeDesign, makeRequest, makeRules } from './builders.js';
 import type { ShipSpec } from './builders.js';
@@ -20,8 +20,10 @@ describe('a battle is deterministic', () => {
   it('the same request gives the same result', () => {
     expect(run(specs, { seed: 5 })).toEqual(run(specs, { seed: 5 }));
   });
-  it('the result is valid against the schema', () => {
-    expect(validateResult(run(specs))).toMatchObject({ ok: true });
+  it('the result is valid against the schema and names the engine version', () => {
+    const r = run(specs);
+    expect(validateResult(r)).toMatchObject({ ok: true });
+    expect(r.engineVersion).toBe(ENGINE_VERSION);
   });
 });
 

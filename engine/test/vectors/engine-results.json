@@ -1,0 +1,25 @@
+{
+ "engineVersion": 1,
+ "results": {
+  "even-2v2": {
+   "ticks": 4011,
+   "finalHash": "5a0a9975d77fb5fa09a3ce2de6c2d712"
+  },
+  "lopsided-with-transports": {
+   "ticks": 2407,
+   "finalHash": "6036b49b0a91f397738c14fddf1ac64e"
+  },
+  "fleet-1": {
+   "ticks": 1035,
+   "finalHash": "1bdbedd39399e4c3721e8014c70e46fa"
+  },
+  "fleet-2": {
+   "ticks": 1101,
+   "finalHash": "73d14ff982d63b907409bf09ee67ebfd"
+  },
+  "fleet-3": {
+   "ticks": 1090,
+   "finalHash": "d75c6127a185b4b03ff4c3568ba6a0d4"
+  }
+ }
+}

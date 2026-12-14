@@ -14,6 +14,8 @@ import type { BattleEvent } from './events.js';
 import { hashState } from './hash.js';
 import { doWeCollide, targetRange } from './geometry.js';
 import { SpatialGrid } from './grid.js';
+import { ENGINE_VERSION, STATE_VERSION } from './version.js';
+import { EngineError } from './errors.js';
 import { Rng } from './math/index.js';
 import { MISSILE_RADIUS, damageMissile, launchMissile, missileImpact, stepMissile } from './missile.js';
 import type { MissileState } from './missile.js';
@@ -68,6 +70,7 @@ export class Battle {
     if (this.empireIds.length > MAX_EMPIRES) throw new RangeError(`at most ${MAX_EMPIRES} empires can fight in one battle`);
     this.grid = new SpatialGrid(rules.constants.alternateTargetRadius + MAX_HULL_RADIUS);
     if (saved !== undefined) {
+      if (saved.version !== STATE_VERSION) throw new EngineError('badRequest', `saved state has version ${saved.version}, this engine reads version ${STATE_VERSION}`);
       this.state = saved;
       this.rng = Rng.fromState(saved.rng);
       this.maxTicks = request.options.maxTicks;
@@ -122,7 +125,7 @@ export class Battle {
 
     // the state exists (without ships) while the ships are built, because their stats depend on their captains
     const state: BattleState = {
-      tick: 0, endRequested: false, ended: false, endedBy: 'allEmpiresDone', empiresDone: this.empireIds.map(() => false), assaultTick: 0,
+      version: STATE_VERSION, tick: 0, endRequested: false, ended: false, endedBy: 'allEmpiresDone', empiresDone: this.empireIds.map(() => false), assaultTick: 0,
       nextMissileId: 1, ships: [], missiles: [], captains, rng: this.rng.getState(),
       log: [
         `SHIP BATTLE ${battle.id} SUMMARY: Round:${battle.round}, On: ${battle.systemName}, Seed:${battle.seed}`,
@@ -826,7 +829,7 @@ export class Battle {
     const captains: BattleResult['captains'] = {};
     for (const c of state.captains) captains[c.key] = { experience: c.experience };
     return {
-      protocol: 1, battleId: battle.id, ticks: state.tick, endedBy: state.endedBy, log: state.log, ships, captains, finalHash: this.hash(),
+      protocol: 1, battleId: battle.id, ticks: state.tick, endedBy: state.endedBy, log: state.log, ships, captains, finalHash: this.hash(), engineVersion: ENGINE_VERSION,
     };
   }
 

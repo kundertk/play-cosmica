@@ -122,6 +122,8 @@ export interface CaptainRt {
 }
 
 export interface BattleState {
+  /** STATE_VERSION when the state was made. */
+  version: number;
   tick: number;
   /** Set when something decided the battle is over; the tick then finishes and no more are run. */
   endRequested: boolean;

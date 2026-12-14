@@ -404,6 +404,10 @@ experience: number
  * Hash of the engine state at the end; empty when the engine does not provide one.
  */
 finalHash: string
+/**
+ * ENGINE_VERSION of the engine that fought the battle (it changes whenever the same request would give a different battle). Absent in results made by the old Python simulator.
+ */
+engineVersion?: number
 }
 
 /**

@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { Battle, canonicalJson, hashState, runBattle, simulate } from '../src/index.js';
+import { Battle, STATE_VERSION, canonicalJson, hashState, runBattle, simulate } from '../src/index.js';
 import type { BattleEvent, BattleRequest, BattleState, Rules } from '../src/index.js';
 import { makeDesign, makeRequest, makeRules } from './builders.js';
 import type { ShipSpec } from './builders.js';
@@ -109,6 +109,12 @@ describe('saving and restoring a battle', () => {
     }
     expect(ticks).toBeGreaterThan(50);
     expect(second.result()).toEqual(first.result());
+  });
+  it('refuses a state saved with another state version', () => {
+    const battle = new Battle(request, rules);
+    const state = battle.saveState();
+    expect(state.version).toBe(STATE_VERSION);
+    expect(() => new Battle(request, rules, { ...state, version: STATE_VERSION + 1 })).toThrow(/version/);
   });
   it('saving does not change the battle', () => {
     const a = simulate(request, rules);
