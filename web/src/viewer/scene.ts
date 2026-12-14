@@ -16,6 +16,7 @@ import { ShieldBubbles } from './shields';
 import { empireColor, spriteIndex } from './palette';
 import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
 import type { BattleSource, ComponentLoss } from './source';
+import { Wrecks } from './wreck';
 
 export type CameraMode = 'free' | 'top' | 'follow';
 
@@ -57,6 +58,7 @@ export class BattleScene {
   private readonly geometries: ShipGeometries;
   /** Where each hole sits on its ship's picture (u, v), by `ship:weapon` or `ship:hit-n`. */
   private readonly holeSpots = new Map<string, [number, number]>();
+  private readonly wrecks: Wrecks;
   private readonly ships = new Map<number, ShipVisual>();
   private readonly missiles = new Map<number, THREE.Mesh>();
   private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
@@ -112,6 +114,13 @@ export class BattleScene {
     this.effects = new Effects(this.scene, source, rules, this.labels, (empire) => this.empireHex[empire] ?? '#ffffff', this.motion);
     this.shields = new ShieldBubbles(this.scene, source, this.motion);
     this.effects.options.smoke = true;
+    this.wrecks = new Wrecks(this.scene, source, this.geometries, this.textures, this.motion, (ship, tick) => {
+      const empire = this.source.empireOf(ship, tick);
+      return {
+        texture: this.textures.get(this.source.recording.ships[ship]!.hull, spriteIndex(this.source.recording.empires[empire]?.id ?? '0')),
+        sideColor: this.empireHex[empire] ?? '#888888',
+      };
+    }, (ship, loss) => this.holeAt(ship, loss));
     this.effects.holeSpot = (ship, loss) => {
       const [u, v] = this.holeAt(ship, loss);
       return [u, v, this.geometries.surfaceAt(this.source.recording.ships[ship]!.hull, u, v)];
@@ -362,6 +371,7 @@ export class BattleScene {
     this.motion.enabled = options.depth;
     this.shields.enabled = options.shields;
     for (const visual of this.ships.values()) visual.setShine(options.shine);
+    this.wrecks.setShine(options.shine);
     if (options.glow && this.composer === null) this.makeComposer();
   }
 
@@ -403,6 +413,8 @@ export class BattleScene {
       visual.setDamage(this.source.hullDamage(i, tick), this.geometries, (loss) => this.holeAt(i, loss));
       visual.group.visible = true;
     }
+
+    this.wrecks.update(tick);
 
     // missiles
     const live = new Set<number>();
@@ -537,6 +549,7 @@ export class BattleScene {
     this.resizeObserver.disconnect();
     this.controls.dispose();
     this.effects.dispose();
+    this.wrecks.dispose();
     this.shields.dispose();
     this.composer?.dispose();
     this.bloom?.dispose();

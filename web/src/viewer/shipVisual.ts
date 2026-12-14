@@ -113,7 +113,7 @@ export class ShipGeometries {
 /** Where each side's damage centres on the picture (u, v; v up, the nose at the top). */
 export const QUAD_UV = { fore: [0.5, 0.82], aft: [0.5, 0.18], port: [0.18, 0.5], star: [0.82, 0.5] } as const;
 
-interface DamageUniforms {
+export interface DamageUniforms {
   uWear: { value: THREE.Vector4 };
   uMarks: { value: THREE.Vector4[] };
   uHoles: { value: THREE.Vector4[] };
@@ -134,7 +134,7 @@ float dValue(vec2 q) {
 }
 `;
 
-function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniforms): void {
+export function addDamage(material: THREE.MeshPhysicalMaterial, uniforms: DamageUniforms): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uWear'] = uniforms.uWear;
     shader.uniforms['uMarks'] = uniforms.uMarks;
@@ -255,6 +255,43 @@ export function holeSpot(hull: string, loss: ComponentLoss, geometries: ShipGeom
   return [u, v];
 }
 
+export function makeDamageUniforms(): DamageUniforms {
+  return {
+    uWear: { value: new THREE.Vector4() },
+    uMarks: { value: Array.from({ length: MAX_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+    uHoles: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  };
+}
+
+/** Put a hull's wear, scorch marks and holes into its damage uniforms (see addDamage). */
+export function fillDamage(
+  uniforms: DamageUniforms, damage: HullDamage, hull: string, geometries: ShipGeometries, holeAt: (loss: ComponentLoss) => [number, number],
+): void {
+  const holes = uniforms.uHoles.value;
+  for (let k = 0; k < MAX_HOLES; k++) {
+    const h = damage.holes[k];
+    if (h === undefined) {
+      holes[k]!.set(0, 0, 0, 0);
+      continue;
+    }
+    const [u, v] = holeAt(h.loss);
+    const size = h.loss.weapon === null ? 0.035 + 0.02 * Math.sqrt(h.loss.slots.length) : 0.05;
+    holes[k]!.set(u, v, size, holeGlow(h.age));
+  }
+  uniforms.uWear.value.set(...damage.wear);
+  const marks = uniforms.uMarks.value;
+  for (let k = 0; k < MAX_MARKS; k++) {
+    const m = damage.marks[k];
+    if (m === undefined) {
+      marks[k]!.set(0, 0, 0, 0);
+      continue;
+    }
+    const [u, v] = markSpot(hull, m.hit, geometries);
+    const size = (m.hit.layer === 'hull' ? 0.07 : 0.045) * (0.7 + Math.min(1.3, m.hit.amount / 600));
+    marks[k]!.set(u, v, size, m.hot);
+  }
+}
+
 export class ShipVisual {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
@@ -264,11 +301,7 @@ export class ShipVisual {
   /** World size of the ship's sprite side. */
   readonly span: number;
   private spriteEmpire = -1;
-  private readonly damage: DamageUniforms = {
-    uWear: { value: new THREE.Vector4() },
-    uMarks: { value: Array.from({ length: MAX_MARKS }, () => new THREE.Vector4(0, 0, 0, 0)) },
-    uHoles: { value: Array.from({ length: MAX_HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) },
-  };
+  private readonly damage = makeDamageUniforms();
 
   constructor(
     readonly hull: string, size: keyof typeof HULL_RADIUS, geometries: ShipGeometries, private readonly textures: SpriteTextures, readonly index: number,
@@ -305,29 +338,7 @@ export class ShipVisual {
    * (see holeSpot).
    */
   setDamage(damage: HullDamage, geometries: ShipGeometries, holeAt: (loss: ComponentLoss) => [number, number]): void {
-    const holes = this.damage.uHoles.value;
-    for (let k = 0; k < MAX_HOLES; k++) {
-      const h = damage.holes[k];
-      if (h === undefined) {
-        holes[k]!.set(0, 0, 0, 0);
-        continue;
-      }
-      const [u, v] = holeAt(h.loss);
-      const size = h.loss.weapon === null ? 0.035 + 0.02 * Math.sqrt(h.loss.slots.length) : 0.05;
-      holes[k]!.set(u, v, size, holeGlow(h.age));
-    }
-    this.damage.uWear.value.set(...damage.wear);
-    const marks = this.damage.uMarks.value;
-    for (let k = 0; k < MAX_MARKS; k++) {
-      const m = damage.marks[k];
-      if (m === undefined) {
-        marks[k]!.set(0, 0, 0, 0);
-        continue;
-      }
-      const [u, v] = markSpot(this.hull, m.hit, geometries);
-      const size = (m.hit.layer === 'hull' ? 0.07 : 0.045) * (0.7 + Math.min(1.3, m.hit.amount / 600));
-      marks[k]!.set(u, v, size, m.hot);
-    }
+    fillDamage(this.damage, damage, this.hull, geometries, holeAt);
   }
 
   setShine(shine: number): void {

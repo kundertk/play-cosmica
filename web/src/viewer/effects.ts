@@ -414,7 +414,9 @@ export class Effects {
   private explosion(ship: number, at: { x: number; y: number; facing: number }, color: string, t: number): void {
     const span = this.spanOf(ship);
     const size = this.source.recording.ships[ship]!.size;
-    const bits = size === 'large' ? 150 : size === 'small' ? 90 : 55;
+    // a ship that leaves a wreck (see wreck.ts) needs fewer sparks: its pieces carry the blast
+    const wrecked = !this.source.recording.ships[ship]!.drone;
+    const bits = Math.round((size === 'large' ? 150 : size === 'small' ? 90 : 55) * (wrecked ? 0.6 : 1));
     const random = visualRandom(t * 97 + ship);
     const h = this.h(ship, t);
     // the blast lights up everything around it: brighter and farther for bigger hulls
@@ -428,6 +430,15 @@ export class Effects {
       this.spark.add({
         tick: t, life: 30 + random() * 50, position: [at.x, 0.8 + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.4) * s * 0.5, Math.sin(a) * s],
         size: [span * (0.22 + random() * 0.3), span * 0.05], color: random() < 0.5 ? color : '#ffb04a', alpha: 1,
+      });
+    }
+    // dark shards of hull flung out
+    for (let i = 0; wrecked && i < 40; i++) {
+      const a = random() * Math.PI * 2;
+      const s = span * (0.01 + random() * 0.035);
+      this.smokeParticles.add({
+        tick: t, life: 50 + random() * 60, position: [at.x, 0.8 + h, -at.y], velocity: [Math.cos(a) * s, (random() - 0.5) * s * 0.6, Math.sin(a) * s],
+        size: [span * (0.03 + random() * 0.04), span * 0.03], color: '#1c1c1e', alpha: 0.95,
       });
     }
     for (let i = 0; i < 10; i++) {
