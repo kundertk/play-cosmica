@@ -235,7 +235,7 @@ Tailwind breakpoints and container queries, no fixed pixel layouts, `dvh` units,
 Safari 26 and newer on iOS, current and previous versions of Chrome, Edge, Firefox and desktop Safari. Playwright runs Chromium, Firefox and WebKit, plus mobile emulation; real iPhone tests are manual. During development open the Vite dev server on the phone through the Mac's LAN address.
 
 ## 9. Admin interface
-Phase 1 scope (proposed, to confirm): list and create games (map, name, round length), start a game, force end a round, end or delete a game, list accounts, disable an account, reset a password, view server status. The first admin is created from the command line (a script or environment setting), never through the website.
+Phase 1 scope (proposed, to confirm): list and create games (map, name, round length), start a game, force end a round, end or delete a game, list accounts, disable an account, reset a password, view server status. Absent players are an open question (section 15). The first admin is created from the command line (a script or environment setting), never through the website.
 
 ## 10. Email (later)
 `EmailSender.send(to, subject, body)` with a console backend (logs the message) for development and tests, and an SMTP backend configured by environment (host, port, user, password, from). Provider can be changed without code changes. Phase 1 has no verification and no email; the admin resets forgotten passwords. When email arrives: address verification, password reset and round notices, using the existing `emailFirstTimePlayers` code as a reference.
@@ -309,6 +309,7 @@ Phase 6, later
 ## 15. Risks and open questions
 
 Open (to discuss)
+- Absent players: the old server had an AI flag per empire, an admin-only vacation mode, surrender (permanent AI control) and a late-turn counter (`delay`). Automatic AI takeover after missed turns existed once and was commented out on purpose in `Galaxy.endRound`. Decide later whether to offer: admin sets AI control (A), players switch themselves to AI while away (B), automatic takeover after N missed rounds, off by default (C). Recommendation: all three with C off. The AI returns control when the player ends their next turn (existing behavior).
 - Admin interface scope (section 9), security details (section 11), backup policy (section 12), testing approach for the web layer (section 13).
 - The open rule decisions in `AGENTS.md` (weapon charging, impact versus shields, chambered ammo, lock time after promotion, structure damage persistence).
 - Whether to run a statistical comparison of many seeded battles in the Python and TypeScript engines before trusting the engine for real games.
