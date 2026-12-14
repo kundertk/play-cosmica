@@ -7,12 +7,16 @@ Writes into web/public/demos/:
   index.json                 the list of demos (title, description, files)
   <name>.request.json        the engine request (what the server would send)
   rules/<version>.json       the rules file the requests name
-The ships are real designs of the generated galaxy (empire 1 against empire 2). Only the starting positions are chosen here:
-two lines facing each other, because the game's own starting positions come from the quadrant each fleet arrives from.
+The ships are real designs of the generated galaxy (empire 1 against empire 2). Only the starting positions are chosen here,
+from one of two layouts: 'lines' (two lines facing each other, close, so the fighting starts at once) or 'fleets' (more like
+the game, where each fleet arrives as a loose group from its own direction: two scattered groups well apart, the axis between
+them picked at random). Empire 1 owns the system (it is at home).
 """
 from __future__ import print_function
 import json
+import math
 import os
+import random
 import sys
 import tempfile
 
@@ -24,6 +28,7 @@ import conftest                                   # noqa: E402  sets serverMode
 from conftest import generate_galaxy              # noqa: E402
 from battle_helpers import put_ships_in_system, make_battle   # noqa: E402
 from anw.war import engineio                      # noqa: E402
+from anw.func import globals as game_globals      # noqa: E402
 
 OUT = os.path.join(ROOT, 'web', 'public', 'demos')
 MAX_TICKS = 7500  # 2.5 minutes: a demo that does not end on its own stops there
@@ -44,27 +49,37 @@ def pick(empire, hull, weapon=None, assault=False):
     return sorted(found, key=lambda d: int(d.id))[-1].id
 
 
-# name, title, description, seed, {empire: [(hull, weapon, count, assault)]}
+ARMADA_SIDE = [('HCO', 'HRG', 10, False), ('HCO', 'HGG', 4, False), ('DST', 'MPC', 4, False), ('SDN', 'HRG', 3, False),
+               ('BCU', 'HPM', 3, False), ('DRN', 'MPM', 2, False), ('HCA', 'LNL', 2, False), ('LAS', 'APG', 2, True)]
+# 250 ships a side for the stress test: the armada's mix, scaled up
+STRESS_SIDE = [('HCO', 'HRG', 80, False), ('HCO', 'HGG', 35, False), ('DST', 'MPC', 35, False), ('SDN', 'HRG', 25, False),
+               ('BCU', 'HPM', 25, False), ('DRN', 'MPM', 20, False), ('HCA', 'LNL', 15, False), ('LAS', 'APG', 15, True)]
+
+# name, title, description, seed, {empire: [(hull, weapon, count, assault)]}, layout
 SCENARIOS = [
     ('duel', 'Duel', 'One star destroyer against another: direct fire, anti-missile guns and shields.', 11,
-     {'1': [('SDN', 'HRG', 1, False)], '2': [('SDN', 'HRG', 1, False)]}),
+     {'1': [('SDN', 'HRG', 1, False)], '2': [('SDN', 'HRG', 1, False)]}, 'lines'),
     ('line-battle', 'Line battle', 'Eight ships a side trade fire: heavy cruisers with railguns and star destroyers.', 12,
      {'1': [('HCO', 'HRG', 4, False), ('HCO', 'HGG', 2, False), ('DST', 'MPC', 2, False)],
-      '2': [('HCO', 'HRG', 4, False), ('HCO', 'HGG', 2, False), ('DST', 'MPC', 2, False)]}),
+      '2': [('HCO', 'HRG', 4, False), ('HCO', 'HGG', 2, False), ('DST', 'MPC', 2, False)]}, 'lines'),
     ('missile-storm', 'Missile storm', 'Missile boats against ships with anti-missile guns.', 13,
      {'1': [('BCU', 'HPM', 3, False), ('DRN', 'MPM', 2, False), ('HCO', 'MNT', 2, False)],
-      '2': [('HCO', 'MNM', 3, False), ('HCO', 'HNM', 2, False), ('DST', 'MPC', 2, False)]}),
+      '2': [('HCO', 'MNM', 3, False), ('HCO', 'HNM', 2, False), ('DST', 'MPC', 2, False)]}, 'lines'),
     ('drone-swarm', 'Drone swarm', 'Drone carriers launch their drones at a line of star destroyers.', 14,
      {'1': [('HCA', 'LNL', 3, False), ('HCO', 'HRG', 2, False)],
-      '2': [('DST', 'MPC', 4, False), ('HCO', 'HGG', 1, False)]}),
+      '2': [('DST', 'MPC', 4, False), ('HCO', 'HGG', 1, False)]}, 'lines'),
     ('boarding', 'Boarding', 'Assault ships board and take enemy cruisers while their escorts keep the defenders busy.', 15,
      {'1': [('LAS', 'APG', 5, True), ('HCO', 'HRG', 3, False)],
-      '2': [('HCO', 'HGG', 3, False)]}),
+      '2': [('HCO', 'HGG', 3, False)]}, 'lines'),
     ('armada', 'Armada', 'Thirty ships a side: every kind of ship in one big fight.', 16,
-     {'1': [('HCO', 'HRG', 10, False), ('HCO', 'HGG', 4, False), ('DST', 'MPC', 4, False), ('SDN', 'HRG', 3, False),
-            ('BCU', 'HPM', 3, False), ('DRN', 'MPM', 2, False), ('HCA', 'LNL', 2, False), ('LAS', 'APG', 2, True)],
-      '2': [('HCO', 'HRG', 10, False), ('HCO', 'HGG', 4, False), ('DST', 'MPC', 4, False), ('SDN', 'HRG', 3, False),
-            ('BCU', 'HPM', 3, False), ('DRN', 'MPM', 2, False), ('HCA', 'LNL', 2, False), ('LAS', 'APG', 2, True)]}),
+     {'1': ARMADA_SIDE, '2': ARMADA_SIDE}, 'lines'),
+    ('skirmish', 'Skirmish', 'The line battle ships as they would meet in the game: two loose fleets closing from far apart.', 17,
+     {'1': [('HCO', 'HRG', 4, False), ('HCO', 'HGG', 2, False), ('DST', 'MPC', 2, False)],
+      '2': [('HCO', 'HRG', 4, False), ('HCO', 'HGG', 2, False), ('DST', 'MPC', 2, False)]}, 'fleets'),
+    ('fleet-action', 'Fleet action', 'The armada as two fleets that arrive far apart and scattered, then close in.', 18,
+     {'1': ARMADA_SIDE, '2': ARMADA_SIDE}, 'fleets'),
+    ('stress', 'Stress test', 'Two hundred and fifty ships a side (for checking speed on big battles).', 19,
+     {'1': STRESS_SIDE, '2': STRESS_SIDE}, 'fleets'),
 ]
 
 
@@ -87,7 +102,41 @@ def lay_out(request):
             ships[ship_id]['facing'] = 90 if side == 0 else 270
 
 
-def build(name, seed, plan):
+def lay_out_fleets(request, seed):
+    """Two loose fleets well apart: each scattered at random over a disc that grows with its size, the line between their
+    centres at a random angle, each ship facing the enemy fleet give or take 20 degrees."""
+    ships = request['battle']['ships']
+    rng = random.Random(seed)
+    by_empire = {}
+    for ship_id in sorted(ships, key=int):
+        by_empire.setdefault(ships[ship_id]['empireId'], []).append(ship_id)
+    empires = sorted(by_empire)
+    axis = rng.uniform(0, 2 * math.pi)
+    radii = [10 + 2.6 * math.sqrt(len(by_empire[e])) for e in empires]
+    gap = 120 + sum(radii) * 0.5
+    centres = []
+    for side in range(len(empires)):
+        d = gap / 2 * (-1 if side == 0 else 1)
+        centres.append((math.cos(axis) * d + rng.uniform(-10, 10), math.sin(axis) * d + rng.uniform(-10, 10)))
+    for side, empire_id in enumerate(empires):
+        cx, cy = centres[side]
+        ex, ey = centres[1 - side] if len(centres) > 1 else (0.0, 0.0)
+        toward = math.degrees(math.atan2(ex - cx, ey - cy)) % 360  # compass: 0 north, 90 east
+        placed = []
+        for ship_id in by_empire[empire_id]:
+            for _ in range(200):
+                r = radii[side] * math.sqrt(rng.random())
+                a = rng.uniform(0, 2 * math.pi)
+                x, y = cx + math.cos(a) * r, cy + math.sin(a) * r
+                if all((x - px) ** 2 + (y - py) ** 2 > 3.5 ** 2 for px, py in placed):
+                    break
+            placed.append((x, y))
+            ships[ship_id]['x'] = round(x, 3)
+            ships[ship_id]['y'] = round(y, 3)
+            ships[ship_id]['facing'] = round((toward + rng.uniform(-20, 20)) % 360, 3)
+
+
+def build(name, seed, plan, layout):
     galaxy = generate_galaxy()
     arena = galaxy.getMyCaptialSystem('1')
     for empire_id, groups in plan.items():
@@ -96,13 +145,24 @@ def build(name, seed, plan):
         for hull, weapon, count, assault in groups:
             ids += [pick(empire, hull, weapon, assault)] * count
         put_ships_in_system(galaxy, arena, empire_id, ids)
-    battle = make_battle(galaxy, arena, seed=0.3)
+    # the game splits a fight of more than maxShipsPerBattle ships into several battles; the stress test wants them all in one
+    total = sum(count for groups in plan.values() for _, _, count, _ in groups)
+    cap = game_globals.maxShipsPerBattle
+    game_globals.maxShipsPerBattle = max(cap, total)
+    try:
+        battle = make_battle(galaxy, arena, seed=0.3)
+    finally:
+        game_globals.maxShipsPerBattle = cap
     rules = engineio.build_rules(galaxy)
     request = engineio.build_request(battle, rules['version'],
                                      {'maxTicks': MAX_TICKS, 'keyframeInterval': 0, 'hashInterval': 0, 'record': True})
     request['battle']['seed'] = seed
     request['battle']['id'] = name
-    lay_out(request)
+    request['battle']['systemOwner'] = '1'
+    if layout == 'fleets':
+        lay_out_fleets(request, seed)
+    else:
+        lay_out(request)
     return request, rules
 
 
@@ -115,8 +175,8 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(OUT, 'rules'), exist_ok=True)
     index = []
     version = None
-    for name, title, description, seed, plan in SCENARIOS:
-        request, rules = build(name, seed, plan)
+    for name, title, description, seed, plan, layout in SCENARIOS:
+        request, rules = build(name, seed, plan, layout)
         assert version in (None, rules['version']), 'the galaxies must share one rules version'
         version = rules['version']
         with open(os.path.join(OUT, '%s.request.json' % name), 'w') as f:

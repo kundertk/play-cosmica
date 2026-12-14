@@ -103,7 +103,8 @@ export class RecordingWriter implements Recorder {
     });
     this.result = {
       format: 'cosmica-recording', version: RECORDING_VERSION, engineVersion: ENGINE_VERSION, protocol: request.protocol,
-      rulesVersion: request.rulesVersion, battleId: request.battle.id, seed: request.battle.seed, tickSeconds: rules.constants.intervalValue,
+      rulesVersion: request.rulesVersion, battleId: request.battle.id,
+      ...(request.battle.systemOwner !== undefined ? { systemOwner: request.battle.systemOwner } : {}), seed: request.battle.seed, tickSeconds: rules.constants.intervalValue,
       positionScale: POSITION_SCALE, facingScale: FACING_SCALE, statusEvery: STATUS_EVERY, statusFields: [...STATUS_FIELDS],
       weaponColumns: [...WEAPON_COLUMNS], ticks: state.tick, endedBy: state.endedBy, empires,
       ships: this.ships.map(({ builder, info }) => ({ ...info, track: builder.encode() })),

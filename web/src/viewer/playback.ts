@@ -4,12 +4,15 @@ export const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16] as const;
 
 export class Playback {
   /** The tick shown. It has a fraction between ticks, so motion is smooth. */
-  tick = 0;
+  tick: number;
   playing = false;
   speed = 1;
   private listeners = new Set<() => void>();
 
-  constructor(readonly lastTick: number, readonly ticksPerSecond: number) {}
+  /** @param firstTick where the clock starts: below 0 for an intro before the battle (see intro.ts) */
+  constructor(readonly lastTick: number, readonly ticksPerSecond: number, readonly firstTick = 0) {
+    this.tick = firstTick;
+  }
 
   /** Move the clock on by `seconds` of real time. Stops at the end. */
   advance(seconds: number): void {
@@ -23,12 +26,12 @@ export class Playback {
   }
 
   seek(tick: number): void {
-    this.tick = Math.max(0, Math.min(this.lastTick, tick));
+    this.tick = Math.max(this.firstTick, Math.min(this.lastTick, tick));
     this.emit();
   }
 
   play(): void {
-    if (this.tick >= this.lastTick) this.tick = 0;
+    if (this.tick >= this.lastTick) this.tick = this.firstTick;
     this.playing = true;
     this.emit();
   }

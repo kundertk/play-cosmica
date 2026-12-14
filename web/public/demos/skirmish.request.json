@@ -1,0 +1,2524 @@
+{
+ "battle": {
+  "captains": {
+   "223": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "223",
+    "name": "Rodrison Mstevanet"
+   },
+   "224": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "224",
+    "name": "Ivandern Cersona"
+   },
+   "225": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "225",
+    "name": "Kli Liamithop"
+   },
+   "226": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "226",
+    "name": "Huncere Nryan"
+   },
+   "227": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "227",
+    "name": "Pbelsoner Ipsonez"
+   },
+   "228": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "228",
+    "name": "Exankin Usontgon"
+   },
+   "229": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "229",
+    "name": "Lonander Rtsonedy"
+   },
+   "230": {
+    "empireId": "1",
+    "experience": 0.0,
+    "id": "230",
+    "name": "Johnsen Mmorgutl"
+   },
+   "231": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "231",
+    "name": "Ichamster Diaz"
+   },
+   "232": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "232",
+    "name": "Cersonsong Framez"
+   },
+   "233": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "233",
+    "name": "Ixonza Sanstonso"
+   },
+   "234": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "234",
+    "name": "Rpetephez Knichewson"
+   },
+   "235": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "235",
+    "name": "Turtills Sonte"
+   },
+   "236": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "236",
+    "name": "Ccolli Jonalkers"
+   },
+   "237": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "237",
+    "name": "Gonzall Ryan"
+   },
+   "238": {
+    "empireId": "2",
+    "experience": 0.0,
+    "id": "238",
+    "name": "Liott Austr"
+   }
+  },
+  "empires": {
+   "1": {
+    "color1": "yellow",
+    "color2": "black",
+    "droneDesigns": {
+     "1": {
+      "hullId": "101",
+      "id": "1",
+      "name": "LND1-Neutral-LND",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "7"
+         },
+         {
+          "id": "3",
+          "type": "25"
+         },
+         {
+          "id": "4",
+          "type": "25"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "2": {
+      "hullId": "104",
+      "id": "2",
+      "name": "LFD2-Neutral-LFD",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "26"
+         },
+         {
+          "id": "2",
+          "type": "8"
+         },
+         {
+          "id": "3",
+          "type": "8"
+         },
+         {
+          "id": "4",
+          "type": "8"
+         },
+         {
+          "id": "5",
+          "type": "26"
+         },
+         {
+          "id": "6",
+          "type": "26"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "3": {
+      "hullId": "107",
+      "id": "3",
+      "name": "LPD3-Neutral-LPD",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "9"
+         },
+         {
+          "id": "2",
+          "type": "9"
+         },
+         {
+          "id": "3",
+          "type": "9"
+         },
+         {
+          "id": "4",
+          "type": "9"
+         },
+         {
+          "id": "5",
+          "type": "27"
+         },
+         {
+          "id": "6",
+          "type": "27"
+         },
+         {
+          "id": "7",
+          "type": "27"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "11",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "12",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "id": "1",
+    "name": "Yellow Empire",
+    "shipDesigns": {
+     "1": {
+      "hullId": "4",
+      "id": "1",
+      "name": "HCO1-Neutral-HCO",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "25"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "24"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       }
+      }
+     },
+     "4": {
+      "hullId": "4",
+      "id": "4",
+      "name": "HCO4-Neutral-HCO",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "27"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 270.0,
+          "id": "1",
+          "type": "32"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       }
+      }
+     },
+     "5": {
+      "hullId": "7",
+      "id": "5",
+      "name": "DST5-Neutral-DST",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "29"
+         },
+         {
+          "id": "6",
+          "type": "29"
+         },
+         {
+          "id": "7",
+          "type": "5"
+         },
+         {
+          "id": "8",
+          "type": "2"
+         },
+         {
+          "id": "9",
+          "type": "2"
+         },
+         {
+          "id": "10",
+          "type": "2"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "12"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "8"
+         },
+         {
+          "id": "2",
+          "type": "2"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "29"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "2"
+         },
+         {
+          "id": "11",
+          "type": "5"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 180.0,
+          "id": "1",
+          "type": "12"
+         }
+        ]
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "8"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 90.0,
+          "id": "1",
+          "type": "10"
+         }
+        ]
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "29"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 90.0,
+          "id": "1",
+          "type": "10"
+         }
+        ]
+       }
+      }
+     }
+    }
+   },
+   "2": {
+    "color1": "brown",
+    "color2": "black",
+    "droneDesigns": {
+     "1": {
+      "hullId": "107",
+      "id": "1",
+      "name": "LPD1-LPD3-LPD1",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "27"
+         },
+         {
+          "id": "2",
+          "type": "27"
+         },
+         {
+          "id": "3",
+          "type": "27"
+         },
+         {
+          "id": "4",
+          "type": "27"
+         },
+         {
+          "id": "5",
+          "type": "9"
+         },
+         {
+          "id": "6",
+          "type": "9"
+         },
+         {
+          "id": "7",
+          "type": "9"
+         },
+         {
+          "id": "8",
+          "type": "9"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "11",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "12",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "2": {
+      "hullId": "104",
+      "id": "2",
+      "name": "LFD2-LFD2-LFD1",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "26"
+         },
+         {
+          "id": "2",
+          "type": "26"
+         },
+         {
+          "id": "3",
+          "type": "26"
+         },
+         {
+          "id": "4",
+          "type": "8"
+         },
+         {
+          "id": "5",
+          "type": "8"
+         },
+         {
+          "id": "6",
+          "type": "8"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "3": {
+      "hullId": "101",
+      "id": "3",
+      "name": "LND3-LND1-LND1",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "25"
+         },
+         {
+          "id": "2",
+          "type": "25"
+         },
+         {
+          "id": "3",
+          "type": "7"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "4": {
+      "hullId": "101",
+      "id": "4",
+      "name": "LND4-Neutral-LND",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "7"
+         },
+         {
+          "id": "3",
+          "type": "25"
+         },
+         {
+          "id": "4",
+          "type": "25"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "5": {
+      "hullId": "104",
+      "id": "5",
+      "name": "LFD5-Neutral-LFD",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "26"
+         },
+         {
+          "id": "2",
+          "type": "8"
+         },
+         {
+          "id": "3",
+          "type": "8"
+         },
+         {
+          "id": "4",
+          "type": "8"
+         },
+         {
+          "id": "5",
+          "type": "26"
+         },
+         {
+          "id": "6",
+          "type": "26"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     },
+     "6": {
+      "hullId": "107",
+      "id": "6",
+      "name": "LPD6-Neutral-LPD",
+      "quads": {
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "9"
+         },
+         {
+          "id": "2",
+          "type": "9"
+         },
+         {
+          "id": "3",
+          "type": "9"
+         },
+         {
+          "id": "4",
+          "type": "9"
+         },
+         {
+          "id": "5",
+          "type": "27"
+         },
+         {
+          "id": "6",
+          "type": "27"
+         },
+         {
+          "id": "7",
+          "type": "27"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "10",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "11",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "12",
+          "type": "64",
+          "weaponId": "1"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "1"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "id": "2",
+    "name": "Brown Empire",
+    "shipDesigns": {
+     "13": {
+      "hullId": "4",
+      "id": "13",
+      "name": "HCO13-Neutral-HCO",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "25"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "24"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "4"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "45"
+         },
+         {
+          "id": "8",
+          "type": "25"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "4"
+         }
+        ],
+        "weapons": []
+       }
+      }
+     },
+     "16": {
+      "hullId": "4",
+      "id": "16",
+      "name": "HCO16-Neutral-HCO",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "8",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "9",
+          "type": "27"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 270.0,
+          "id": "1",
+          "type": "32"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "7"
+         },
+         {
+          "id": "2",
+          "type": "1"
+         },
+         {
+          "id": "3",
+          "type": "6"
+         },
+         {
+          "id": "4",
+          "type": "7"
+         },
+         {
+          "id": "5",
+          "type": "1"
+         },
+         {
+          "id": "6",
+          "type": "1"
+         },
+         {
+          "id": "7",
+          "type": "53"
+         },
+         {
+          "id": "8",
+          "type": "27"
+         },
+         {
+          "id": "9",
+          "type": "7"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         }
+        ],
+        "weapons": []
+       }
+      }
+     },
+     "17": {
+      "hullId": "7",
+      "id": "17",
+      "name": "DST17-Neutral-DST",
+      "quads": {
+       "aft": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "29"
+         },
+         {
+          "id": "6",
+          "type": "29"
+         },
+         {
+          "id": "7",
+          "type": "5"
+         },
+         {
+          "id": "8",
+          "type": "2"
+         },
+         {
+          "id": "9",
+          "type": "2"
+         },
+         {
+          "id": "10",
+          "type": "2"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 0.0,
+          "id": "1",
+          "type": "12"
+         }
+        ]
+       },
+       "fore": {
+        "components": [
+         {
+          "id": "1",
+          "type": "8"
+         },
+         {
+          "id": "2",
+          "type": "2"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "29"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "2"
+         },
+         {
+          "id": "11",
+          "type": "5"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 180.0,
+          "id": "1",
+          "type": "12"
+         }
+        ]
+       },
+       "port": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "8"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 90.0,
+          "id": "1",
+          "type": "10"
+         }
+        ]
+       },
+       "star": {
+        "components": [
+         {
+          "id": "1",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "2",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "3",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "4",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "5",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "6",
+          "type": "64",
+          "weaponId": "1"
+         },
+         {
+          "id": "7",
+          "type": "29"
+         },
+         {
+          "id": "8",
+          "type": "8"
+         },
+         {
+          "id": "9",
+          "type": "8"
+         },
+         {
+          "id": "10",
+          "type": "6"
+         },
+         {
+          "id": "11",
+          "type": "2"
+         },
+         {
+          "id": "12",
+          "type": "2"
+         },
+         {
+          "id": "13",
+          "type": "2"
+         },
+         {
+          "id": "14",
+          "type": "26"
+         },
+         {
+          "id": "15",
+          "type": "26"
+         },
+         {
+          "id": "16",
+          "type": "26"
+         }
+        ],
+        "weapons": [
+         {
+          "facing": 90.0,
+          "id": "1",
+          "type": "10"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "id": "skirmish",
+  "round": 6,
+  "seed": 17,
+  "ships": {
+   "223": {
+    "captainId": "223",
+    "currentISP": 1000.0,
+    "designId": "4",
+    "empireId": "1",
+    "facing": 245.554,
+    "fromSystem": "13",
+    "id": "223",
+    "isTransport": false,
+    "name": "HCO4-Neutral-HCO-223",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 66.461,
+    "y": 6.303
+   },
+   "224": {
+    "captainId": "224",
+    "currentISP": 1000.0,
+    "designId": "4",
+    "empireId": "1",
+    "facing": 271.003,
+    "fromSystem": "13",
+    "id": "224",
+    "isTransport": false,
+    "name": "HCO4-Neutral-HCO-224",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 72.03,
+    "y": 20.561
+   },
+   "225": {
+    "captainId": "225",
+    "currentISP": 1000.0,
+    "designId": "4",
+    "empireId": "1",
+    "facing": 253.845,
+    "fromSystem": "13",
+    "id": "225",
+    "isTransport": false,
+    "name": "HCO4-Neutral-HCO-225",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 65.439,
+    "y": 18.578
+   },
+   "226": {
+    "captainId": "226",
+    "currentISP": 1000.0,
+    "designId": "4",
+    "empireId": "1",
+    "facing": 257.211,
+    "fromSystem": "13",
+    "id": "226",
+    "isTransport": false,
+    "name": "HCO4-Neutral-HCO-226",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 89.184,
+    "y": 13.276
+   },
+   "227": {
+    "captainId": "227",
+    "currentISP": 1000.0,
+    "designId": "1",
+    "empireId": "1",
+    "facing": 273.652,
+    "fromSystem": "13",
+    "id": "227",
+    "isTransport": false,
+    "name": "HCO1-Neutral-HCO-227",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 90.19,
+    "y": 25.271
+   },
+   "228": {
+    "captainId": "228",
+    "currentISP": 1000.0,
+    "designId": "1",
+    "empireId": "1",
+    "facing": 269.37,
+    "fromSystem": "13",
+    "id": "228",
+    "isTransport": false,
+    "name": "HCO1-Neutral-HCO-228",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 83.624,
+    "y": 31.856
+   },
+   "229": {
+    "captainId": "229",
+    "currentISP": 4000.0,
+    "designId": "5",
+    "empireId": "1",
+    "facing": 278.738,
+    "fromSystem": "13",
+    "id": "229",
+    "isTransport": false,
+    "name": "DST5-Neutral-DST-229",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 82.558,
+    "y": 23.414
+   },
+   "230": {
+    "captainId": "230",
+    "currentISP": 4000.0,
+    "designId": "5",
+    "empireId": "1",
+    "facing": 246.811,
+    "fromSystem": "13",
+    "id": "230",
+    "isTransport": false,
+    "name": "DST5-Neutral-DST-230",
+    "targets": [
+     "231",
+     "232",
+     "233",
+     "234",
+     "235",
+     "236",
+     "237",
+     "238"
+    ],
+    "x": 86.102,
+    "y": 18.39
+   },
+   "231": {
+    "captainId": "231",
+    "currentISP": 1000.0,
+    "designId": "16",
+    "empireId": "2",
+    "facing": 97.946,
+    "fromSystem": "13",
+    "id": "231",
+    "isTransport": false,
+    "name": "HCO16-Neutral-HCO-231",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -66.166,
+    "y": -18.55
+   },
+   "232": {
+    "captainId": "232",
+    "currentISP": 1000.0,
+    "designId": "16",
+    "empireId": "2",
+    "facing": 63.214,
+    "fromSystem": "13",
+    "id": "232",
+    "isTransport": false,
+    "name": "HCO16-Neutral-HCO-232",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -73.84,
+    "y": -2.467
+   },
+   "233": {
+    "captainId": "233",
+    "currentISP": 1000.0,
+    "designId": "16",
+    "empireId": "2",
+    "facing": 99.527,
+    "fromSystem": "13",
+    "id": "233",
+    "isTransport": false,
+    "name": "HCO16-Neutral-HCO-233",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -81.427,
+    "y": 7.778
+   },
+   "234": {
+    "captainId": "234",
+    "currentISP": 1000.0,
+    "designId": "16",
+    "empireId": "2",
+    "facing": 95.859,
+    "fromSystem": "13",
+    "id": "234",
+    "isTransport": false,
+    "name": "HCO16-Neutral-HCO-234",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -70.609,
+    "y": -14.634
+   },
+   "235": {
+    "captainId": "235",
+    "currentISP": 1000.0,
+    "designId": "13",
+    "empireId": "2",
+    "facing": 99.443,
+    "fromSystem": "13",
+    "id": "235",
+    "isTransport": false,
+    "name": "HCO13-Neutral-HCO-235",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -80.178,
+    "y": -7.098
+   },
+   "236": {
+    "captainId": "236",
+    "currentISP": 1000.0,
+    "designId": "13",
+    "empireId": "2",
+    "facing": 66.327,
+    "fromSystem": "13",
+    "id": "236",
+    "isTransport": false,
+    "name": "HCO13-Neutral-HCO-236",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -84.442,
+    "y": -8.399
+   },
+   "237": {
+    "captainId": "237",
+    "currentISP": 4000.0,
+    "designId": "17",
+    "empireId": "2",
+    "facing": 73.902,
+    "fromSystem": "13",
+    "id": "237",
+    "isTransport": false,
+    "name": "DST17-Neutral-DST-237",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -60.04,
+    "y": -11.186
+   },
+   "238": {
+    "captainId": "238",
+    "currentISP": 4000.0,
+    "designId": "17",
+    "empireId": "2",
+    "facing": 84.281,
+    "fromSystem": "13",
+    "id": "238",
+    "isTransport": false,
+    "name": "DST17-Neutral-DST-238",
+    "targets": [
+     "223",
+     "224",
+     "225",
+     "226",
+     "227",
+     "228",
+     "229",
+     "230"
+    ],
+    "x": -63.819,
+    "y": -9.543
+   }
+  },
+  "systemId": "13",
+  "systemName": "Ubi",
+  "systemOwner": "1"
+ },
+ "options": {
+  "hashInterval": 0,
+  "keyframeInterval": 0,
+  "maxTicks": 7500,
+  "record": true
+ },
+ "protocol": 1,
+ "rulesVersion": "6f2e7d45571d504d"
+}

@@ -177,7 +177,7 @@ def build_request(battle, rules_version_name, options=None):
         'options': merged,
         'battle': {
             'id': battle.id, 'round': battle.round, 'systemId': battle.systemID,
-            'systemName': battle.systemName, 'seed': seed_to_int(battle.seed),
+            'systemName': battle.systemName, 'systemOwner': str(battle.empireID), 'seed': seed_to_int(battle.seed),
             'empires': empires, 'ships': ships, 'captains': captains,
         },
     }

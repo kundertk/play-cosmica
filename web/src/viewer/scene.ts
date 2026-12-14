@@ -17,6 +17,7 @@ import { empireColor, spriteIndex } from './palette';
 import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
 import type { BattleSource, ComponentLoss } from './source';
 import { Wrecks } from './wreck';
+import { WarpIntro, introTicks } from './intro';
 
 export type CameraMode = 'free' | 'top' | 'follow';
 
@@ -59,6 +60,10 @@ export class BattleScene {
   /** Where each hole sits on its ship's picture (u, v), by `ship:weapon` or `ship:hit-n`. */
   private readonly holeSpots = new Map<string, [number, number]>();
   private readonly wrecks: Wrecks;
+  private readonly intro: WarpIntro;
+  /** The opening view (from frameShips), which the intro pulls back from. */
+  private readonly framed = { position: new THREE.Vector3(), target: new THREE.Vector3() };
+  private inIntro = false;
   private readonly ships = new Map<number, ShipVisual>();
   private readonly missiles = new Map<number, THREE.Mesh>();
   private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
@@ -121,6 +126,8 @@ export class BattleScene {
         sideColor: this.empireHex[empire] ?? '#888888',
       };
     }, (ship, loss) => this.holeAt(ship, loss));
+    this.intro = new WarpIntro(source);
+    this.effects.arrivals = [...this.intro.arrivals.values()].map((a) => ({ ship: a.ship, t: a.t, x: a.x, y: a.y, h: this.motion.height(a.ship, 0) }));
     this.effects.holeSpot = (ship, loss) => {
       const [u, v] = this.holeAt(ship, loss);
       return [u, v, this.geometries.surfaceAt(this.source.recording.ships[ship]!.hull, u, v)];
@@ -272,6 +279,21 @@ export class BattleScene {
 
   // ------------------------------------------------------------------------------------------------ controls
 
+  /** During the intro the camera starts pulled back and closes in on the opening view (unless the user took over). */
+  private introCamera(tick: number): void {
+    const intro = tick < 0 && this.mode === 'free' && !this.userMovedCamera;
+    if (intro) {
+      const k = Math.min(1, -tick / introTicks(1 / this.source.recording.tickSeconds));
+      const e = k * k * (3 - 2 * k);
+      this.controls.target.copy(this.framed.target);
+      this.camera.position.copy(this.framed.target).addScaledVector(this.framed.position.clone().sub(this.framed.target), 1 + 0.7 * e);
+    } else if (this.inIntro && !this.userMovedCamera && this.mode === 'free') {
+      this.controls.target.copy(this.framed.target);
+      this.camera.position.copy(this.framed.position);
+    }
+    this.inIntro = intro;
+  }
+
   private holeAt(ship: number, loss: ComponentLoss): [number, number] {
     const key = `${ship}:${loss.weapon ?? `hit-${loss.hit.n}`}`;
     let spot = this.holeSpots.get(key);
@@ -307,6 +329,8 @@ export class BattleScene {
     this.controls.target.set(cx, 0, -cy);
     this.camera.position.set(cx, distance * 0.72, -cy + distance * 0.62);
     this.camera.lookAt(this.controls.target);
+    this.framed.position.copy(this.camera.position);
+    this.framed.target.copy(this.controls.target);
   }
 
   /**
@@ -400,11 +424,30 @@ export class BattleScene {
     for (let i = 0; i < rec.ships.length; i++) {
       const pose = this.source.shipPose(i, tick);
       const visual = pose === null ? this.ships.get(i) : this.visualFor(i);
+      if (tick < 0) {
+        // the warp-in before the battle
+        const warp = this.intro.pose(i, tick);
+        if (visual === undefined && warp === null) continue;
+        const v = visual ?? this.visualFor(i);
+        if (warp === null) {
+          v.group.visible = false;
+          continue;
+        }
+        const empire = this.source.empireOf(i, 0);
+        v.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
+        const attitude = this.motion.attitude(i, 0);
+        v.setPose(warp.x, warp.y, warp.facing, attitude.height, 0, 0);
+        v.setWarp(warp.stretch, warp.glow);
+        v.setDamage(this.source.hullDamage(i, 0), this.geometries, (loss) => this.holeAt(i, loss));
+        v.group.visible = true;
+        continue;
+      }
       if (visual === undefined) continue;
       if (pose === null || !pose.present) {
         visual.group.visible = false;
         continue;
       }
+      visual.setWarp(1, 0);
       const empire = this.source.empireOf(i, shown);
       visual.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
       const attitude = this.motion.attitude(i, tick);
@@ -415,6 +458,7 @@ export class BattleScene {
     }
 
     this.wrecks.update(tick);
+    this.introCamera(tick);
 
     // missiles
     const live = new Set<number>();

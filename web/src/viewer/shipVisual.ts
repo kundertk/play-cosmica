@@ -341,6 +341,18 @@ export class ShipVisual {
     fillDamage(this.damage, damage, this.hull, geometries, holeAt);
   }
 
+  private warp = 0;
+  private readonly warpColor = new THREE.Color(0.55, 0.75, 1);
+
+  /** Draw the ship stretched along its heading and glowing blue-white (the warp-in, see intro.ts); 1 and 0 for normal. */
+  setWarp(stretch: number, glow: number): void {
+    const key = stretch * 1000 + glow;
+    if (key === this.warp) return;
+    this.warp = key;
+    this.mesh.scale.set(this.span / (1 + (stretch - 1) * 0.06), this.span, this.span * stretch);
+    for (const m of [this.top, this.bottom]) m.emissive.copy(this.warpColor).multiplyScalar(glow);
+  }
+
   setShine(shine: number): void {
     const f = finish(shine);
     for (const m of [this.top, this.bottom]) Object.assign(m, f);

@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Playback, SPEEDS } from '@/viewer/playback';
+import { introTicks } from '@/viewer/intro';
 import { BattleView } from '@/viewer/BattleView';
 import { IS_HANDHELD } from '@/viewer/scene';
 import { DEFAULT_SHINE } from '@/viewer/shipVisual';
@@ -39,10 +40,12 @@ function Centered({ children }: { children: React.ReactNode }) {
 const SHOW = ['names', 'targetLines', 'numbers', 'smoke', 'depth', 'lights', 'glow', 'shields'] as const;
 
 const formatTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+/** Before the battle (the warp-in) the clock counts down: T-2.5 … T-0.1. */
+const formatClock = (seconds: number): string => (seconds < 0 ? `T-${(Math.ceil(-seconds * 10) / 10).toFixed(1)}` : formatTime(seconds));
 
 export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   const { source } = battle;
-  const playback = useMemo(() => new Playback(source.ticks, source.ticksPerSecond), [source]);
+  const playback = useMemo(() => new Playback(source.ticks, source.ticksPerSecond, -introTicks(source.ticksPerSecond)), [source]);
   const view = usePlayback(playback);
   // for the browser tests and screenshots (development builds only)
   const [scene, setScene] = useState<BattleScene | null>(null);
@@ -119,7 +122,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           </Button>
           <Slider
             className="flex-1"
-            min={0}
+            min={playback.firstTick}
             max={source.ticks}
             step={1}
             value={[Math.round(view.tick)]}
@@ -127,7 +130,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
             aria-label="Position in the battle"
           />
           <span className="w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-            {formatTime(seconds)} / {formatTime(total)}
+            {formatClock(seconds)} / {formatTime(total)}
           </span>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">

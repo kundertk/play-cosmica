@@ -6,6 +6,7 @@ import { compareRecordings } from '../src/viewer/compare';
 import { Playback } from '../src/viewer/playback';
 import { BattleSource, lerpAngle } from '../src/viewer/source';
 import { spriteIndex } from '../src/viewer/palette';
+import { WarpIntro, introTicks } from '../src/viewer/intro';
 
 const demo = (name: string): Recording => JSON.parse(gunzipSync(readFileSync(new URL(`../public/demos/${name}.recording.json.gz`, import.meta.url))).toString('utf8'));
 
@@ -210,5 +211,55 @@ describe('ships do not rock', async () => {
     }
     expect((rollStep * 180) / Math.PI).toBeLessThan(2);
     expect(heightStep).toBeLessThan(0.25);
+  });
+});
+
+describe('warp-in intro', () => {
+  it('starts the clock before the battle and replays from there', () => {
+    const p = new Playback(100, 50, -125);
+    expect(p.tick).toBe(-125);
+    p.seek(-500);
+    expect(p.tick).toBe(-125);
+    p.seek(100);
+    p.play();
+    expect(p.tick).toBe(-125);
+  });
+  it('brings every starting ship in before tick 0, streaking in and ending in place', () => {
+    const source = new BattleSource(demo('line-battle'));
+    const intro = new WarpIntro(source);
+    const first = -introTicks(source.ticksPerSecond);
+    const starters = source.recording.ships.map((_, i) => i).filter((i) => source.reader.shipAt(i, 0)?.present === true);
+    expect([...intro.arrivals.keys(), ...intro.home].sort((a, b) => a - b)).toEqual(starters);
+    for (const a of intro.arrivals.values()) {
+      expect(a.t).toBeGreaterThan(first);
+      expect(a.t).toBeLessThan(0);
+      expect(intro.pose(a.ship, first)).toBeNull(); // still in hyperspace at the start
+      const coming = intro.pose(a.ship, a.t - 10)!;
+      expect(coming.stretch).toBeGreaterThan(1);
+      const p = source.reader.shipAt(a.ship, 0)!;
+      const there = intro.pose(a.ship, a.t)!;
+      expect(there.stretch).toBe(1);
+      expect([there.x, there.y]).toEqual([p.x, p.y]);
+      expect(intro.pose(a.ship, -1)!.x).toBe(p.x);
+    }
+  });
+  it('leaves the ships of the system owner in place: they are at home', () => {
+    const recording = demo('line-battle');
+    const owner = recording.empires[1]!.id;
+    const source = new BattleSource({ ...recording, systemOwner: owner });
+    const intro = new WarpIntro(source);
+    expect(intro.home.size).toBeGreaterThan(0);
+    for (const ship of intro.home) {
+      expect(recording.empires[source.empireOf(ship, 0)]!.id).toBe(owner);
+      expect(intro.arrivals.has(ship)).toBe(false);
+      expect(intro.pose(ship, -introTicks(source.ticksPerSecond))!.stretch).toBe(1);
+    }
+    expect(intro.arrivals.size).toBeGreaterThan(0);
+    expect(new WarpIntro(new BattleSource({ ...recording, systemOwner: '0' })).home.size).toBe(0);
+  });
+  it('is the same every time for a battle', () => {
+    const a = new WarpIntro(new BattleSource(demo('armada')));
+    const b = new WarpIntro(new BattleSource(demo('armada')));
+    expect([...a.arrivals.values()].map((x) => x.t)).toEqual([...b.arrivals.values()].map((x) => x.t));
   });
 });

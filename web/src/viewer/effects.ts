@@ -156,6 +156,8 @@ export class Effects {
    * Where a hull hit's mark sits on a ship: u, v on its picture (v up) and the height of the hull there, as a share of the
    * ship's span (set by the scene, which knows the hull shapes).
    */
+  /** Ships dropping out of warp before the battle (set by the scene, see intro.ts): a flash and a ring where each arrives. */
+  arrivals: { ship: number; t: number; x: number; y: number; h: number }[] = [];
   /** Where a knocked-out component's hole sits on a ship, as hullSpot (set by the scene). */
   holeSpot: (ship: number, loss: ComponentLoss) => [number, number, number] = (_ship, loss) => [...QUAD_UV[loss.quad], 0.14];
   hullSpot: (ship: number, hit: HullHit) => [number, number, number] = (_ship, hit) => [...QUAD_UV[hit.quad], 0.14];
@@ -228,6 +230,7 @@ export class Effects {
       from = Math.max(-1, now - REPLAY_WINDOW);
       this.lastSpawnTick = now;
     }
+    for (const a of this.arrivals) if (a.t > from && a.t <= now) this.arrive(a);
     for (const e of this.source.events(from, now)) this.spawn(e);
     this.lastEventTick = now;
     this.emitContinuous(now);
@@ -356,6 +359,14 @@ export class Effects {
       default:
         break;
     }
+  }
+
+  /** A ship drops out of warp: a blue-white flash that lights its neighbors, a quick ring and a puff of sparks. */
+  private arrive(a: { ship: number; t: number; x: number; y: number; h: number }): void {
+    const span = this.spanOf(a.ship);
+    this.flash(a.x, a.y, a.h, a.t, 22, '#bfe0ff', 500 * (span / 4) ** 2, 20 + span * 5);
+    this.spark.add({ tick: a.t, life: 12, position: [a.x, 1 + a.h, -a.y], velocity: [0, 0, 0], size: [span * 1.6, span * 0.4], color: '#dff0ff', alpha: 0.8 });
+    this.ring(a.x, a.y, a.h, span * 1.4, '#9fd0ff', a.t, 20);
   }
 
   // ------------------------------------------------------------------------------------------------ builders

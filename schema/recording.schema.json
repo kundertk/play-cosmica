@@ -13,6 +13,7 @@
     "protocol": {"type": "integer"},
     "rulesVersion": {"type": "string", "description": "Rules file the battle was fought under; the viewer also needs it to re-simulate."},
     "battleId": {"type": "string"},
+    "systemOwner": {"type": "string", "description": "The battle request's systemOwner, when it had one."},
     "seed": {"type": "integer"},
     "tickSeconds": {"type": "number", "exclusiveMinimum": 0, "description": "Game seconds per tick."},
     "positionScale": {"type": "integer", "minimum": 1, "description": "Stored positions are world units times this."},

@@ -229,6 +229,10 @@ round: number
 systemId: string
 systemName: string
 /**
+ * Id of the empire that owns the system, or "0" for none. Only for show: its ships are at home (the viewer does not warp them in).
+ */
+systemOwner?: string
+/**
  * Seed of the engine's random number generator.
  */
 seed: number
@@ -466,6 +470,10 @@ protocol: number
  */
 rulesVersion: string
 battleId: string
+/**
+ * The battle request's systemOwner, when it had one.
+ */
+systemOwner?: string
 seed: number
 /**
  * Game seconds per tick.

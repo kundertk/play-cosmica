@@ -29,6 +29,7 @@
         "round": {"type": "integer", "minimum": 0},
         "systemId": {"type": "string"},
         "systemName": {"type": "string"},
+        "systemOwner": {"type": "string", "description": "Id of the empire that owns the system, or \"0\" for none. Only for show: its ships are at home (the viewer does not warp them in)."},
         "seed": {"type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Seed of the engine's random number generator."},
         "empires": {"type": "object", "additionalProperties": {"$ref": "#/$defs/empire"}},
         "ships": {"type": "object", "additionalProperties": {"$ref": "#/$defs/ship"}},

@@ -505,6 +505,10 @@ export const battleRequestSchema = {
         "systemName": {
           "type": "string"
         },
+        "systemOwner": {
+          "type": "string",
+          "description": "Id of the empire that owns the system, or \"0\" for none. Only for show: its ships are at home (the viewer does not warp them in)."
+        },
         "seed": {
           "type": "integer",
           "minimum": 0,
@@ -1038,6 +1042,10 @@ export const recordingSchema = {
     },
     "battleId": {
       "type": "string"
+    },
+    "systemOwner": {
+      "type": "string",
+      "description": "The battle request's systemOwner, when it had one."
     },
     "seed": {
       "type": "integer"

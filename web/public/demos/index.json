@@ -53,6 +53,33 @@
    "request": "armada.request.json",
    "recording": "armada.recording.json.gz",
    "rulesVersion": "6f2e7d45571d504d"
+  },
+  {
+   "id": "skirmish",
+   "title": "Skirmish",
+   "description": "The line battle ships as they would meet in the game: two loose fleets closing from far apart.",
+   "ships": 16,
+   "request": "skirmish.request.json",
+   "recording": "skirmish.recording.json.gz",
+   "rulesVersion": "6f2e7d45571d504d"
+  },
+  {
+   "id": "fleet-action",
+   "title": "Fleet action",
+   "description": "The armada as two fleets that arrive far apart and scattered, then close in.",
+   "ships": 60,
+   "request": "fleet-action.request.json",
+   "recording": "fleet-action.recording.json.gz",
+   "rulesVersion": "6f2e7d45571d504d"
+  },
+  {
+   "id": "stress",
+   "title": "Stress test",
+   "description": "Two hundred and fifty ships a side (for checking speed on big battles).",
+   "ships": 500,
+   "request": "stress.request.json",
+   "recording": "stress.recording.json.gz",
+   "rulesVersion": "6f2e7d45571d504d"
   }
  ]
 }
