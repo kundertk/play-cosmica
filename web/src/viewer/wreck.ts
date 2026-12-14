@@ -11,7 +11,7 @@ import {
 
 export const MAX_PIECES = 6;
 /** Seconds a wreck lasts (it burns away over all of it, slowly at first) and how long its cracks glow. */
-const LIFE = 5;
+const LIFE = 10;
 const CRACK_GLOW = 1.2;
 
 interface PieceUniforms {
