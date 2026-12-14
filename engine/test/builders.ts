@@ -26,7 +26,7 @@ export function makeRules(): Rules {
         [['Rookie', 0], ['Cadet', 5], ['Ensign', 10], ['Lieutenant', 15], ['Captain', 20], ['Commander', 25], ['Admiral', 30], ['Legendary', 40]]
           .map(([name, lock], i) => [name, { targetLock: lock, retarget: 10, toHit: 50 + i * 5, kWtoSPfactor: 0.3 + i * 0.1, missileSpeed: 1, droneDodge: 20 + i * 5 }]),
       ),
-      targetPreference: {}, missileHitDroneMultiplier: 3, alternateTargetRadius: 4, battleWorldWidth: 200, battleWorldHeight: 200,
+      targetPreference: {}, missileHitDroneMultiplier: 3, droneAccel: 5, droneRotation: 60, alternateTargetRadius: 4, battleWorldWidth: 200, battleWorldHeight: 200,
       diplomacy: {}, weaponComponent: '64',
       hardPoints: { TST: hardPoints, ASH: hardPoints },
       droneHardPoints: { 'fore-1': [0, 0], 'fore-2': [90, 5], 'fore-3': [180, 5], 'fore-4': [270, 5] },

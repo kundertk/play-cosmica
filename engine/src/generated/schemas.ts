@@ -50,7 +50,9 @@ export const rulesSchema = {
         "battleWorldWidth",
         "battleWorldHeight",
         "missileHitDroneMultiplier",
-        "targetPreference"
+        "targetPreference",
+        "droneAccel",
+        "droneRotation"
       ],
       "properties": {
         "intervalValue": {
@@ -141,6 +143,14 @@ export const rulesSchema = {
         "battleWorldHeight": {
           "type": "number",
           "description": "The same for y."
+        },
+        "droneAccel": {
+          "type": "number",
+          "description": "Speed of every drone (drones have no engines of their own)."
+        },
+        "droneRotation": {
+          "type": "number",
+          "description": "Turn rate of every drone, degrees per second."
         },
         "missileHitDroneMultiplier": {
           "type": "number",

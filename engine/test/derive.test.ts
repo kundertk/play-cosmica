@@ -187,6 +187,29 @@ describe('components hurt in this battle', () => {
   });
 });
 
+describe('drones', () => {
+  // DroneDesign.getAccel and getRotation return globals.droneAccel and droneRotation whatever the drone carries.
+  it('move at the fixed drone speed and turn rate from the rules, not from thrust and mass', () => {
+    const r = makeRules();
+    const design = makeDesign({ fore: { components: ['3'], weapons: ['1'] } }, '1');
+    const s = deriveShipStats({ ship: { currentISP: 100, isTransport: false }, design, rules: r, experience: 0, drone: true });
+    expect(s.thrust).toBe(0);
+    expect(s.accel).toBe(r.constants.droneAccel);
+    expect(s.rotation).toBe(r.constants.droneRotation);
+  });
+  it('real drone designs from the fixtures get the real constants', () => {
+    const real = fixture<Rules>('rules.json');
+    const request = fixture<BattleRequest>('even-2v2.request.json');
+    const drones = Object.values(request.battle.empires).flatMap((e) => Object.values(e.droneDesigns));
+    expect(drones.length).toBeGreaterThan(0);
+    for (const design of drones) {
+      const s = deriveShipStats({ ship: { currentISP: 100, isTransport: false }, design, rules: real, experience: 0, drone: true });
+      expect(s.accel, design.name).toBe(5);
+      expect(s.rotation, design.name).toBe(60);
+    }
+  });
+});
+
 describe('acceleration and turn rate', () => {
   it('acceleration is thrust over mass times 1000, capped at the maximum and rounded to 2 places', () => {
     expect(accelerationFor(0.0101, 3, rules)).toBe(3.37);

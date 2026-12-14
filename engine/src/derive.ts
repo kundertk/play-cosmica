@@ -255,8 +255,9 @@ export function deriveShipStats(input: DeriveInput): ShipStats {
 
   return {
     rank, rankId, mass, thrust,
-    rotation: rotationRateFor(rotation, mass, rules),
-    accel: accelerationFor(thrust, mass, rules),
+    // a drone's speed and turn rate are fixed by the rules, whatever it carries (DroneDesign.getAccel and getRotation)
+    rotation: drone ? rules.constants.droneRotation : rotationRateFor(rotation, mass, rules),
+    accel: drone ? rules.constants.droneAccel : accelerationFor(thrust, mass, rules),
     maxBattery, power, radar, jamming, repair, maxAssault, assaultStrength,
     strength: ((ispRatio * shipComponents) / designComponents) * 100,
     isAssault, radius, externalRadius,

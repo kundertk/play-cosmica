@@ -16,7 +16,7 @@ export function DemoList() {
       <h1 className="text-xl font-semibold">Cosmica battles</h1>
       <p className="text-sm text-muted-foreground">Demo battles fought by the battle engine with the game's real ship designs. Pick one to watch.</p>
       {error !== null && <p className="text-sm text-red-400">Could not load the list: {error}</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2" data-testid="demos">
         {demos?.map((d) => (
           <Link key={d.id} to={`/battle/${d.id}`}>
             <Card className="h-full transition-colors hover:bg-muted/50">
@@ -28,6 +28,14 @@ export function DemoList() {
                 <CardDescription>{d.description}</CardDescription>
               </CardHeader>
             </Card>
+          </Link>
+        ))}
+      </div>
+      <h2 className="pt-4 text-sm font-medium text-muted-foreground">Development</h2>
+      <div className="flex flex-wrap gap-2 text-xs">
+        {demos?.map((d) => (
+          <Link key={d.id} to={`/dev/compare/${d.id}`} className="rounded border border-border px-2 py-1 hover:bg-muted">
+            compare {d.id}
           </Link>
         ))}
       </div>

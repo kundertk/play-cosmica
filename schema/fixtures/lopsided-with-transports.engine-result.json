@@ -21,7 +21,7 @@
   }
  },
  "endedBy": "allEmpiresDone",
- "engineVersion": 1,
+ "engineVersion": 2,
  "finalHash": "6036b49b0a91f397738c14fddf1ac64e",
  "log": [
   "SHIP BATTLE 1 SUMMARY: Round:6, On: Ubi, Seed:1288490188",

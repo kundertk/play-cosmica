@@ -39,7 +39,7 @@
   {
    "id": "boarding",
    "title": "Boarding",
-   "description": "Assault ships try to board and take enemy cruisers, under cover of escorts.",
+   "description": "Assault ships board and take enemy cruisers while their escorts keep the defenders busy.",
    "ships": 11,
    "request": "boarding.request.json",
    "recording": "boarding.recording.json.gz",

@@ -82,6 +82,14 @@ battleWorldWidth: number
  */
 battleWorldHeight: number
 /**
+ * Speed of every drone (drones have no engines of their own).
+ */
+droneAccel: number
+/**
+ * Turn rate of every drone, degrees per second.
+ */
+droneRotation: number
+/**
  * A missile that hits a drone does this many times its damage.
  */
 missileHitDroneMultiplier: number

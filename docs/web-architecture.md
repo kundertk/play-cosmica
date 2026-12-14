@@ -277,7 +277,7 @@ Phase 0, housekeeping
 - The open rule questions in `AGENTS.md` are not decided now. They are tuned after the simulator pilot exists, using it to see the effect (decision of the owner).
 - Engine: position frame recorder, engine version, state version.
 
-Phase 1, battle viewer pilot (no server)
+Phase 1, battle viewer pilot (no server): **built, see "Phase 1 as built" below.**
 - `web/` workspace with Vite, React, Tailwind, shadcn/ui.
 - Canned demo battles (duel, fleet, missiles against anti-missile guns, drones, boarding, one with 50 or more ships) as static JSON.
 - Viewer with the frame source interface, recording writer and reader, `EngineSource` in a Web Worker.
@@ -336,3 +336,26 @@ Risks
 | `Data/*.map`, CSV data | Maps and rules data |
 | `server/anwserver.py` | Reference for the order methods, then retired |
 | `docs/anw-era-notes.md` | The cherrypy prototype notes (reference only) |
+
+## 17. Phase 1 as built
+
+Where things are (all in `web/`, a third npm workspace):
+- `src/viewer/`: the 3D view and its data side. `source.ts` (`BattleSource`: a recording read by tick, with positions smoothed between ticks, boardings and changes of owner), `playback.ts` (the clock), `scene.ts` (Three.js scene: arena, ships, missiles, overlays, camera, tap to select), `shipVisual.ts` (extruded sprites), `effects.ts` (laser lines, damage text, shield flashes, explosions, smoke, missile trails, launch and takeover rings), `particles.ts` (a point particle pool whose particles are placed from their birth tick, so pausing and scrubbing look right), `palette.ts` (the old game's colors), `assets.ts`, `loader.ts`, `compare.ts`, `BattleView.tsx`.
+- `src/features/battles/`: the pages. `/` lists the demos, `/battle/<id>` is the replay page (panel on the side on desktop, in a bottom sheet on phones), `/dev/compare/<id>` is the development page with the recording next to a re-simulation in the browser.
+- `src/engine-worker/`: the engine in a Web Worker (re-simulation for the compare page).
+- `scripts/build-sprites.mjs`: makes `public/sprites/` from `Packages/anw/gui/media/<hull>b_<empire>.png` (256 px WebP copies and each hull's outline, traced with `d3-contour` and simplified with `simplify-js`). Runs on its own before `dev` and `build` when missing; not committed (4.7 MB, made from art in the repository).
+- `public/demos/`: six demo battles built from the game's real designs by `scripts/make_demos.sh` (Python makes the requests, the engine command makes the recordings): duel, line battle, missile storm, drone swarm, boarding, armada (60 ships, drones make it 76). Two fronts 70 units apart; at most 7,500 ticks (2.5 minutes).
+
+How to run: `scripts/node dev` starts Vite on port 5173 (open `http://<the Mac's LAN address>:5173` on the phone). `scripts/e2e test shots --project=desktop` (or `--project=phone`) writes screenshots of the busiest moment of every demo to `web/e2e/shots/`. `scripts/e2e test compare --project=desktop --project=firefox --project=webkit --project=iphone-webkit` checks that each browser engine re-simulates the demos exactly. `CLOSEUP=demo:ship:tick scripts/e2e test closeup` gives a close look at one ship.
+
+Decisions made while building (not discussed):
+- Ships are drawn 4 times their collision size (`VISUAL_SCALE`), as the old client did.
+- The camera starts tilted and framed on the fleets, and keeps them framed when the view changes size until the user moves it. One finger orbits, two fingers zoom and pan, a tap selects.
+- Boarding shows the two marine counts as numbers (the old star per two marines gets too long with large crews).
+- Laser lines last 20 ticks (0.4 s) so they can be seen; the old viewer's fade times are not known in ticks.
+- The ship panel shows shields and armor per quadrant, structure, strength, battery, marines and each weapon's charge, lock and ammunition, from the recording's status samples (every 0.5 s).
+- Effects use a small seeded random number generator, so a battle looks the same every time it is played.
+- Vite's dev server sends `.gz` files with `Content-Encoding: gzip`; the loader checks the first bytes and unpacks only when needed.
+
+Not done yet: sound (decided for later), drones overlap when launched together (they leave in the same direction; engine behavior, not the viewer), a scenario builder, glTF models, the real iPhone check (only emulated so far).
+

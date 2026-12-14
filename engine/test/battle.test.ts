@@ -145,6 +145,22 @@ describe('drones', () => {
     expect(battle.state.ships[1]!.targets).toContain(2);
     expect(Object.keys(battle.result().ships).sort()).toEqual(['1', '2']);
   });
+  it('a launched drone flies toward its target', () => {
+    const drone = makeDesign({ fore: { components: ['3'], weapons: ['1'] } }, '1');
+    const request = makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'], weapons: ['5'] } }, x: -40, facing: 90 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: 40, facing: 270 },
+    ], { drones: { d: { ...drone, id: 'd', name: 'Drone' } } });
+    request.battle.empires['1']!.shipDesigns['1']!.quads.fore!.weapons[0]!.droneDesignId = 'd';
+    const battle = new Battle(request, rules);
+    while (battle.state.ships.length < 3 && battle.step()) { /* until launched */ }
+    const d = battle.state.ships[2]!;
+    const start = { x: d.x, y: d.y };
+    expect(d.accel).toBe(rules.constants.droneAccel);
+    for (let i = 0; i < 200 && battle.step(); i++) { /* fly */ }
+    expect(Math.hypot(d.x - start.x, d.y - start.y)).toBeGreaterThan(3);
+    expect(d.x).toBeGreaterThan(start.x);              // toward the enemy on the right
+  });
 });
 
 // Rules inside the loop. These look at the state of a battle tick by tick, or call one step of the rules directly.
