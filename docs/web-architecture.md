@@ -352,6 +352,7 @@ Decisions made while building (not discussed):
 - Ships are drawn 4 times their collision size (`VISUAL_SCALE`), as the old client did.
 - The camera starts tilted and framed on the fleets, and keeps them framed when the view changes size until the user moves it. One finger orbits, two fingers zoom and pan, a tap selects.
 - Ships that come close ease apart in height (the bigger one down), and ships bank into turns and pitch a little with speed changes (`viewer/motion.ts`). Worked out from the tick alone, so pausing and scrubbing look the same; a destroyed ship's push fades over 50 ticks so its neighbors do not snap back. Beams, missiles, explosions, smoke, lines and labels follow the heights. The "Depth" switch turns it off.
+- Ships are drawn with a heading averaged over 8 ticks each side (`BattleSource.smoothFacing`), because the engine's aiming turns back and forth every tick and looked like shaking; banking is worked out from that smoothed heading.
 - Boarding shows the two marine counts as numbers (the old star per two marines gets too long with large crews).
 - Laser lines last 20 ticks (0.4 s) so they can be seen; the old viewer's fade times are not known in ticks.
 - The ship panel shows shields and armor per quadrant, structure, strength, battery, marines and each weapon's charge, lock and ammunition, from the recording's status samples (every 0.5 s).

@@ -261,7 +261,8 @@ export class BattleScene {
       const empire = this.source.empireOf(i, shown);
       visual.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
       const attitude = this.motion.attitude(i, tick);
-      visual.setPose(pose.x, pose.y, pose.facing, attitude.height, attitude.roll, attitude.pitch);
+      const facing = this.source.smoothFacing(i, tick) ?? pose.facing;
+      visual.setPose(pose.x, pose.y, facing, attitude.height, attitude.roll, attitude.pitch);
       visual.group.visible = true;
     }
 

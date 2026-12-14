@@ -16,7 +16,7 @@ const LIFT = 0.55;
 /** The most a ship rises or sinks, in drawn ship sizes. */
 const MAX_HEIGHT = 1.2;
 /** Ticks on each side used to measure the turn rate and the speed change. */
-const WINDOW = 6;
+const WINDOW = 12;
 const MAX_ROLL = (35 * Math.PI) / 180;
 const MAX_PITCH = (8 * Math.PI) / 180;
 /** Roll per degree per tick of turning. */
@@ -101,15 +101,19 @@ export class ShipMotion {
   }
 
   private turning(ship: number, tick: number): { roll: number; pitch: number } {
-    const before = this.source.shipPose(ship, Math.max(0, tick - WINDOW));
+    const from = Math.max(0, tick - WINDOW);
+    const to = Math.min(this.source.ticks, tick + WINDOW);
+    const before = this.source.shipPose(ship, from);
     const now = this.source.shipPose(ship, tick);
-    const after = this.source.shipPose(ship, Math.min(this.source.ticks, tick + WINDOW));
+    const after = this.source.shipPose(ship, to);
     if (before === null || now === null || after === null || !before.present || !after.present) return { roll: 0, pitch: 0 };
-    const span = Math.max(1, Math.min(this.source.ticks, tick + WINDOW) - Math.max(0, tick - WINDOW));
-    const degreesPerTick = turnBetween(before.facing, after.facing) / span;
+    // the turn rate from the smoothed heading, so the tick by tick back and forth of aiming does not rock the ship
+    const fBefore = this.source.smoothFacing(ship, from);
+    const fAfter = this.source.smoothFacing(ship, to);
+    const degreesPerTick = fBefore === null || fAfter === null ? 0 : turnBetween(fBefore, fAfter) / Math.max(1, to - from);
     const roll = Math.max(-MAX_ROLL, Math.min(MAX_ROLL, degreesPerTick * ROLL_PER_TURN));
-    const speedBefore = Math.hypot(now.x - before.x, now.y - before.y) / Math.max(1, tick - Math.max(0, tick - WINDOW));
-    const speedAfter = Math.hypot(after.x - now.x, after.y - now.y) / Math.max(1, Math.min(this.source.ticks, tick + WINDOW) - tick);
+    const speedBefore = Math.hypot(now.x - before.x, now.y - before.y) / Math.max(1, tick - from);
+    const speedAfter = Math.hypot(after.x - now.x, after.y - now.y) / Math.max(1, to - tick);
     const pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, (speedAfter - speedBefore) * 40));
     return { roll, pitch };
   }

@@ -153,3 +153,42 @@ describe('height and banking (for show only)', async () => {
     for (let i = 0; i < recording.ships.length; i++) expect(off.attitude(i, 1800)).toEqual({ height: 0, roll: 0, pitch: 0 });
   });
 });
+
+describe('the drawn heading does not shake', () => {
+  // Ships aim in steps of 1.2 degrees and overshoot back and forth every tick; the viewer draws a smoothed heading.
+  const turn = (a: number, b: number) => ((b - a + 540) % 360) - 180;
+  function reverses(name: string, drawn: boolean): number {
+    const source = new BattleSource(demo(name));
+    let flips = 0;
+    let ticks = 0;
+    for (let i = 0; i < source.recording.ships.length; i++) {
+      let previous = 0;
+      const end = source.recording.ships[i]!.track.end;
+      for (let t = 2; t < end; t++) {
+        const a = drawn ? source.smoothFacing(i, t - 1) : source.shipPose(i, t - 1)?.facing;
+        const b = drawn ? source.smoothFacing(i, t) : source.shipPose(i, t)?.facing;
+        if (a === null || b === null || a === undefined || b === undefined) continue;
+        ticks++;
+        const d = turn(a, b);
+        if (Math.abs(d) <= 0.1) continue;
+        if (d * previous < 0) flips++;
+        previous = d;
+      }
+    }
+    return flips / ticks;
+  }
+  it('the battle itself turns back and forth a lot (this is why smoothing is needed)', () => {
+    expect(reverses('duel', false)).toBeGreaterThan(0.3);
+  });
+  it('the drawn heading reverses in under 1% of ticks', { timeout: 60_000 }, () => {
+    expect(reverses('duel', true)).toBeLessThan(0.01);
+    expect(reverses('boarding', true)).toBeLessThan(0.01);
+  });
+  it('the drawn heading still follows the turn', () => {
+    const source = new BattleSource(demo('duel'));
+    for (const t of [100, 700, 1100]) {
+      const real = source.shipPose(0, t)!.facing;
+      expect(Math.abs(turn(real, source.smoothFacing(0, t)!))).toBeLessThan(6);
+    }
+  });
+});

@@ -4,6 +4,9 @@ import type { MissilePose, Recording, RecordedEvent, ShipPose } from '@cosmica/e
 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/** Ticks on each side averaged for the drawn heading (8 ticks is 0.16 s). */
+export const SMOOTH_WINDOW = 8;
+
 /** Interpolate a compass angle the short way round. */
 export function lerpAngle(a: number, b: number, t: number): number {
   const d = ((b - a + 540) % 360) - 180;
@@ -88,6 +91,30 @@ export class BattleSource {
     const pb = this.reader.shipAt(ship, a + 1);
     if (pb === null || !pb.present) return pa;
     return { x: lerp(pa.x, pb.x, f), y: lerp(pa.y, pb.y, f), facing: lerpAngle(pa.facing, pb.facing, f), present: true };
+  }
+
+  /**
+   * The heading to draw: the average heading over the ticks around `tick` (weighted, nearest counts most). Ships aim in steps of
+   * a degree or so and overshoot back and forth from tick to tick, which looks like shaking; this keeps the turn and drops the
+   * back and forth. For show only: positions are not changed.
+   */
+  smoothFacing(ship: number, tick: number, window = SMOOTH_WINDOW): number | null {
+    const centre = this.shipPose(ship, tick);
+    if (centre === null || !centre.present) return centre?.facing ?? null;
+    const base = Math.floor(tick);
+    const track = this.recording.ships[ship]!.track;
+    let sx = 0;
+    let sy = 0;
+    for (let k = -window; k <= window + 1; k++) {
+      const t = Math.max(track.start, Math.min(track.end, base + k));
+      const p = this.reader.shipAt(ship, t);
+      if (p === null) continue;
+      const w = Math.max(0, window + 1 - Math.abs(base + k - tick));
+      const a = (p.facing * Math.PI) / 180;
+      sx += Math.sin(a) * w;
+      sy += Math.cos(a) * w;
+    }
+    return sx === 0 && sy === 0 ? centre.facing : ((Math.atan2(sx, sy) * 180) / Math.PI + 360) % 360;
   }
 
   missiles(tick: number): MissilePose[] {
