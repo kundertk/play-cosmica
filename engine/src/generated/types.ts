@@ -434,7 +434,174 @@ export interface Stats {
 elapsedMs: number
 ticks: number
 /**
- * Where the keyframes and events were written, when options.record was true.
+ * Where the recording for playback (gzipped JSON, see recording.schema.json) was written, when options.record was true and the command was given a recording file.
  */
 recordingPath?: string
+}
+
+/**
+ * A battle written down so that it can be played back without the engine: where every ship and missile was at every tick, what happened, and a sample of each ship's condition. It does not depend on the engine version that made it. Positions and headings are whole numbers (position times positionScale, heading in degrees times facingScale) written as differences from the previous tick, which compresses very well. The file is JSON, normally gzipped.
+ */
+export interface Recording {
+format: "cosmica-recording"
+/**
+ * Layout of this file (RECORDING_VERSION).
+ */
+version: number
+/**
+ * ENGINE_VERSION of the engine that fought the battle.
+ */
+engineVersion: number
+protocol: number
+/**
+ * Rules file the battle was fought under; the viewer also needs it to re-simulate.
+ */
+rulesVersion: string
+battleId: string
+seed: number
+/**
+ * Game seconds per tick.
+ */
+tickSeconds: number
+/**
+ * Stored positions are world units times this.
+ */
+positionScale: number
+/**
+ * Stored headings are degrees times this.
+ */
+facingScale: number
+/**
+ * Ticks between status samples.
+ */
+statusEvery: number
+/**
+ * Names of the fixed columns at the start of each status row, in order.
+ */
+statusFields: string[]
+/**
+ * Names of the columns that follow for each weapon of the ship (in the order of the ship's `weapons`).
+ */
+weaponColumns: string[]
+/**
+ * Ticks fought. Frames exist for ticks 0 to this number.
+ */
+ticks: number
+endedBy: ("allEmpiresDone" | "maxTicks")
+/**
+ * In the engine's empire order; ships and events refer to empires by position in this list.
+ */
+empires: RecEmpire[]
+/**
+ * Position in this list is the ship's index; drones are added when they launch.
+ */
+ships: RecShip[]
+missiles: RecMissile[]
+/**
+ * In the order they happened.
+ */
+events: RecEvent[]
+status: RecStatusSample[]
+}
+/**
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recEmpire".
+ */
+export interface RecEmpire {
+id: string
+name: string
+color1: string
+color2: string
+}
+/**
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recShip".
+ */
+export interface RecShip {
+/**
+ * Id in the request (drones get a new id).
+ */
+id: string
+name: string
+designId: string
+/**
+ * Hull abbreviation, which names the sprite.
+ */
+hull: string
+/**
+ * Hull size: ship radius is 0.35, 0.5 or 1.0.
+ */
+size: ("tiny" | "small" | "large")
+/**
+ * Index in `empires` when the battle started (a takeover is an event).
+ */
+empire: number
+drone: boolean
+/**
+ * Index of the ship that launched this drone.
+ */
+carrier: (number | null)
+transport: boolean
+assault: boolean
+/**
+ * Weapon keys, '<quadrant>-<id>'.
+ */
+weapons: string[]
+track: RecTrack
+}
+/**
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recTrack".
+ */
+export interface RecTrack {
+/**
+ * First tick the object has a position.
+ */
+start: number
+/**
+ * Last tick it has one (a ship's last tick is the one it was destroyed in).
+ */
+end: number
+/**
+ * Stored x, first value absolute, the rest differences from the tick before. One value per tick from start to end.
+ */
+x: number[]
+y: number[]
+/**
+ * Stored heading (compass degrees times facingScale, 0 up the screen), as differences.
+ */
+f: number[]
+}
+/**
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recMissile".
+ */
+export interface RecMissile {
+id: number
+shooter: number
+target: number
+damageType: ("energy" | "impact")
+track: RecTrack
+}
+/**
+ * One of the engine's events (see events.ts) with the tick it happened in as `t`.
+ * 
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recEvent".
+ */
+export interface RecEvent {
+t: number
+k: string
+[k: string]: unknown
+}
+/**
+ * This interface was referenced by `Recording`'s JSON-Schema
+ * via the `definition` "recStatusSample".
+ */
+export interface RecStatusSample {
+t: number
+/**
+ * One row per ship, by index: the fixed columns then the weapon columns. null when the ship does not exist yet.
+ */
+rows: (number[] | null)[]
 }

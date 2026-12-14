@@ -25,6 +25,12 @@ export function simulate(request: BattleRequest, rules: Rules, recorder?: Record
 
 /** Where a recording goes. All three are optional. The state passed to `keyframe` is a copy the receiver may keep. */
 export interface Recorder {
+  /** Before the first tick (tick 0). */
+  start?(battle: Battle): void;
+  /** After each tick; read the battle's state, do not change it. */
+  tick?(battle: Battle): void;
+  /** After the last tick. */
+  end?(battle: Battle): void;
   keyframe?(tick: number, state: BattleState): void;
   hash?(tick: number, hash: string): void;
   events?(tick: number, events: BattleEvent[]): void;
@@ -40,11 +46,13 @@ export interface Recorder {
 export function runBattle(battle: Battle, options: BattleRequest['options'], recorder?: Recorder): void {
   const { keyframeInterval: kf, hashInterval: hf } = options;
   if (recorder?.events) battle.recordEvents();
+  recorder?.start?.(battle);
   if (recorder?.keyframe && kf > 0) recorder.keyframe(0, battle.saveState());
   if (recorder?.hash && hf > 0) recorder.hash(0, battle.hash());
   let tick = 0;
   while (battle.step()) {
     tick = battle.state.tick;
+    recorder?.tick?.(battle);
     if (recorder?.events) {
       const events = battle.takeEvents();
       if (events.length > 0) recorder.events(tick, events);
@@ -53,5 +61,6 @@ export function runBattle(battle: Battle, options: BattleRequest['options'], rec
     if (recorder?.hash && hf > 0 && tick % hf === 0) recorder.hash(tick, battle.hash());
   }
   if (recorder?.keyframe && kf > 0 && tick % kf !== 0) recorder.keyframe(tick, battle.saveState());
+  recorder?.end?.(battle);
   if (recorder?.hash && hf > 0 && tick % hf !== 0) recorder.hash(tick, battle.hash());
 }

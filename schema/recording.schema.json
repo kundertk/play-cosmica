@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cosmica.example/schema/recording.schema.json",
+  "title": "Battle recording",
+  "description": "A battle written down so that it can be played back without the engine: where every ship and missile was at every tick, what happened, and a sample of each ship's condition. It does not depend on the engine version that made it. Positions and headings are whole numbers (position times positionScale, heading in degrees times facingScale) written as differences from the previous tick, which compresses very well. The file is JSON, normally gzipped.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "engineVersion", "protocol", "rulesVersion", "battleId", "seed", "tickSeconds", "positionScale", "facingScale", "statusEvery", "statusFields", "weaponColumns", "ticks", "endedBy", "empires", "ships", "missiles", "events", "status"],
+  "properties": {
+    "format": {"const": "cosmica-recording"},
+    "version": {"type": "integer", "minimum": 1, "description": "Layout of this file (RECORDING_VERSION)."},
+    "engineVersion": {"type": "integer", "minimum": 1, "description": "ENGINE_VERSION of the engine that fought the battle."},
+    "protocol": {"type": "integer"},
+    "rulesVersion": {"type": "string", "description": "Rules file the battle was fought under; the viewer also needs it to re-simulate."},
+    "battleId": {"type": "string"},
+    "seed": {"type": "integer"},
+    "tickSeconds": {"type": "number", "exclusiveMinimum": 0, "description": "Game seconds per tick."},
+    "positionScale": {"type": "integer", "minimum": 1, "description": "Stored positions are world units times this."},
+    "facingScale": {"type": "integer", "minimum": 1, "description": "Stored headings are degrees times this."},
+    "statusEvery": {"type": "integer", "minimum": 1, "description": "Ticks between status samples."},
+    "statusFields": {"type": "array", "items": {"type": "string"}, "description": "Names of the fixed columns at the start of each status row, in order."},
+    "weaponColumns": {"type": "array", "items": {"type": "string"}, "description": "Names of the columns that follow for each weapon of the ship (in the order of the ship's `weapons`)."},
+    "ticks": {"type": "integer", "minimum": 0, "description": "Ticks fought. Frames exist for ticks 0 to this number."},
+    "endedBy": {"enum": ["allEmpiresDone", "maxTicks"]},
+    "empires": {"type": "array", "items": {"$ref": "#/$defs/recEmpire"}, "description": "In the engine's empire order; ships and events refer to empires by position in this list."},
+    "ships": {"type": "array", "items": {"$ref": "#/$defs/recShip"}, "description": "Position in this list is the ship's index; drones are added when they launch."},
+    "missiles": {"type": "array", "items": {"$ref": "#/$defs/recMissile"}},
+    "events": {"type": "array", "items": {"$ref": "#/$defs/recEvent"}, "description": "In the order they happened."},
+    "status": {"type": "array", "items": {"$ref": "#/$defs/recStatusSample"}}
+  },
+  "$defs": {
+    "recEmpire": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "color1", "color2"],
+      "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "color1": {"type": "string"}, "color2": {"type": "string"}}
+    },
+    "recTrack": {
+      "type": "object", "additionalProperties": false, "required": ["start", "end", "x", "y", "f"],
+      "properties": {
+        "start": {"type": "integer", "minimum": 0, "description": "First tick the object has a position."},
+        "end": {"type": "integer", "minimum": 0, "description": "Last tick it has one (a ship's last tick is the one it was destroyed in)."},
+        "x": {"type": "array", "items": {"type": "integer"}, "description": "Stored x, first value absolute, the rest differences from the tick before. One value per tick from start to end."},
+        "y": {"type": "array", "items": {"type": "integer"}},
+        "f": {"type": "array", "items": {"type": "integer"}, "description": "Stored heading (compass degrees times facingScale, 0 up the screen), as differences."}
+      }
+    },
+    "recShip": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "designId", "hull", "size", "empire", "drone", "carrier", "transport", "assault", "weapons", "track"],
+      "properties": {
+        "id": {"type": "string", "description": "Id in the request (drones get a new id)."},
+        "name": {"type": "string"},
+        "designId": {"type": "string"},
+        "hull": {"type": "string", "description": "Hull abbreviation, which names the sprite."},
+        "size": {"enum": ["tiny", "small", "large"], "description": "Hull size: ship radius is 0.35, 0.5 or 1.0."},
+        "empire": {"type": "integer", "minimum": 0, "description": "Index in `empires` when the battle started (a takeover is an event)."},
+        "drone": {"type": "boolean"},
+        "carrier": {"type": ["integer", "null"], "description": "Index of the ship that launched this drone."},
+        "transport": {"type": "boolean"},
+        "assault": {"type": "boolean"},
+        "weapons": {"type": "array", "items": {"type": "string"}, "description": "Weapon keys, '<quadrant>-<id>'."},
+        "track": {"$ref": "#/$defs/recTrack"}
+      }
+    },
+    "recMissile": {
+      "type": "object", "additionalProperties": false, "required": ["id", "shooter", "target", "damageType", "track"],
+      "properties": {
+        "id": {"type": "integer"}, "shooter": {"type": "integer"}, "target": {"type": "integer"},
+        "damageType": {"enum": ["energy", "impact"]},
+        "track": {"$ref": "#/$defs/recTrack"}
+      }
+    },
+    "recEvent": {
+      "type": "object", "required": ["t", "k"], "additionalProperties": true,
+      "description": "One of the engine's events (see events.ts) with the tick it happened in as `t`.",
+      "properties": {"t": {"type": "integer", "minimum": 0}, "k": {"type": "string"}}
+    },
+    "recStatusSample": {
+      "type": "object", "additionalProperties": false, "required": ["t", "rows"],
+      "properties": {
+        "t": {"type": "integer", "minimum": 0},
+        "rows": {"type": "array", "items": {"type": ["array", "null"], "items": {"type": "number"}}, "description": "One row per ship, by index: the fixed columns then the weapon columns. null when the ship does not exist yet."}
+      }
+    }
+  }
+}

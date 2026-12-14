@@ -32,7 +32,7 @@
       "properties": {
         "elapsedMs": {"type": "number", "minimum": 0},
         "ticks": {"type": "integer", "minimum": 0},
-        "recordingPath": {"type": "string", "description": "Where the keyframes and events were written, when options.record was true."}
+        "recordingPath": {"type": "string", "description": "Where the recording for playback (gzipped JSON, see recording.schema.json) was written, when options.record was true and the command was given a recording file."}
       }
     }
   }

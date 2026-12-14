@@ -223,7 +223,8 @@ export class Battle {
     });
   }
 
-  private designOf(ship: ShipRt): Design {
+  /** The design a ship was built from (the first owner's list, whatever empire it fights for now). */
+  designOf(ship: ShipRt): Design {
     const empire = this.request.battle.empires[this.empireIds[ship.designEmpire]!]!;
     return (ship.isDrone ? empire.droneDesigns : empire.shipDesigns)[ship.designId]!;
   }
@@ -851,6 +852,23 @@ export class Battle {
     return {
       protocol: 1, battleId: battle.id, ticks: state.tick, endedBy: state.endedBy, log: state.log, ships, captains, finalHash: this.hash(), engineVersion: ENGINE_VERSION,
     };
+  }
+
+  /** How much of the ship is left, 0 to 100: its structure times the share of its parts still on board. */
+  shipStrength(ship: ShipRt): number {
+    const design = this.designOf(ship);
+    let parts = 0;
+    let designParts = 0;
+    for (const q of QUADRANTS) {
+      parts += ship.quads[q].components.length;
+      designParts += design.quads[q]?.components.length ?? 0;
+    }
+    return designParts === 0 ? 0 : (ship.currentISP / ship.maxISP) * (parts / designParts) * 100;
+  }
+
+  /** Rounds a weapon has: the one in the chamber plus those in the ship's stores. */
+  weaponAmmo(ship: ShipRt, w: WeaponRt): number {
+    return (w.ammoLoaded ? 1 : 0) + this.ammoPools(ship, w).reduce((sum, c) => sum + c.amount, 0);
   }
 
   empireIdOf(index: number): string {

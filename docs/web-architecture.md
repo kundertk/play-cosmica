@@ -166,19 +166,14 @@ Reuse the game layer (section 4.2). Replays show the whole battle, both sides. B
 ### 7.1 What exists
 The TypeScript engine (`engine/`) simulates a battle from a request and rules. It can save its state, hash it, emit events and write keyframes; the command can write them to a JSON-lines file with `--record-file`. See `docs/battle-interface.md`. Keyframes are full states and depend on the engine's version, so they are not the canonical replay.
 
-### 7.2 Recording (new, version independent)
-Needed engine addition: a per-tick position frame callback in `Recorder`, next to keyframe, hash and events.
-- Header: format version, engine version, rules version, tick length, ship table (index, id, name, hull abbreviation, empire index, design id, drone flag), empire table (id, name, colors), the battle id.
-- Frames: for every tick, for every ship and missile alive, x, y, facing (quantized, for example 1/64 unit and 0.1 degree), delta encoded against the previous tick, with an alive flag for ships. New ships (drones) and missiles carry a creation record.
-- Status samples every N ticks (for the details panel): structure, shields and armor per quadrant, power, weapon states.
-- Events: the engine's typed events (shot, ams, launch, drone, hit, missileEnd, destroyed, board, boardEnd, takeover) with their tick.
-- Additions found by reading the old Panda3D viewer (`gui/warsim.py`, `shipsim.py`, `line.py`, `explosion.py`, `smoketrail.py`), to be made in the engine:
-  - `hit` gets a `layer` (`shield`, `armor` or `hull`: what absorbed the hit first). The old viewer colored floating damage text green, blue and red by it.
-  - A `boardRound` event with both sides' marine counts (the old viewer drew "Assaulter = [***] Defender = [**]", a star per two marines).
-  - Target and mode changes as events (target lines and mode text). Ship strength in the status samples (smoke trails begin below 99% strength and grow as strength falls).
-  - Old effects to reproduce: laser lines in the empire color (a miss lands beside the target; anti-missile lines are thinner), floating damage text with the quadrant and amount, smoke trails, explosions of about 200 bits sized by hull size, target lines, mode and name text, a selection ring. Sounds (laser, missile launch, missile hit, destruction) are left for later because iOS only plays audio after a tap.
-- The whole file is gzip compressed. Earlier measurement: about 3 KB for 56 s and 6 ships, about 42 KB for 120 s and 52 ships (positions only). A tuned format must be measured again.
-- Seeking is by tick index; a table of byte offsets every 100 ticks makes scrubbing fast. No engine is needed to play it, which is why an iPhone can watch battles cheaply.
+### 7.2 Recording (built: engine side)
+Implemented in `engine/src/recording.ts` (`RecordingWriter`, `RecordingReader`) with the file layout in `schema/recording.schema.json`. The command writes it with `--recording-file <path>` when the request has `record: true`. The file is gzipped JSON.
+- Header: `format`, layout `version`, `engineVersion`, `protocol`, `rulesVersion`, battle id, seed, `tickSeconds`, the scales used, the names of the status columns, the empires (id, name, two colors) and the ship table (id, name, design, hull abbreviation, hull size, empire at the start, drone, carrier, transport, assault, weapon keys).
+- Tracks: for each ship and each missile, one position and heading per tick from its first tick to its last. Positions are whole numbers (1/64 of a world unit), headings are whole numbers (0.1 degree), all written as differences from the previous tick. A ship's last tick is the tick it was destroyed in; drones start when they launch. A missile's last tick is the last one it was in flight.
+- Status samples: every 25 ticks (0.5 s) and at the end, one row per ship: structure, strength, mode, target, empire, alive, battery, marines, shields and armor with their maximums per quadrant, and per weapon the charge, lock and rounds of ammunition.
+- Events: the engine's typed events with their tick (shot, ams, launch, drone, hit with its layer, missileEnd, destroyed, board, boardRound, boardEnd, takeover, target).
+- Size measured on the fixtures (gzipped): 12 KB for the 4 ship battle of 4,011 ticks, 8 KB for the 6 ship battle of 2,407 ticks, 10 KB for a 7 ship battle of 6,000 ticks with missiles, a drone and boarding. Large fleets are not measured yet.
+- Reading needs no engine: `RecordingReader` decodes once, then gives a ship's pose, the missiles in flight, the newest status row and the events for any tick.
 
 ### 7.3 Re-simulation (C)
 A stored `request.json` plus its rules file (kept by version) can be fed to the current engine in a Web Worker. Works only while the current engine still accepts the request format (`protocol`). Otherwise the UI says so. When the engine version equals the recording's, the state hashes in the header must match; a badge shows that.
@@ -195,11 +190,11 @@ interface FrameSource {
 Two implementations: `RecordingSource` (reads a recording) and `EngineSource` (a Web Worker around `Battle`, with keyframes for backward scrubbing). The viewer does not know which it has. The dev-only side by side page shows two viewers with one clock: the recording on the left, a live re-simulation on the right, with a hash badge and a "first differing tick" marker. The same viewer is the player's replay page and the public share page.
 
 ### 7.5 Engine and Python work implied
-- `Recorder.frame` and a recording writer (engine side, TypeScript) plus a reader (viewer side).
-- An `ENGINE_VERSION` constant written into every result and recording.
-- A `version` field in the saved battle state.
-- Keep rules files by version; never delete them while a battle refers to them.
+Done in the engine: the recorder hooks and `RecordingWriter`/`RecordingReader`; `ENGINE_VERSION` (in every result and recording, with a guard test that fails when the sample battles change without raising it); `STATE_VERSION` (saved states are refused when it differs); the extra events (hit layer, boarding rounds, target and mode changes).
+Still to do:
+- Keep rules files by version; never delete one while a battle refers to it.
 - Server: store request, result and recording per battle; the `battles` and `shares` tables.
+- Viewer side: the frame source interface, the `RecordingSource` over `RecordingReader`, and the `EngineSource` in a Web Worker.
 
 ## 8. Frontend
 

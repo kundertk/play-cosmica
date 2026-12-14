@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { gunzipSync } from 'node:zlib';
 import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +54,40 @@ describe('cosmica-engine command', () => {
     expect(keyframes[0].tick).toBe(0);
     expect(keyframes[keyframes.length - 1].tick).toBe(out.json.result.ticks);
     expect(keyframes[0].state.ships.length).toBe(Object.keys(req.battle.ships).length);
+  });
+
+  it('writes a recording for playback (gzipped JSON) when asked, and reports where', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    const file = join(dir, 'battle.json.gz');
+    const req = request('even-2v2');
+    req.options = { maxTicks: 40000, keyframeInterval: 0, hashInterval: 0, record: true };
+    const out = run(JSON.stringify(req), ['--rules-file', rulesFile, '--recording-file', file]);
+    expect(out.json.ok).toBe(true);
+    expect(out.json.stats.recordingPath).toBe(file);
+    const recording = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8'));
+    expect(recording).toMatchObject({ format: 'cosmica-recording', version: 1, battleId: req.battle.id, ticks: out.json.result.ticks });
+    expect(recording.engineVersion).toBe(out.json.result.engineVersion);
+    expect(recording.ships).toHaveLength(Object.keys(req.battle.ships).length);
+    expect(recording.events.length).toBeGreaterThan(0);
+  });
+
+  it('can write the recording and the debugging file together', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    const req = request('even-2v2');
+    req.options = { maxTicks: 40000, keyframeInterval: 1000, hashInterval: 500, record: true };
+    const out = run(JSON.stringify(req), ['--rules-file', rulesFile, '--recording-file', join(dir, 'a.gz'), '--record-file', join(dir, 'b.jsonl')]);
+    expect(out.json.ok).toBe(true);
+    expect(gunzipSync(readFileSync(join(dir, 'a.gz'))).length).toBeGreaterThan(1000);
+    expect(readText(join(dir, 'b.jsonl')).split('\n')[0]).toContain('"kind":"header"');
+  });
+
+  it('writes no recording file unless the request asks for it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rec-'));
+    const file = join(dir, 'battle.json.gz');
+    const out = run(JSON.stringify(request('even-2v2')), ['--rules-file', rulesFile, '--recording-file', file]);
+    expect(out.json.ok).toBe(true);
+    expect(out.json.stats.recordingPath).toBeUndefined();
+    expect(() => readText(file)).toThrow();
   });
 
   it('writes no recording unless the request asks for it', () => {

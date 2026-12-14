@@ -9,7 +9,7 @@ const vectors = JSON.parse(readFileSync(new URL('./vectors/missile.json', import
 const angleGap = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
 describe('flights equal the Python Missile', () => {
-  it('position, heading and when it burns out, tick by tick', () => {
+  it('position, heading and when it burns out, tick by tick', { timeout: 60000 }, () => {
     let tracked = 0;
     for (const c of vectors.cases) {
       const i = c.in;

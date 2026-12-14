@@ -5,8 +5,8 @@ export type { BattleEvent } from './events.js';
 export { checkReferences } from './check.js';
 export { EngineError } from './errors.js';
 export type { EngineErrorCode } from './errors.js';
-export { validateRequest, validateResult, validateRules, validateResponse } from './validate.js';
-export type { BattleRequest, BattleResult, EngineResponse, Rules, Design, Ship, Captain, Empire } from './generated/types.js';
+export { validateRequest, validateResult, validateRules, validateResponse, validateRecording } from './validate.js';
+export type { BattleRequest, BattleResult, EngineResponse, Recording, Rules, Design, Ship, Captain, Empire } from './generated/types.js';
 export { QUADRANTS, deriveShipStats, rankFor, accelerationFor, rotationRateFor, round2, NO_WEAPON_RANGE } from './derive.js';
 export type { DeriveInput, ShipStats, QuadStats, WeaponStats, Quadrant } from './derive.js';
 export * as math from './math/index.js';
@@ -33,3 +33,7 @@ export { launchMissile, stepMissile, damageMissile, missileImpact, MISSILE_RADIU
 export type { MissileState, MissileLaunch } from './missile.js';
 export type { BattleState, ShipRt, WeaponRt, QuadRt, ComponentRt, CaptainRt } from './state.js';
 export { ENGINE_VERSION, STATE_VERSION, RECORDING_VERSION } from './version.js';
+export {
+  RecordingWriter, RecordingReader, POSITION_SCALE, FACING_SCALE, STATUS_EVERY, STATUS_FIELDS, WEAPON_COLUMNS, MODES,
+} from './recording.js';
+export type { Pose, ShipPose, MissilePose, RecordedEvent } from './recording.js';
