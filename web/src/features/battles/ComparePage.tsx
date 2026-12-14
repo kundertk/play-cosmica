@@ -15,7 +15,7 @@ import { compareRecordings } from '@/viewer/compare';
 import type { Comparison } from '@/viewer/compare';
 import { loadDemoIndex, loadJson } from '@/viewer/loader';
 import { Playback, SPEEDS } from '@/viewer/playback';
-import type { SceneOptions } from '@/viewer/scene';
+import type { BattleScene, SceneOptions } from '@/viewer/scene';
 import { BattleSource } from '@/viewer/source';
 import { useBattle } from './useBattle';
 import type { LoadedBattle } from './useBattle';
@@ -66,10 +66,14 @@ function Compare({ stored, live, seed, onSeed }: { stored: LoadedBattle; live: L
   const view = usePlayback(playback);
   const [selected, setSelected] = useState<number | null>(null);
   const [seedInput, setSeedInput] = useState(seed ?? String(stored.source.recording.seed));
-  useEffect(() => {
-    if (import.meta.env.DEV) (window as unknown as { __cosmica?: unknown }).__cosmica = { playback, live };
-  }, [playback, live]);
   const differs = live.status === 'done' ? live.comparison.firstDifference : null;
+  // one camera for both views: moving either one moves the other
+  const [left, setLeft] = useState<BattleScene | null>(null);
+  const [right, setRight] = useState<BattleScene | null>(null);
+  useEffect(() => (left !== null && right !== null ? left.linkCamera(right) : undefined), [left, right]);
+  useEffect(() => {
+    if (import.meta.env.DEV) (window as unknown as { __cosmica?: unknown }).__cosmica = { playback, live, left, right };
+  }, [playback, live, left, right]);
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
@@ -93,12 +97,12 @@ function Compare({ stored, live, seed, onSeed }: { stored: LoadedBattle; live: L
       <div className="grid min-h-0 flex-1 grid-rows-2 md:grid-cols-2 md:grid-rows-1">
         <section className="relative min-h-0 border-border md:border-r">
           <span className="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-xs">recording</span>
-          <BattleView className="h-full" battle={stored} playback={playback} selected={selected} onSelect={setSelected} cameraMode="free" options={OPTIONS} />
+          <BattleView className="h-full" battle={stored} playback={playback} selected={selected} onSelect={setSelected} cameraMode="free" options={OPTIONS} onScene={setLeft} />
         </section>
         <section className="relative min-h-0 border-t border-border md:border-t-0">
           <span className="absolute left-2 top-2 z-10 rounded bg-black/60 px-2 py-0.5 text-xs">re-simulated in this browser{seed !== null ? ` with seed ${seed}` : ''}</span>
           {live.status === 'done'
-            ? <BattleView className="h-full" battle={live.battle} playback={playback} selected={selected} onSelect={setSelected} cameraMode="free" options={OPTIONS} />
+            ? <BattleView className="h-full" battle={live.battle} playback={playback} selected={selected} onSelect={setSelected} cameraMode="free" options={OPTIONS} onScene={setRight} />
             : <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{live.status === 'running' ? `Simulating, tick ${live.tick}…` : live.message}</div>}
         </section>
       </div>

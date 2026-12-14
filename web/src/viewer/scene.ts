@@ -47,7 +47,7 @@ export class BattleScene {
   private readonly ray = new THREE.Raycaster();
   private selected: number | null = null;
   /** Until the user moves the camera, it keeps the fleets framed when the view changes size. */
-  private userMovedCamera = false;
+  userMovedCamera = false;
   private mode: CameraMode = 'free';
   private width = 1;
   private height = 1;
@@ -200,6 +200,38 @@ export class BattleScene {
     this.controls.target.set(cx, 0, -cy);
     this.camera.position.set(cx, distance * 0.72, -cy + distance * 0.62);
     this.camera.lookAt(this.controls.target);
+  }
+
+  /**
+   * Keep this view's camera the same as `other`'s, both ways: whichever view the user moves, the other follows. Returns a
+   * function that unlinks them. Used by the side by side compare page.
+   */
+  linkCamera(other: BattleScene): () => void {
+    let leader: BattleScene | null = null;
+    const copy = (from: BattleScene, to: BattleScene) => {
+      to.camera.position.copy(from.camera.position);
+      to.camera.quaternion.copy(from.camera.quaternion);
+      to.controls.target.copy(from.controls.target);
+      to.userMovedCamera = true;
+    };
+    const onChange = (from: BattleScene, to: BattleScene) => () => {
+      if (leader === from) copy(from, to);
+    };
+    const startA = () => { leader = this; };
+    const startB = () => { leader = other; };
+    const changeA = onChange(this, other);
+    const changeB = onChange(other, this);
+    this.controls.addEventListener('start', startA);
+    other.controls.addEventListener('start', startB);
+    this.controls.addEventListener('change', changeA);
+    other.controls.addEventListener('change', changeB);
+    copy(this, other);
+    return () => {
+      this.controls.removeEventListener('start', startA);
+      other.controls.removeEventListener('start', startB);
+      this.controls.removeEventListener('change', changeA);
+      other.controls.removeEventListener('change', changeB);
+    };
   }
 
   setSelected(ship: number | null): void {
