@@ -4,6 +4,7 @@ import { Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { Slider } from '@/components/ui/slider';
+import { Toggle } from '@/components/ui/toggle';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Playback, SPEEDS } from '@/viewer/playback';
@@ -54,6 +55,10 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   }, [playback, scene]);
   const [selected, setSelected] = useState<number | null>(null);
   const [cameraMode, setCameraMode] = useState<CameraMode>('free');
+  // the cockpit and follow views need a ship
+  useEffect(() => {
+    if (selected === null && (cameraMode === 'cockpit' || cameraMode === 'follow')) setCameraMode('free');
+  }, [selected, cameraMode]);
   const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false });
   const seconds = view.tick * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
@@ -92,7 +97,16 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           <ToggleGroupItem value="follow" disabled={selected === null}>
             Follow
           </ToggleGroupItem>
+          <ToggleGroupItem value="cockpit" disabled={selected === null} title="From inside the selected ship, looking at its target">
+            Cockpit
+          </ToggleGroupItem>
         </ToggleGroup>
+        {cameraMode === 'cockpit' && (
+          <Toggle pressed={options.cockpitLock ?? true} onPressedChange={(on) => setOptions({ ...options, cockpitLock: on })}
+            title="Keep looking at the target (drag to look around, it springs back); off: look where you drag">
+            Lock
+          </Toggle>
+        )}
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" className="md:hidden" />}>Ships</SheetTrigger>
           <SheetContent side="bottom" className="h-[65dvh]">

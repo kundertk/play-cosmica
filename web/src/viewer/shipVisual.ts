@@ -96,6 +96,11 @@ export class ShipGeometries {
     return inset[gy * (grid + 1) + gx]! / 255;
   }
 
+  /** The hull's outline on the picture (x, y from -0.5 to 0.5, y toward the nose). */
+  outline(hull: string): [number, number][] {
+    return (this.outlines.hulls[hull.toLowerCase()]?.outline ?? [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]]) as [number, number][];
+  }
+
   /** Height of the top surface above the ship's middle at (u, v), as a share of the ship's span (see top()). */
   surfaceAt(hull: string, u: number, v: number): number {
     const k = this.insetAt(hull, u, v);

@@ -76,7 +76,7 @@ export class Labels {
 
   private place(el: HTMLElement, x: number, y: number, battleY: number, camera: THREE.Camera, width: number, height: number, lift: number): void {
     this.v.set(x, y + lift, -battleY).project(camera);
-    const visible = this.v.z < 1 && Math.abs(this.v.x) < 1.2 && Math.abs(this.v.y) < 1.2;
+    const visible = this.v.z > -1 && this.v.z < 1 && Math.abs(this.v.x) < 1.2 && Math.abs(this.v.y) < 1.2;
     el.style.display = visible ? 'block' : 'none';
     el.style.transform = `translate(-50%, -100%) translate(${((this.v.x + 1) / 2) * width}px, ${((1 - this.v.y) / 2) * height}px)`;
   }

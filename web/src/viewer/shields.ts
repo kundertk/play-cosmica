@@ -3,6 +3,7 @@
 // over the bubble; when a quadrant's shield runs out, that side flares and fades. Like the other effects it depends only on
 // the tick shown.
 import * as THREE from 'three';
+import { COCKPIT_LAYER } from './cockpit';
 import type { ShipMotion } from './motion';
 import type { BattleSource, Quad } from './source';
 import { QUADS } from './source';
@@ -76,6 +77,8 @@ interface Bubble {
 
 export class ShieldBubbles {
   enabled = true;
+  /** The ship we sit in (cockpit view): its bubble is drawn by the canopy camera, from the inside. */
+  cockpit: number | null = null;
   private readonly bubbles = new Map<number, Bubble>();
   private readonly geometry = new THREE.SphereGeometry(1, 40, 20);
   private readonly hitDirs: THREE.Vector3[] = Array.from({ length: MAX_HITS }, () => new THREE.Vector3());
@@ -134,6 +137,11 @@ export class ShieldBubbles {
       const b = this.bubble(i);
       seen.add(i);
       b.mesh.visible = true;
+      const own = i === this.cockpit;
+      b.mesh.layers.set(own ? COCKPIT_LAYER : 0);
+      b.material.side = own ? THREE.DoubleSide : THREE.FrontSide;
+      // from inside, our own bubble surrounds the view: much fainter, so a hit is a flicker over the canopy
+      (b.material.uniforms['uColor']!.value as THREE.Color).copy(SHIELD_COLOR).multiplyScalar(own ? 0.22 : 1);
       b.mesh.position.set(pose.x, this.motion.height(i, tick) + this.motion.span(i) * 0.04, -pose.y);
       b.mesh.rotation.y = -((facingOf(i) ?? pose.facing) * Math.PI) / 180;
       const u = b.material.uniforms;

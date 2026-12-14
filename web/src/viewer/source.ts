@@ -80,6 +80,8 @@ export class BattleSource {
   readonly boardings: Boarding[] = [];
   readonly collapses: ShieldCollapse[] = [];
   private readonly hullHits: HullHit[][];
+  /** For each ship, the ticks at which it chose a target, and which (null for none). */
+  private readonly targets: [number, number | null][][];
   private readonly losses: ComponentLoss[][];
   private readonly maxIsp: number[];
 
@@ -104,6 +106,8 @@ export class BattleSource {
       }
     }
     // hits that got past the shields, per ship, in order
+    this.targets = recording.ships.map(() => []);
+    for (const e of recording.events) if (e.k === 'target') this.targets[e['ship'] as number]!.push([e.t, e['target'] as number | null]);
     // (`layer` is the first defence a hit met; `through` is what got past shields and armor into the ship)
     this.hullHits = recording.ships.map(() => []);
     this.losses = recording.ships.map(() => []);
@@ -147,6 +151,17 @@ export class BattleSource {
     for (const b of this.boardings) {
       if (b.end < 0) b.end = Math.min(destroyed.get(b.assault) ?? this.ticks, destroyed.get(b.ship) ?? this.ticks);
     }
+  }
+
+  /** The ship `ship` is aiming at at `tick` (its latest choice), or null. */
+  targetOf(ship: number, tick: number): number | null {
+    const list = this.targets[ship] ?? [];
+    let found: number | null = null;
+    for (const [t, target] of list) {
+      if (t > tick) break;
+      found = target;
+    }
+    return found;
   }
 
   /**

@@ -18,14 +18,17 @@ import { DEFAULT_SHINE, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, h
 import type { BattleSource, ComponentLoss } from './source';
 import { Wrecks } from './wreck';
 import { WarpIntro, introTicks } from './intro';
+import { Cockpit, type CockpitAim } from './cockpit';
 
-export type CameraMode = 'free' | 'top' | 'follow';
+export type CameraMode = 'free' | 'top' | 'follow' | 'cockpit';
 
 export interface SceneOptions {
   /** Names and modes above every ship (otherwise only the selected one). */
   names: boolean;
   /** Target lines for every ship (otherwise only the selected one). */
   targetLines: boolean;
+  /** Cockpit view: keep looking at the target (a look-around springs back), or look where you point. */
+  cockpitLock?: boolean;
   smoke: boolean;
   /** Ships make room for each other in height and bank into turns. */
   depth: boolean;
@@ -64,6 +67,9 @@ export class BattleScene {
   /** The opening view (from frameShips), which the intro pulls back from. */
   private readonly framed = { position: new THREE.Vector3(), target: new THREE.Vector3() };
   private inIntro = false;
+  private readonly cockpit: Cockpit;
+  private cockpitShip: number | null = null;
+  private lastFrame = performance.now();
   private readonly ships = new Map<number, ShipVisual>();
   private readonly missiles = new Map<number, THREE.Mesh>();
   private readonly missileGeometry = new THREE.ConeGeometry(0.22, 1.5, 6).rotateX(-Math.PI / 2);
@@ -127,6 +133,7 @@ export class BattleScene {
       };
     }, (ship, loss) => this.holeAt(ship, loss));
     this.intro = new WarpIntro(source);
+    this.cockpit = new Cockpit(this.scene, this.geometries);
     this.effects.arrivals = [...this.intro.arrivals.values()].map((a) => ({ ship: a.ship, t: a.t, x: a.x, y: a.y, h: this.motion.height(a.ship, 0) }));
     this.effects.holeSpot = (ship, loss) => {
       const [u, v] = this.holeAt(ship, loss);
@@ -162,6 +169,7 @@ export class BattleScene {
 
     this.frameShips(0);
     this.attachTap();
+    this.attachCockpitInput();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
     this.resize();
@@ -252,7 +260,7 @@ export class BattleScene {
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
       const quick = performance.now() - down.t < 500;
       down = null;
-      if (moved > 8 || !quick) return;
+      if (moved > 8 || !quick || this.mode === 'cockpit') return;
       const rect = el.getBoundingClientRect();
       this.ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), this.camera);
       const meshes = [...this.ships.values()].filter((s) => s.group.visible).map((s) => s.mesh);
@@ -278,6 +286,97 @@ export class BattleScene {
   }
 
   // ------------------------------------------------------------------------------------------------ controls
+
+  /** The cockpit view of the selected ship (see cockpit.ts). */
+  private updateCockpit(tick: number): void {
+    const now = performance.now();
+    const seconds = Math.min(0.1, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    const ship = this.mode === 'cockpit' ? this.selected : null;
+    this.shields.cockpit = ship;
+    this.cockpitShip = ship;
+    if (ship === null) {
+      this.cockpit.hide();
+      return;
+    }
+    const pose = this.source.shipPose(ship, tick);
+    let aim: CockpitAim | null = null;
+    if (pose !== null && pose.present) {
+      const info = this.source.recording.ships[ship]!;
+      const span = this.motion.span(ship);
+      const empire = this.source.empireOf(ship, Math.floor(tick));
+      this.cockpit.setShip(info.hull, span, this.empireHex[empire] ?? '#88aaff');
+      const attitude = this.motion.attitude(ship, tick);
+      const eye = new THREE.Vector3(pose.x, attitude.height + span * 0.06, -pose.y);
+      // the target where it is, or where it was last (a wreck) until a new one is chosen
+      const target = this.source.targetOf(ship, Math.floor(tick));
+      const tp = target === null ? null : this.source.shipPose(target, tick) ?? this.source.reader.shipAt(target, Math.floor(tick));
+      aim = {
+        eye, span, facing: this.source.smoothFacing(ship, tick) ?? pose.facing, roll: attitude.roll,
+        target: target === null || tp === null ? null : new THREE.Vector3(tp.x, this.motion.height(target, tick), -tp.y),
+        targetSpan: target === null ? 1 : this.motion.span(target),
+      };
+    }
+    this.cockpit.update(this.camera, aim, tick, seconds);
+    // particle sizes follow the lens
+    this.effects.setPixelScale((this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+    this.selectionRing.visible = false;
+  }
+
+  /** Back from the cockpit: the normal lens, and the orbit camera a little behind and above the ship we were in. */
+  private leaveCockpit(): void {
+    this.cockpit.hide();
+    this.shields.cockpit = null;
+    this.camera.fov = 42;
+    this.camera.near = 1;
+    this.camera.updateProjectionMatrix();
+    const at = this.camera.position.clone();
+    this.controls.target.set(at.x, 0, at.z);
+    this.camera.position.set(at.x, 30, at.z + 34);
+    this.userMovedCamera = true;
+    this.effects.setPixelScale((this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((this.camera.fov * Math.PI) / 360)));
+  }
+
+  /** In the cockpit: drag to look around, wheel or pinch to zoom the lens. */
+  private attachCockpitInput(): void {
+    const el = this.renderer.domElement;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let pinch = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (this.mode !== 'cockpit') return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      el.setPointerCapture(e.pointerId);
+      this.cockpit.setDragging(true);
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+      }
+    });
+    el.addEventListener('pointermove', (e) => {
+      const last = pointers.get(e.pointerId);
+      if (this.mode !== 'cockpit' || last === undefined) return;
+      if (pointers.size === 1) this.cockpit.look(e.clientX - last.x, e.clientY - last.y, this.height);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        if (pinch > 0 && d > 0) this.cockpit.zoomBy(d / pinch);
+        pinch = d;
+      }
+    });
+    const up = (e: PointerEvent): void => {
+      pointers.delete(e.pointerId);
+      if (pointers.size < 2) pinch = 0;
+      if (pointers.size === 0) this.cockpit.setDragging(false);
+    };
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', (e) => {
+      if (this.mode !== 'cockpit') return;
+      e.preventDefault();
+      this.cockpit.zoomBy(Math.exp(-e.deltaY * 0.0015));
+    }, { passive: false });
+  }
 
   /** During the intro the camera starts pulled back and closes in on the opening view (unless the user took over). */
   private introCamera(tick: number): void {
@@ -366,12 +465,20 @@ export class BattleScene {
   }
 
   setSelected(ship: number | null): void {
+    if (ship !== this.selected) this.cockpit.reset();
     this.selected = ship;
     this.effects.selected = ship;
   }
 
   setCameraMode(mode: CameraMode): void {
+    const was = this.mode;
     this.mode = mode;
+    this.controls.enabled = mode !== 'cockpit';
+    if (mode === 'cockpit') {
+      this.cockpit.reset();
+      return;
+    }
+    if (was === 'cockpit') this.leaveCockpit();
     const target = this.controls.target;
     if (mode === 'top') {
       const distance = Math.max(120, this.camera.position.distanceTo(target));
@@ -396,6 +503,7 @@ export class BattleScene {
     this.shields.enabled = options.shields;
     for (const visual of this.ships.values()) visual.setShine(options.shine);
     this.wrecks.setShine(options.shine);
+    this.cockpit.locked = options.cockpitLock ?? true;
     if (options.glow && this.composer === null) this.makeComposer();
   }
 
@@ -459,6 +567,7 @@ export class BattleScene {
 
     this.wrecks.update(tick);
     this.introCamera(tick);
+    this.updateCockpit(tick);
 
     // missiles
     const live = new Set<number>();
@@ -503,7 +612,7 @@ export class BattleScene {
 
     // selection ring
     const selectedPose = this.selected === null ? null : this.source.shipPose(this.selected, tick);
-    if (this.selected !== null && selectedPose !== null && selectedPose.present) {
+    if (this.mode !== 'cockpit' && this.selected !== null && selectedPose !== null && selectedPose.present) {
       const span = this.ships.get(this.selected)?.span ?? 4;
       this.selectionRing.visible = true;
       this.selectionRing.position.set(selectedPose.x, 0.15 + this.motion.height(this.selected, tick), -selectedPose.y);
@@ -584,9 +693,20 @@ export class BattleScene {
   }
 
   render(): void {
-    this.controls.update();
+    if (this.mode !== 'cockpit') this.controls.update();
     if (this.options.glow && this.composer !== null) this.composer.render();
     else this.renderer.render(this.scene, this.camera);
+    if (this.mode === 'cockpit') {
+      // the canopy on top: our ghost hull and our own shield, through a wide lens, over the world
+      const background = this.scene.background;
+      this.scene.background = null;
+      this.renderer.autoClear = false;
+      this.renderer.setRenderTarget(null);
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, this.cockpit.canopy);
+      this.renderer.autoClear = true;
+      this.scene.background = background;
+    }
   }
 
   dispose(): void {
@@ -594,6 +714,7 @@ export class BattleScene {
     this.controls.dispose();
     this.effects.dispose();
     this.wrecks.dispose();
+    this.cockpit.dispose();
     this.shields.dispose();
     this.composer?.dispose();
     this.bloom?.dispose();
