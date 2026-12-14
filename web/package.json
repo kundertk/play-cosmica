@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sprites": "node scripts/build-sprites.mjs",
-    "predev": "test -f public/sprites/hco_normal.png || npm run sprites",
-    "prebuild": "test -f public/sprites/hco_normal.png || npm run sprites"
+    "predev": "grep -q \"insetGrid\" public/sprites/hulls.json 2>/dev/null || npm run sprites",
+    "prebuild": "grep -q \"insetGrid\" public/sprites/hulls.json 2>/dev/null || npm run sprites"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",

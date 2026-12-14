@@ -3,7 +3,9 @@ import * as THREE from 'three';
 
 export interface HullOutlines {
   sprite: number;
-  hulls: Record<string, { outline: [number, number][] }>;
+  /** Size of the inset grids (each has insetGrid + 1 points a side). */
+  insetGrid: number;
+  hulls: Record<string, { outline: [number, number][]; inset: string }>;
 }
 
 export async function loadHullOutlines(): Promise<HullOutlines> {
@@ -24,8 +26,6 @@ export class SpriteTextures {
       texture = this.loader.load(`${import.meta.env.BASE_URL}sprites/${key}.webp`);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = 4;
-      // the extruded shape has its own coordinates (-0.5 to 0.5); the picture is laid over them
-      texture.offset.set(0.5, 0.5);
       this.cache.set(key, texture);
     }
     return texture;
@@ -39,7 +39,6 @@ export class SpriteTextures {
       texture = this.loader.load(`${import.meta.env.BASE_URL}sprites/${key}.png`);
       texture.colorSpace = THREE.NoColorSpace;
       texture.anisotropy = 4;
-      texture.offset.set(0.5, 0.5);
       this.cache.set(key, texture);
     }
     return texture;

@@ -192,12 +192,11 @@ export class Effects {
     }
     this.lights.forEach((light, i) => {
       const item = live[i];
+      // never hide a light: a change in the number of visible lights makes three.js rebuild every shader (a long stall)
       if (item === undefined) {
         light.intensity = 0;
-        light.visible = false;
         return;
       }
-      light.visible = true;
       light.intensity = item.now;
       light.distance = item.f.range;
       light.color.copy(item.f.color);

@@ -5,7 +5,10 @@
 // Output: web/public/sprites/<hull>_<empire>.webp       256 px copies, drawn on top of the extruded ships
 //         web/public/sprites/<hull>_normal.png          a normal map made from the sprite's painted shading (bright is
 //                                                       raised) and its edge (it slopes down to the outline), for lighting
-//         web/public/sprites/hulls.json                 the outline of each hull (from its transparent edge), as points
+//         web/public/sprites/hulls.json                 for each hull: its outline (from its transparent edge), as points
+//                                                       and its "inset": how far each point of a 64 by 64 grid is inside
+//                                                       the hull (0 outside, 255 at INSET_FULL or deeper), for the rounded
+//                                                       pillow shape of the hull
 //                                                       of a closed polygon in units of the sprite's side, x to the right,
 //                                                       y up, centered on the sprite
 // The folder is not committed: it is made from the art that is already in the repository.
@@ -24,6 +27,9 @@ mkdirSync(out, { recursive: true });
 const GRID = 128; // resolution of the outline tracing
 const PAD = 2; // empty border so every outline closes
 const SPRITE = 256;
+const INSET_GRID = 64;
+/** Distance from the edge (in sprite sides) at which the pillow reaches its full height. */
+const INSET_FULL = 0.14;
 
 const files = readdirSync(media)
   .map((name) => /^([a-z]{3})b_([0-8])\.png$/.exec(name))
@@ -54,6 +60,36 @@ async function outline(file) {
 }
 
 const round = (v) => Math.round(v * 1000) / 1000;
+
+/** How far inside the hull each point of an INSET_GRID grid is, as base64 bytes (row 0 is the top of the picture). */
+async function inset(file) {
+  const n = INSET_GRID;
+  const fine = 4; // measure on a finer grid, then sample
+  const size = n * fine;
+  const { data } = await sharp(file).resize(size, size, { fit: 'fill' }).ensureAlpha().extractChannel(3).raw().toBuffer({ resolveWithObject: true });
+  const inside = (x, y) => x >= 0 && y >= 0 && x < size && y < size && data[y * size + x] >= 128;
+  // distance to the nearest outside pixel, two pass chamfer (3-4) on the fine grid
+  const big = 1e9;
+  const d = new Float64Array(size * size).fill(big);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!inside(x, y)) d[y * size + x] = 0;
+  const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? 0 : d[y * size + x]);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const i = y * size + x;
+    d[i] = Math.min(d[i], at(x - 1, y) + 3, at(x, y - 1) + 3, at(x - 1, y - 1) + 4, at(x + 1, y - 1) + 4);
+  }
+  for (let y = size - 1; y >= 0; y--) for (let x = size - 1; x >= 0; x--) {
+    const i = y * size + x;
+    d[i] = Math.min(d[i], at(x + 1, y) + 3, at(x, y + 1) + 3, at(x + 1, y + 1) + 4, at(x - 1, y + 1) + 4);
+  }
+  const bytes = new Uint8Array((n + 1) * (n + 1));
+  for (let gy = 0; gy <= n; gy++) for (let gx = 0; gx <= n; gx++) {
+    const x = Math.min(size - 1, gx * fine);
+    const y = Math.min(size - 1, gy * fine);
+    const distance = d[y * size + x] / 3 / size; // in sprite sides
+    bytes[gy * (n + 1) + gx] = Math.round(Math.min(1, distance / INSET_FULL) * 255);
+  }
+  return Buffer.from(bytes).toString('base64');
+}
 
 /**
  * A normal map from the painted shading: brightness is taken as height (the art is lit from the top left, so this is only an
@@ -117,11 +153,11 @@ function blur(values, size, radius) {
 const result = {};
 for (const hull of hulls) {
   // the shape is the same in every color, so trace one
-  result[hull] = { outline: await outline(join(media, `${hull}b_1.png`)) };
+  result[hull] = { outline: await outline(join(media, `${hull}b_1.png`)), inset: await inset(join(media, `${hull}b_1.png`)) };
   await normalMap(join(media, `${hull}b_1.png`), join(out, `${hull}_normal.png`));
   for (const m of files.filter((f) => f[1] === hull)) {
     await sharp(join(media, m[0])).resize(SPRITE, SPRITE).webp({ quality: 92, alphaQuality: 100, effort: 5 }).toFile(join(out, `${hull}_${m[2]}.webp`));
   }
 }
-writeFileSync(join(out, 'hulls.json'), JSON.stringify({ sprite: SPRITE, version: 2, hulls: result }));
+writeFileSync(join(out, 'hulls.json'), JSON.stringify({ sprite: SPRITE, version: 3, insetGrid: INSET_GRID, hulls: result }));
 console.log(`sprites: ${hulls.length} hulls, ${files.length} images, outlines of ${Object.values(result).map((h) => h.outline.length).join('/')} points`);

@@ -6,29 +6,67 @@ import type { SpriteTextures } from './assets';
 /** Ships are drawn this many times bigger than their collision size, or they would be specks in a 400 unit arena. */
 export const VISUAL_SCALE = 4;
 export const HULL_RADIUS = { tiny: 0.35, small: 0.5, large: 1.0 } as const;
-const THICKNESS = 0.07; // in sprite sides
+
+/** The sides: the outline, extruded to THICKNESS. */
+const THICKNESS = 0.05; // in sprite sides
+/** How much higher than the sides the middle of a hull rises (the pillow), in sprite sides. */
+export const BULGE = 0.07;
+/** Grid of the rounded top (32 by 32 is about 1,100 points a ship; the outline itself comes from the picture). */
+const TOP_SEGMENTS = 32;
 
 export class ShipGeometries {
-  private readonly cache = new Map<string, THREE.ExtrudeGeometry>();
+  private readonly sides = new Map<string, THREE.ExtrudeGeometry>();
+  private readonly tops = new Map<string, THREE.BufferGeometry>();
   constructor(private readonly outlines: HullOutlines) {}
 
   get(hull: string): THREE.ExtrudeGeometry {
     const key = hull.toLowerCase();
-    let geometry = this.cache.get(key);
+    let geometry = this.sides.get(key);
     if (geometry === undefined) {
       const outline = this.outlines.hulls[key]?.outline ?? [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4]];
       const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
       geometry = new THREE.ExtrudeGeometry(shape, { depth: THICKNESS, bevelEnabled: false, curveSegments: 1 });
       // lay it flat: the nose (+y of the picture) points north (-z), the top faces up
       geometry.rotateX(-Math.PI / 2);
-      this.cache.set(key, geometry);
+      this.sides.set(key, geometry);
+    }
+    return geometry;
+  }
+
+  /**
+   * The top of a hull: a fine grid over the sprite, raised by how far each point is inside the outline, rounded like a
+   * pillow (a quarter circle from the edge up to the full height). The sprite's see-through pixels cut the exact outline.
+   */
+  top(hull: string): THREE.BufferGeometry {
+    const key = hull.toLowerCase();
+    let geometry = this.tops.get(key);
+    if (geometry === undefined) {
+      const grid = this.outlines.insetGrid ?? 64;
+      const data = this.outlines.hulls[key]?.inset;
+      const inset = data === undefined ? null : Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+      const n = TOP_SEGMENTS;
+      geometry = new THREE.PlaneGeometry(1, 1, n, n);
+      geometry.rotateX(-Math.PI / 2);
+      const position = geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < position.count; i++) {
+        // the grid points run row by row from the top of the picture, as the inset data does
+        const gx = Math.round(((i % (n + 1)) * grid) / n);
+        const gy = Math.round((Math.floor(i / (n + 1)) * grid) / n);
+        const k = inset === null ? 1 : inset[gy * (grid + 1) + gx]! / 255;
+        position.setY(i, THICKNESS + BULGE * Math.sqrt(1 - (1 - k) * (1 - k)));
+      }
+      position.needsUpdate = true;
+      geometry.computeVertexNormals();
+      this.tops.set(key, geometry);
     }
     return geometry;
   }
 
   dispose(): void {
-    for (const g of this.cache.values()) g.dispose();
-    this.cache.clear();
+    for (const g of this.sides.values()) g.dispose();
+    for (const g of this.tops.values()) g.dispose();
+    this.sides.clear();
+    this.tops.clear();
   }
 }
 
@@ -51,7 +89,9 @@ export class ShipVisual {
       alphaTest: 0.5, metalness: 0.45, roughness: 0.5, normalMap: textures.normal(hull), normalScale: new THREE.Vector2(1.2, 1.2),
     });
     this.side = new THREE.MeshStandardMaterial({ color: 0x1a1d24, metalness: 0.5, roughness: 0.6 });
-    this.mesh = new THREE.Mesh(geometries.get(hull), [this.top, this.side]);
+    // the rounded top carries the picture; the extruded outline below it is the sides
+    this.mesh = new THREE.Mesh(geometries.top(hull), this.top);
+    this.mesh.add(new THREE.Mesh(geometries.get(hull), this.side));
     this.mesh.scale.set(this.span, this.span, this.span);
     this.mesh.userData['ship'] = index;
     this.group.add(this.mesh);
