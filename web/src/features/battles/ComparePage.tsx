@@ -16,6 +16,7 @@ import { compareRecordings } from '@/viewer/compare';
 import type { Comparison } from '@/viewer/compare';
 import { loadDemoIndex, loadJson } from '@/viewer/loader';
 import { Playback, SPEEDS } from '@/viewer/playback';
+import { introTicks } from '@/viewer/intro';
 import type { BattleScene, SceneOptions } from '@/viewer/scene';
 import { BattleSource } from '@/viewer/source';
 import { useBattle } from './useBattle';
@@ -63,7 +64,8 @@ export function ComparePage() {
 
 function Compare({ stored, live, seed, onSeed }: { stored: LoadedBattle; live: Live; seed: string | null; onSeed: (s: string | null) => void }) {
   const ticks = live.status === 'done' ? Math.max(stored.source.ticks, live.battle.source.ticks) : stored.source.ticks;
-  const playback = useMemo(() => new Playback(ticks, stored.source.ticksPerSecond), [ticks, stored]);
+  // the same warp-in intro as the battle page, before tick 0 (only for show: the comparison is about ticks 0 on)
+  const playback = useMemo(() => new Playback(ticks, stored.source.ticksPerSecond, -introTicks(stored.source.ticksPerSecond)), [ticks, stored]);
   const view = usePlayback(playback);
   const [selected, setSelected] = useState<number | null>(null);
   const [seedInput, setSeedInput] = useState(seed ?? String(stored.source.recording.seed));
@@ -109,8 +111,8 @@ function Compare({ stored, live, seed, onSeed }: { stored: LoadedBattle; live: L
       </div>
       <footer className="flex flex-wrap items-center gap-3 border-t border-border px-3 py-2">
         <Button size="icon" variant="secondary" onClick={() => playback.toggle()} aria-label={view.playing ? 'Pause' : 'Play'}>{view.playing ? <Pause /> : <Play />}</Button>
-        <Slider className="min-w-40 flex-1" min={0} max={ticks} step={1} value={[Math.round(view.tick)]} onValueChange={(v) => playback.seek(Array.isArray(v) ? (v[0] ?? 0) : v)} aria-label="Position" />
-        <span className="text-xs tabular-nums text-muted-foreground">tick {Math.round(view.tick)} / {ticks}</span>
+        <Slider className="min-w-40 flex-1" min={playback.firstTick} max={ticks} step={1} value={[Math.round(view.tick)]} onValueChange={(v) => playback.seek(Array.isArray(v) ? (v[0] ?? 0) : v)} aria-label="Position" />
+        <span className="text-xs tabular-nums text-muted-foreground">{view.tick < 0 ? `T-${(Math.ceil((-view.tick / stored.source.ticksPerSecond) * 10) / 10).toFixed(1)}` : `tick ${Math.round(view.tick)}`} / {ticks}</span>
         <ToggleGroup value={[String(view.speed)]} onValueChange={(v) => v[0] !== undefined && playback.setSpeed(Number(v[0]))} aria-label="Speed">
           {SPEEDS.map((s) => <ToggleGroupItem key={s} value={String(s)}>{s}×</ToggleGroupItem>)}
         </ToggleGroup>
