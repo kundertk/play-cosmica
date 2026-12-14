@@ -286,7 +286,7 @@ Phase 1, battle viewer pilot (no server)
 - `web/` workspace with Vite, React, Tailwind, shadcn/ui.
 - Canned demo battles (duel, fleet, missiles against anti-missile guns, drones, boarding, one with 50 or more ships) as static JSON.
 - Viewer with the frame source interface, recording writer and reader, `EngineSource` in a Web Worker.
-- Controls, ship details panel, event effects, camera modes, touch input.
+- Controls, ship details panel, camera modes, touch input, and every effect of the old viewer (laser lines, damage text, smoke trails, explosions, target lines, mode and boarding text, selection ring). The owner wants all of them in the first version. Sound comes later.
 - The dev-only side by side page.
 - Exit: you are happy with the look, it is smooth on your iPhone, and the hash badge works.
 
