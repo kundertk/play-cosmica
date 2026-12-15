@@ -527,3 +527,41 @@ class TestRunningBattlesForTheGalaxy(object):
         messages = engineio.run_battles(galaxy, [battle], fake('file:%s' % path), str(tmp_path / 'rules'))
         assert len(messages) == 1 and 'result error' in messages[0]
         assert sorted(galaxy.ships) == ships
+
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUNDLE = os.path.join(ROOT, 'engine-cli', 'dist', 'cli.bundle.mjs')
+
+
+def server_main():
+    """Server/main.py as a module (it only starts the server when run as a script)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('cosmica_server_main', os.path.join(ROOT, 'Server', 'main.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestDefaultEngine(object):
+    """The server fights its battles in the Node engine unless told `--engine legacy`."""
+
+    def test_the_node_engine_is_the_default(self):
+        main = server_main()
+        if not os.path.isfile(BUNDLE):
+            pytest.skip('engine bundle not built')
+        assert main.battleEngineCommand(None) == ['node', BUNDLE]
+
+    def test_legacy_keeps_the_old_simulator(self):
+        assert server_main().battleEngineCommand('legacy') is None
+
+    def test_an_engine_that_cannot_run_stops_the_server(self):
+        with pytest.raises(SystemExit):
+            server_main().battleEngineCommand('no-such-program --flag')
+
+    @pytest.mark.skipif(not (os.path.isfile(BUNDLE) and __import__('shutil').which('node')), reason='needs node and the engine bundle')
+    def test_a_battle_fought_in_the_node_engine_updates_the_galaxy(self, galaxy, database, tmp_path):
+        arena, battle = build_scenario(galaxy)
+        enemy = [sid for sid, s in battle.shipsDict.items() if s['empireID'] == '2']
+        messages = engineio.run_battles(galaxy, [battle], server_main().DEFAULT_ENGINE, str(tmp_path / 'rules'))
+        assert messages == ['ShipBattle success']
+        assert all(sid not in galaxy.ships for sid in enemy)   # three strong ships against one weak one

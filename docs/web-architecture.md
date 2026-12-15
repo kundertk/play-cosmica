@@ -100,7 +100,7 @@ A plain Python module (no web code) that holds what the 53 `xmlrpc_*` methods in
 - Round processing, in order: apply orders, end-of-round game logic, fight battles through the engine (section 7), apply results, save, set the next `roundEndsAt`, push events.
 
 ### 4.4 Battles at round end
-Existing and tested: `engineio.run_battles(galaxy, battles, command, rules_dir)` writes the rules file, builds requests, runs one Node process per battle (four at a time) and applies each result. `Server/main.py --engine "node .../cli.bundle.mjs"` turns it on. In the web server this becomes the only way battles are fought (the in-process Panda3D simulator is retired), and each battle is also recorded (section 7).
+Existing and tested: `engineio.run_battles(galaxy, battles, command, rules_dir)` writes the rules file, builds requests, runs one Node process per battle (four at a time) and applies each result. It is the server's default (`--engine legacy` brings back the old simulator; the py3 image includes Node). In the web server this becomes the only way battles are fought (the in-process Panda3D simulator is retired), and each battle is also recorded (section 7).
 
 ### 4.5 Python version
 Done: `docker/Dockerfile.py3` is `python:3.14-slim` (3.14.11, Twisted 26.10, panda3d 1.10.16). All 481 tests, the old server probe (`scripts/py3 server-test`) and the battle probe pass unchanged; the only fix was a test fixture pytest deprecates. 3.15 is out, but panda3d has no 3.15 wheels, and the old in-process battle simulator (the server's default battle path and the reference for the engine interface tests) needs panda3d through `client/directapp.py`. Moving to 3.15 means making the Node engine the only battle path and retiring that simulator and its tests.

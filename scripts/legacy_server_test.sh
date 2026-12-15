@@ -16,7 +16,7 @@ for i in $(seq 1 30); do
 done
 python ../scripts/legacy_probe.py 8000 COSMICA1
 STATUS=$?
-echo "---- server log (tail) ----"; tail -15 /tmp/server.log
+echo "---- server log (tail) ----"; grep -m1 "Ship battles run" /tmp/server.log; tail -15 /tmp/server.log
 kill $SERVER_PID 2>/dev/null; wait $SERVER_PID 2>/dev/null
 rm -rf ../Database/COSMICA1 client.data
 exit $STATUS

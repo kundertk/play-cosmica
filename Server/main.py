@@ -141,6 +141,26 @@ def SIGHUP_CustomEventHandler(num, frame):
     print("saving")
     reactor.callInThread(anwserver.saveAllGalaxies, app)
 
+# The battle engine the server uses unless told otherwise: the TypeScript engine's bundled command line, run by Node.
+DEFAULT_ENGINE = ['node', os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'engine-cli', 'dist', 'cli.bundle.mjs')]
+
+
+def battleEngineCommand(option):
+    """The command that fights ship battles at round end, from the --engine option: the Node engine by default, the
+    given command, or None for 'legacy' (the old in-process simulator). Stops the server if the engine cannot run,
+    rather than quietly fighting with another engine."""
+    import shlex
+    if option == 'legacy':
+        return None
+    command = shlex.split(option) if option else list(DEFAULT_ENGINE)
+    if shutil.which(command[0]) is None:
+        sys.exit("battle engine: '%s' not found (install Node, pass --engine, or --engine legacy)" % command[0])
+    if option is None and not os.path.isfile(command[1]):
+        sys.exit("battle engine: %s is missing; build it with: scripts/node run npm run build -w engine-cli "
+                 "(or start with --engine legacy)" % command[1])
+    return command
+
+
 if __name__ == '__main__':
 
     setupLogging()
@@ -154,7 +174,7 @@ if __name__ == '__main__':
                                        Option("-s", dest="singleplayer", default=0),
                                        Option("-c", dest="config", default="server"),
                                        Option("--engine", dest="engine", default=None,
-                                              help="command of the battle engine, for example 'node /path/cli.bundle.mjs'; default: the old in-process simulator"),
+                                              help="command of the battle engine (default: node engine-cli/dist/cli.bundle.mjs); 'legacy' for the old in-process simulator"),
                                        Option("--rules-dir", dest="rulesdir", default=None,
                                               help="where the engine's rules files go (default: Database/<galaxy>/rules)")
                                        ])
@@ -179,11 +199,12 @@ if __name__ == '__main__':
     
     config = loadConfigFromProfile(profile=config)
     globals.serverMode = 1
-    if options.engine:
-        import shlex
-        globals.battleEngineCommand = shlex.split(options.engine)
-        globals.battleRulesDir = options.rulesdir
-        logging.info("Ship battles run in the engine: %s" % options.engine)
+    globals.battleEngineCommand = battleEngineCommand(options.engine)
+    globals.battleRulesDir = options.rulesdir
+    if globals.battleEngineCommand is None:
+        logging.info("Ship battles run in the old in-process simulator")
+    else:
+        logging.info("Ship battles run in the engine: %s" % ' '.join(globals.battleEngineCommand))
 
     if singleplayer == 1:
         logging.info("Singleplayer mode activated")
