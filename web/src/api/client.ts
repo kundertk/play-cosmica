@@ -1,0 +1,79 @@
+// The typed client for the server's JSON API. The types come from schema/openapi.json (npm run gen:api -w web).
+import type { components } from './schema';
+
+export type Schemas = components['schemas'];
+export type Game = Schemas['GameOut'];
+export type Account = Schemas['AccountOut'];
+export type AdminAccount = Schemas['AdminAccountOut'];
+export type AuthConfig = Schemas['AuthConfig'];
+export type MapInfo = Schemas['MapOut'];
+export type AdminStatus = Schemas['AdminStatus'];
+export type GameCreate = Schemas['GameCreateIn'];
+
+const BASE = '/api/v1';
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method, credentials: 'same-origin', headers: { 'X-Cosmica-Client': 'web' } };
+  if (body !== undefined) {
+    (init.headers as Record<string, string>)['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(BASE + path, init);
+  if (res.status === 204) return undefined as T;
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    // not JSON (a proxy error page, for example)
+  }
+  if (!res.ok) {
+    const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+    throw new ApiError(res.status, err?.code ?? 'error', err?.message ?? `The server answered ${res.status}.`);
+  }
+  return data as T;
+}
+
+const get = <T>(path: string) => request<T>('GET', path);
+const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {});
+
+export const api = {
+  config: () => get<AuthConfig>('/auth/config'),
+  me: () => get<Account>('/auth/me'),
+  login: (email: string, password: string) => post<Schemas['AuthOut']>('/auth/login', { email, password }),
+  register: (b: Schemas['RegisterIn']) => post<Schemas['AuthOut']>('/auth/register', b),
+  logout: () => post<void>('/auth/logout'),
+  changeNickname: (nickname: string) => post<Account>('/auth/nickname', { nickname }),
+  changePassword: (current_password: string, new_password: string) =>
+    post<Account>('/auth/password', { current_password, new_password }),
+
+  games: () => get<Game[]>('/games'),
+  game: (id: string) => get<Game>(`/games/${id}`),
+  join: (id: string) => post<Game>(`/games/${id}/join`),
+  leave: (id: string) => post<Game>(`/games/${id}/leave`),
+  ready: (id: string, ready: boolean) => post<Game>(`/games/${id}/ready`, { ready }),
+
+  admin: {
+    status: () => get<AdminStatus>('/admin/status'),
+    maps: () => get<MapInfo[]>('/admin/maps'),
+    games: () => get<Game[]>('/admin/games'),
+    createGame: (b: GameCreate) => post<Game>('/admin/games', b),
+    start: (id: string) => post<Game>(`/admin/games/${id}/start`),
+    end: (id: string) => post<Game>(`/admin/games/${id}/end`),
+    forceRound: (id: string) => post<Game>(`/admin/games/${id}/force-round`),
+    newCode: (id: string) => post<Schemas['CodeOut']>(`/admin/games/${id}/new-code`),
+    deleteGame: (id: string) => request<void>('DELETE', `/admin/games/${id}`),
+    accounts: () => get<AdminAccount[]>('/admin/accounts'),
+    createAccount: (b: Schemas['AdminAccountIn']) => post<AdminAccount>('/admin/accounts', b),
+    updateAccount: (id: string, b: Schemas['AdminAccountUpdate']) => request<AdminAccount>('PATCH', `/admin/accounts/${id}`, b),
+  },
+};

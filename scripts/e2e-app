@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Browser tests that need the real server: starts the `server-e2e` service on a fresh ./server-data-e2e, runs Playwright against
+# the web dev server (which passes /api and /ws on to it), then stops the server.
+#   scripts/e2e-app <playwright arguments>      e.g. scripts/e2e-app test server-flow --project=desktop
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[ "${1:-}" = test ] && shift
+rm -rf server-data-e2e
+dc() { docker compose --profile server --profile e2e "$@"; }
+cleanup() { dc stop server-e2e >/dev/null 2>&1 || true; dc rm -f server-e2e >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+dc up -d server-e2e
+for i in $(seq 1 60); do
+  if dc exec -T server-e2e python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz').status==200 else 1)" >/dev/null 2>&1; then break; fi
+  sleep 1
+  [ "$i" = 60 ] && { echo "the e2e server did not start" >&2; dc logs server-e2e | tail -20 >&2; exit 1; }
+done
+dc run --rm -e COSMICA_API=http://server-e2e:8000 -e COSMICA_E2E_DATA=/app/server-data-e2e e2e sh -c 'cd web && npx playwright test "$@"' _ "$@"

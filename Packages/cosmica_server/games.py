@@ -220,7 +220,7 @@ class GameService:
                 raise not_found('No such game.')
             self.add_member(s, game, account)
             s.commit()
-            self._publish_players(game, 'player.joined')
+            self.announce_players(game, 'player.joined')
             return self.view(game, account)
 
     def leave(self, account, game_id):
@@ -238,7 +238,8 @@ class GameService:
             self.hub.publish({'type': 'player.left', 'game_id': game.id}, audience)
             return self.view(game, account)
 
-    def _publish_players(self, game, kind):
+    def announce_players(self, game, kind):
+        """Tell the game's players (and the admins) that the player list changed."""
         self.hub.publish({'type': kind, 'game_id': game.id}, {m.account_id for m in game.memberships})
 
     # ---- starting a galaxy game ---------------------------------------------------------------------------------

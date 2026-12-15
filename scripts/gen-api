@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Regenerate the web API contract: schema/openapi.json (from the FastAPI app) and web/src/api/schema.d.ts (TypeScript types).
+# Run after changing a route or a model in Packages/cosmica_server, and commit both files. A test compares the OpenAPI file.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+docker compose --profile py3 run --rm py3 sh -c 'python -m cosmica_server.openapi > schema/openapi.json'
+docker compose --profile node run --rm node npm run gen:api -w web
+echo "wrote schema/openapi.json and web/src/api/schema.d.ts"

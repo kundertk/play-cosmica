@@ -130,6 +130,8 @@ class AccountService:
             token = self._new_session(s, account, user_agent)
             s.commit()
             joined = game
+        if game is not None:
+            self.games.announce_players(game, 'player.joined')
         if setup is not None:
             try:
                 self.setup_code_path.unlink()

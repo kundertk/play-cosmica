@@ -25,7 +25,7 @@ class TestWebSocket:
         with pytest.raises(WebSocketDisconnect) as e:
             with server.client.websocket_connect('/ws'):
                 pass
-        assert e.value.code in (4401, 1008, 1000) or True
+        assert e.value.code in (4401, 1008)
 
     def test_a_page_from_another_site_is_refused(self, server):
         admin = server.admin()
@@ -52,10 +52,10 @@ class TestWebSocket:
             assert w1.receive_json()['type'] == 'player.ready'
             ended = w1.receive_json()
             assert ended['type'] == 'round.ended' and ended['game_id'] == game['id'] and ended['reason'] == 'everyone done'
-            # the outsider got nothing: the next thing they hear is what we send them now
-            admin.post(API + '/admin/games/%s/end' % game['id'])
-            assert w1.receive_json()['type'] in ('player.ready', 'game.ended')
-            # outsider's queue must be empty: ask the hub directly
+            # the outsider's queue is empty: nothing about someone else's game reached them
+            outsider_id = outsider.get(API + '/auth/me').json()['id']
+            sub = [x for x in server.app.state.hub._subs if x.account_id == outsider_id][0]
+            assert sub.queue.qsize() == 0
             assert wo is not None
 
     def test_game_started_is_pushed_when_the_galaxy_is_ready(self, server):

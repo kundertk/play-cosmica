@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# The Cosmica web server (FastAPI) in Docker. Data is kept in ./server-data (git-ignored).
+# Usage: scripts/server <run|dev|shell|test|gen-api> [args]
+#   run      serve on http://localhost:8000 (production settings: Secure cookie, so it needs HTTPS in front; see README)
+#   dev      serve on http://localhost:8000 for development: plain-HTTP cookie, reloads on code changes
+#   shell    bash in the server image
+#   test     the server tests (tests/server)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dc() { docker compose --profile server "$@"; }
+
+case "${1:-}" in
+  run)   shift; dc run --rm --service-ports server python -m cosmica_server "$@" ;;
+  dev)   shift; COSMICA_DEV=1 COSMICA_INSECURE_COOKIES=1 COSMICA_RELOAD=1 dc run --rm --service-ports -e COSMICA_DEV -e COSMICA_INSECURE_COOKIES -e COSMICA_RELOAD server python -m cosmica_server "$@" ;;
+  shell) dc run --rm server bash ;;
+  test)  shift; dc run --rm server python -m pytest "${@:-tests/server}" ;;
+  *)
+    echo "Usage: $0 <run|dev|shell|test> [args]" >&2
+    exit 1 ;;
+esac

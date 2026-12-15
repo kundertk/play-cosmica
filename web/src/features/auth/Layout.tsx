@@ -1,0 +1,54 @@
+import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { useAuth } from './AuthContext';
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `rounded-md px-2 py-1 text-sm ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
+
+export function Layout() {
+  const { account, signOut } = useAuth();
+  return (
+    <div className="min-h-dvh">
+      <header className="border-b border-border pt-[env(safe-area-inset-top)]">
+        <nav className="mx-auto flex max-w-3xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
+          <Link to="/" className="mr-2 font-semibold">
+            Cosmica
+          </Link>
+          {account && (
+            <>
+              <NavLink to="/games" className={linkClass}>
+                Games
+              </NavLink>
+              {account.is_admin && (
+                <NavLink to="/admin" className={linkClass}>
+                  Admin
+                </NavLink>
+              )}
+            </>
+          )}
+          <NavLink to="/demos" className={linkClass}>
+            Battles
+          </NavLink>
+          <span className="flex-1" />
+          {account ? (
+            <>
+              <NavLink to="/account" className={linkClass}>
+                {account.nickname}
+              </NavLink>
+              <Button size="sm" variant="ghost" onClick={() => void signOut()}>
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <NavLink to="/login" className={linkClass}>
+              Sign in
+            </NavLink>
+          )}
+        </nav>
+      </header>
+      <main className="mx-auto max-w-3xl space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <Outlet />
+      </main>
+    </div>
+  );
+}

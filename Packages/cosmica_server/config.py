@@ -68,7 +68,7 @@ class Settings:
             kwargs['web_dir'] = Path(env['COSMICA_WEB_DIR'])
         dev = _flag(env, 'COSMICA_DEV')
         return cls(
-            data_dir=Path(env.get('COSMICA_DATA_DIR', str(REPO_ROOT / 'data'))),
+            data_dir=Path(env.get('COSMICA_DATA_DIR', str(REPO_ROOT / 'server-data'))),
             dev=dev,
             insecure_cookies=_flag(env, 'COSMICA_INSECURE_COOKIES'),
             registration=env.get('COSMICA_REGISTRATION', 'invite'),

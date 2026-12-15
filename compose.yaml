@@ -49,7 +49,7 @@ services:
     working_dir: /app
     ipc: host
 
-  # The web server (FastAPI). Same image as py3, its own profile. Data in ./data (git-ignored); scripts/server, scripts/dev.
+  # The web server (FastAPI). Same image as py3, its own profile. Data in ./server-data (git-ignored); scripts/server, scripts/dev.
   server:
     profiles: ["server"]
     build:
@@ -61,8 +61,27 @@ services:
     ports:
       - "8000:8000"
     environment:
-      COSMICA_DATA_DIR: ${COSMICA_DATA_DIR:-/app/data}
+      COSMICA_DATA_DIR: ${COSMICA_DATA_DIR:-/app/server-data}
       COSMICA_DEV: ${COSMICA_DEV:-0}
+      COSMICA_INSECURE_COOKIES: ${COSMICA_INSECURE_COOKIES:-0}
+      COSMICA_RELOAD: ${COSMICA_RELOAD:-0}
       COSMICA_REGISTRATION: ${COSMICA_REGISTRATION:-invite}
       COSMICA_ROUND_CHECK_SECONDS: ${COSMICA_ROUND_CHECK_SECONDS:-60}
+    command: ["python", "-m", "cosmica_server"]
+
+  # A second server for the browser tests (scripts/e2e-app): its own data folder, no published port.
+  server-e2e:
+    profiles: ["server"]
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.py3
+    volumes:
+      - .:/app
+    working_dir: /app
+    environment:
+      COSMICA_DATA_DIR: /app/server-data-e2e
+      COSMICA_DEV: "1"
+      COSMICA_INSECURE_COOKIES: "1"
+      COSMICA_REGISTRATION: invite
+      COSMICA_ROUND_CHECK_SECONDS: "2"
     command: ["python", "-m", "cosmica_server"]

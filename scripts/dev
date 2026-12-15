@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Development: the Python server (reloads on code changes) and the web dev server, together.
+#   web:    http://localhost:5173 (and http://<this Mac's address>:5173 from a phone on the same Wi-Fi)
+#   server: http://localhost:8000 (the web dev server passes /api and /ws on to it, so one address is enough)
+# Data lives in ./server-data. The first start prints a one-time setup code in the server log (also in server-data/setup-code.txt).
+# Ctrl-C stops both.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+export COSMICA_DEV=1 COSMICA_INSECURE_COOKIES=1 COSMICA_RELOAD=1
+dc() { docker compose --profile server --profile node "$@"; }
+
+cleanup() { echo; echo "stopping the server"; dc stop server >/dev/null 2>&1 || true; dc rm -f server >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+dc up -d server
+echo "server log: docker compose --profile server logs -f server    (setup code: server-data/setup-code.txt)"
+dc run --rm --service-ports node npm run dev

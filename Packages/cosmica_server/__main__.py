@@ -14,8 +14,14 @@ def main():
         app = create_app(Settings.from_env())
     except ConfigError as e:
         raise SystemExit('configuration error: %s' % e)
-    uvicorn.run(app, host=os.environ.get('COSMICA_HOST', '0.0.0.0'), port=int(os.environ.get('COSMICA_PORT', '8000')),
-                log_level='info')
+    host, port = os.environ.get('COSMICA_HOST', '0.0.0.0'), int(os.environ.get('COSMICA_PORT', '8000'))
+    if os.environ.get('COSMICA_RELOAD') == '1' and Settings.from_env().dev:
+        # development: restart when the Python code changes (the app is then built again by uvicorn)
+        del app
+        uvicorn.run('cosmica_server.app:create_app', factory=True, host=host, port=port, reload=True,
+                    reload_dirs=['/app/Packages/cosmica_server', '/app/Packages/anw'], log_level='info')
+        return
+    uvicorn.run(app, host=host, port=port, log_level='info')
 
 
 if __name__ == '__main__':

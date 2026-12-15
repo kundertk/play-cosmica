@@ -11,7 +11,8 @@
     "test": "vitest run",
     "sprites": "node scripts/build-sprites.mjs",
     "predev": "grep -q \"insetGrid\" public/sprites/hulls.json 2>/dev/null || npm run sprites",
-    "prebuild": "grep -q \"insetGrid\" public/sprites/hulls.json 2>/dev/null || npm run sprites"
+    "prebuild": "grep -q \"insetGrid\" public/sprites/hulls.json 2>/dev/null || npm run sprites",
+    "gen:api": "openapi-typescript ../schema/openapi.json -o src/api/schema.d.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.0",
@@ -23,6 +24,7 @@
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.3.1",
     "d3-contour": "4.0.2",
+    "openapi-typescript": "7.13.0",
     "sharp": "0.35.6",
     "simplify-js": "1.2.4",
     "tailwindcss": "4.3.5",

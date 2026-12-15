@@ -12,7 +12,7 @@ export function DemoList() {
     loadDemoIndex().then(setDemos, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-4 pt-[max(1rem,env(safe-area-inset-top))]">
+    <div className="space-y-4">
       <h1 className="text-xl font-semibold">Cosmica battles</h1>
       <p className="text-sm text-muted-foreground">Demo battles fought by the battle engine with the game's real ship designs. Pick one to watch.</p>
       {error !== null && <p className="text-sm text-red-400">Could not load the list: {error}</p>}
@@ -39,6 +39,6 @@ export function DemoList() {
           </Link>
         ))}
       </div>
-    </main>
+    </div>
   );
 }
