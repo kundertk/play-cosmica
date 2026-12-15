@@ -34,10 +34,12 @@ Non-goals (for now)
 | Python | 3.14 in the Docker image (done; 3.15 waits for panda3d wheels or the end of the old simulator) | Done |
 | Old API | Retire XML-RPC and Twisted once the web API covers it. No GraphQL | Decided |
 | API | Versioned JSON endpoints, screen-shaped reads, command POSTs, WebSocket push, OpenAPI as the source of truth | Decided |
-| Storage | Galaxy stays pickled; SQLite for accounts, game list, shares | Decided |
-| Accounts | Email and password with a display name; random UUIDs; accounts are per server | Decided |
+| Storage | Galaxy stays pickled; SQLite for accounts, game list, shares, through SQLAlchemy 2.0 with Alembic migrations (Postgres possible later) | Decided |
+| Accounts | Email, nickname and password; others only ever see nicknames, email only to the owner and admins; random UUIDs; accounts are per server | Decided |
+| Registration | `invite` by default (a game code, needed only to register), or `open`, `closed`; the first admin through a one-time setup code printed at first start | Decided (see `docs/plan-phase2-3.md`) |
 | Email | Deferred. An `EmailSender` interface with a console backend now, SMTP later (provider chosen by configuration) | Decided |
-| Games | Admin creates and starts games; empty slots become AI; player-created games in phase 2 | Decided |
+| Games | Admin creates and starts games; empty slots become AI; player-created games later (Phase 7); games have a kind, `galaxy` or `arena` | Decided |
+| Arena | First playable mode (Phase 3): full tech, design ships, a fleet within a Battle Value budget, free-for-all over several rounds | Decided (see `docs/plan-phase2-3.md`) |
 | Rounds | Ends when the last human ends their turn, or at a stored end time (`roundEndsAt`), whichever comes first. Hourly checks are enough | Decided |
 | Battle storage | A version-independent recording is the canonical replay (A). Re-simulating with the current engine is also possible (C) | Decided |
 | Sharing | Participants and admin can always watch; any participant can create a share link (UUID v4); revocable; no expiry | Decided (defaults accepted) |
@@ -48,8 +50,8 @@ Non-goals (for now)
 | Devices | Desktop first; iPhone iOS 26+ must run battles; fully responsive long term | Decided |
 | First pilot | Battle viewer with canned demo battles; dev-only side by side replay vs. live re-simulation | Decided |
 | Server state in the UI | TanStack Query for server data, React Router for routes | Proposed |
-| Sessions | Server-side sessions in SQLite, HttpOnly cookie | Proposed |
-| Password hashing | argon2id | Proposed |
+| Sessions | Server-side sessions in SQLite, HttpOnly cookie | Decided |
+| Password hashing | argon2id, at least 10 characters | Decided |
 
 Rejected: GraphQL (one client, and visibility rules belong in one place on the server); webpack (nothing legacy to support); Svelte (React chosen for ecosystem and tooling); Discord login (not wanted); extending Twisted (no typed contract); a mixed tunnel/central-directory design for phase 1.
 
@@ -239,7 +241,7 @@ Tailwind breakpoints and container queries, no fixed pixel layouts, `dvh` units,
 Safari 26 and newer on iOS, current and previous versions of Chrome, Edge, Firefox and desktop Safari. Playwright runs Chromium, Firefox and WebKit, plus mobile emulation; real iPhone tests are manual. During development open the Vite dev server on the phone through the Mac's LAN address.
 
 ## 9. Admin interface
-Phase 1 scope (proposed, to confirm): list and create games (map, name, round length), start a game, force end a round, end or delete a game, list accounts, disable an account, reset a password, view server status. Absent players are an open question (section 15). The first admin is created from the command line (a script or environment setting), never through the website.
+Decided for Phase 2 in `docs/plan-phase2-3.md` (web pages under `/admin`, first admin by setup code). The original proposal: list and create games (map, name, round length), start a game, force end a round, end or delete a game, list accounts, disable an account, reset a password, view server status. Absent players are an open question (section 15). The first admin is created from the command line (a script or environment setting), never through the website.
 
 ## 10. Email (later)
 `EmailSender.send(to, subject, body)` with a console backend (logs the message) for development and tests, and an SMTP backend configured by environment (host, port, user, password, from). Provider can be changed without code changes. Phase 1 has no verification and no email; the admin resets forgotten passwords. When email arrives: address verification, password reset and round notices, using the existing `emailFirstTimePlayers` code as a reference.
@@ -290,11 +292,9 @@ Phase 1, battle viewer pilot (no server): **built, see "Phase 1 as built" below.
 - Exit: you are happy with the look, it is smooth on your iPhone, and the hash badge works.
 - Status: the iPhone check passed (the owner, over Wi-Fi to the dev server: "runs good enough"). Still open: the hash badge in Firefox and WebKit (it never appears there; Chromium matches exactly).
 
-Phase 2, server skeleton
-- FastAPI app, SQLite, accounts and sessions, game list, join, admin create and start, WebSocket, the OpenAPI to TypeScript pipeline, Docker image and compose.
-- Exit: register, log in, admin creates and starts a game, a player joins.
+Phase 2, server, and Phase 3, Arena (the first playable mode): **see `docs/plan-phase2-3.md`** (decisions, work in order, exit criteria). In short: Phase 2 is accounts, game codes, admin pages, WebSocket and the round loop, proven on the full galaxy game; Phase 3 is the Arena.
 
-Phase 3, playable slices (each ends with something usable)
+Phase 4, the full galaxy game, in playable slices (each ends with something usable)
 1. Galaxy map and empire status, read only.
 2. Orders: end turn, move ships, industry.
 3. Mail.
@@ -302,13 +302,13 @@ Phase 3, playable slices (each ends with something usable)
 5. Trade, market and diplomacy.
 6. Captains, statistics.
 
-Phase 4, battles in the product
+Phase 5, battles in the full game
 - Fight and record battles at round end, store them, history list, replay page, share links, participants check.
 
-Phase 5, polish
+Phase 6, polish
 - Phone layouts for more screens, email (verification, reset, round notices), backups hardening, accessibility pass.
 
-Phase 6, later
+Phase 7, later
 - Player-created games with caps, solo games, tutorial, glTF ship models, optional central directory, scenario builder in the viewer.
 
 ## 15. Risks and open questions
