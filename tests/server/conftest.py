@@ -17,8 +17,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from cosmica_server.app import create_app  # noqa: E402
 from cosmica_server.config import Settings  # noqa: E402
 
-HEADERS = {'X-Cosmica-Client': 'web'}
-PASSWORD = 'correct horse battery'
+from server_helpers import HEADERS, PASSWORD  # noqa: E402
 
 
 @pytest.fixture(scope='session')

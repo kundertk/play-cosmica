@@ -3,9 +3,7 @@ import re
 
 import pytest
 
-from conftest import HEADERS, PASSWORD  # noqa: F401  (tests/server/conftest.py)
-
-API = '/api/v1'
+from server_helpers import API, PASSWORD
 
 
 def register(c, email='a@example.com', nickname='Alpha', password=PASSWORD, code=None):
