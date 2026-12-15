@@ -44,6 +44,7 @@ Non-goals (for now)
 | UI | React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Table | Decided |
 | Rendering | Three.js with the WebGL 2 renderer, behind a thin wrapper | Decided (renderer choice: proposed) |
 | Ship visuals | 3D camera over the 2D sim; ships as extruded sprites first, models later | Decided |
+| Galaxy map | Three.js too, with a top-down camera, reusing the battle viewer's camera, touch, selection and glow code (not SVG or PixiJS) | Decided (owner, December 2026) |
 | Devices | Desktop first; iPhone iOS 26+ must run battles; fully responsive long term | Decided |
 | First pilot | Battle viewer with canned demo battles; dev-only side by side replay vs. live re-simulation | Decided |
 | Server state in the UI | TanStack Query for server data, React Router for routes | Proposed |
@@ -227,6 +228,9 @@ React, React Router, TanStack Query (server data) and TanStack Table, Tailwind, 
 - Interpolate between ticks (the engine runs 50 ticks per second).
 - Axis convention: engine heading is a compass angle with 0 along +y. Fix the mapping to Three.js once, in one place, before any model work.
 - Later: glTF models per hull, chosen by the viewer if present (draco or meshopt compression), with a tint mask replacing the baked colors.
+
+### 8.3a Galaxy map
+Drawn with Three.js like the battle viewer (decision of the owner): a top-down (orthographic or nearly so) camera over the systems, trade routes and fleets, with the viewer's pan and zoom, touch handling, tap to select and glow. The rest of the screen (empire status, system details, orders) is ordinary React and Tailwind around the canvas. Built in Phase 3, slice 1.
 
 ### 8.4 Responsive rules
 Tailwind breakpoints and container queries, no fixed pixel layouts, `dvh` units, nothing that needs hover, bottom sheets (drawer) for details on small screens. Dense screens (galaxy map, market, design editor) get their own phone layouts later, one at a time.
