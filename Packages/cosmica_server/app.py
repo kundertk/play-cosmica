@@ -1,0 +1,322 @@
+"""The FastAPI app: routes, cookies, headers, WebSocket, the round check. Logic lives in accounts.py and games.py."""
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, Depends, FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, select
+from starlette.concurrency import run_in_threadpool
+
+from . import db as dbmod
+from . import schemas as S
+from .accounts import AccountService
+from .config import Settings
+from .errors import ApiError, forbidden
+from .events import EventHub
+from .games import GameService
+from .models import Account, Game
+from .security import RateLimiter
+
+log = logging.getLogger('cosmica.app')
+
+COOKIE = 'cosmica_session'
+CSRF_HEADER = 'x-cosmica-client'
+CSRF_VALUE = 'web'
+API = '/api/v1'
+ERRORS = {400: {'model': S.ErrorBody}, 401: {'model': S.ErrorBody}, 403: {'model': S.ErrorBody},
+          404: {'model': S.ErrorBody}, 409: {'model': S.ErrorBody}, 429: {'model': S.ErrorBody}}
+
+
+def client_ip(request, settings):
+    if settings.trust_proxy:
+        forwarded = request.headers.get('x-forwarded-for')
+        if forwarded:
+            return forwarded.split(',')[-1].strip()      # the address the proxy saw, not what the client claims
+    return request.client.host if request.client else 'unknown'
+
+
+def create_app(settings=None, factory=None):
+    """Build the app. `factory` replaces the galaxy generator (tests)."""
+    settings = settings or Settings.from_env()
+    Path(settings.data_dir).mkdir(parents=True, exist_ok=True)
+    url = 'sqlite:///%s' % settings.db_path
+    dbmod.upgrade(url)
+    engine = dbmod.make_engine(url)
+    sessions = dbmod.make_session_factory(engine)
+    hub = EventHub()
+    limiter = RateLimiter()
+    games = GameService(settings, sessions, engine, hub, factory=factory)
+    accounts = AccountService(settings, sessions, limiter, games)
+
+    @asynccontextmanager
+    async def lifespan(app):
+        games.startup()
+        accounts.ensure_setup_code()
+        hub.bind(asyncio.get_running_loop())
+        task = asyncio.create_task(round_loop())
+        try:
+            yield
+        finally:
+            task.cancel()
+            engine.dispose()
+
+    async def round_loop():
+        while True:
+            await asyncio.sleep(settings.round_check_seconds)
+            try:
+                await asyncio.to_thread(games.check_rounds)
+            except Exception:
+                log.exception('round check failed')
+
+    app = FastAPI(title='Cosmica', version='0.1.0', lifespan=lifespan, docs_url=None, redoc_url=None)
+    app.state.settings = settings
+    app.state.games = games
+    app.state.accounts = accounts
+    app.state.hub = hub
+    app.state.limiter = limiter
+    app.state.engine = engine
+
+    # ---- errors, CSRF header, security headers --------------------------------------------------------------
+    @app.exception_handler(ApiError)
+    async def api_error(_request, exc):
+        return JSONResponse({'error': {'code': exc.code, 'message': exc.message}}, status_code=exc.status)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(_request, exc):
+        first = exc.errors()[0] if exc.errors() else {}
+        where = '.'.join(str(p) for p in first.get('loc', ())[1:])
+        return JSONResponse({'error': {'code': 'invalid_request', 'message': '%s: %s' % (where, first.get('msg', 'invalid'))}},
+                            status_code=422)
+
+    @app.middleware('http')
+    async def guard(request, call_next):
+        # State-changing API calls need a header a browser form or another site cannot add without our consent
+        # (cross-origin requests with it are blocked, because the server sends no CORS headers).
+        if (request.url.path.startswith(API) and request.method not in ('GET', 'HEAD', 'OPTIONS')
+                and request.headers.get(CSRF_HEADER) != CSRF_VALUE):
+            return JSONResponse({'error': {'code': 'csrf', 'message': 'Missing the X-Cosmica-Client header.'}}, status_code=403)
+        response = await call_next(request)
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('Referrer-Policy', 'same-origin')
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+        if request.url.path.startswith(API):
+            response.headers.setdefault('Cache-Control', 'no-store')
+        return response
+
+    # ---- dependencies ---------------------------------------------------------------------------------------
+    def optional_account(request: Request):
+        return accounts.account_for_token(request.cookies.get(COOKIE))
+
+    def current_account(account=Depends(optional_account)):
+        if account is None:
+            raise ApiError(401, 'not_signed_in', 'Sign in first.')
+        return account
+
+    def admin_account(account=Depends(current_account)):
+        if not account.is_admin:
+            raise forbidden('admin_only', 'Admins only.')
+        return account
+
+    def set_cookie(response, token):
+        response.set_cookie(COOKIE, token, max_age=settings.session_days * 86400, httponly=True,
+                            secure=settings.secure_cookies, samesite='lax', path='/')
+
+    def account_out(a, admin=False):
+        data = dict(id=a.id, email=a.email, nickname=a.nickname, is_admin=a.is_admin, created_at=a.created_at)
+        if admin:
+            data['disabled'] = a.disabled
+        return data
+
+    @app.get('/healthz', response_model=S.Health, include_in_schema=False)
+    def healthz():
+        return {'status': 'ok'}
+
+    # ---- auth -----------------------------------------------------------------------------------------------
+    auth = APIRouter(prefix=API + '/auth', tags=['auth'], responses=ERRORS)
+
+    @auth.get('/config', response_model=S.AuthConfig, summary='What the sign-in page needs to know')
+    def auth_config(account=Depends(optional_account)):
+        return {'registration': settings.registration, 'needs_setup': accounts.needs_setup(), 'signed_in': account is not None}
+
+    @auth.post('/register', response_model=S.AuthOut, summary='Register with a game code (or the setup code)')
+    def register(body: S.RegisterIn, request: Request, response: Response):
+        account, token, game = accounts.register(body.email, body.nickname, body.password, body.code,
+                                                 client_ip(request, settings), request.headers.get('user-agent', ''))
+        set_cookie(response, token)
+        return {'account': account_out(account), 'joined_game_id': game.id if game else None}
+
+    @auth.post('/login', response_model=S.AuthOut)
+    def login(body: S.LoginIn, request: Request, response: Response):
+        account, token = accounts.login(body.email, body.password, client_ip(request, settings),
+                                        request.headers.get('user-agent', ''))
+        set_cookie(response, token)
+        return {'account': account_out(account), 'joined_game_id': None}
+
+    @auth.post('/logout', status_code=204)
+    def logout(request: Request, response: Response):
+        accounts.logout(request.cookies.get(COOKIE))
+        response.delete_cookie(COOKIE, path='/')
+        response.status_code = 204
+
+    @auth.get('/me', response_model=S.AccountOut)
+    def me(account=Depends(current_account)):
+        return account_out(account)
+
+    @auth.post('/nickname', response_model=S.AccountOut, summary='Change your nickname')
+    def change_nickname(body: S.NicknameIn, account=Depends(current_account)):
+        return account_out(accounts.change_nickname(account.id, body.nickname))
+
+    @auth.post('/password', response_model=S.AccountOut, summary='Change your password; other sessions end')
+    def change_password(body: S.PasswordIn, request: Request, response: Response, account=Depends(current_account)):
+        token = accounts.change_password(account.id, body.current_password, body.new_password,
+                                         request.headers.get('user-agent', ''))
+        set_cookie(response, token)
+        return account_out(account)
+
+    app.include_router(auth)
+
+    # ---- games ----------------------------------------------------------------------------------------------
+    gr = APIRouter(prefix=API + '/games', tags=['games'], responses=ERRORS)
+
+    @gr.get('', response_model=list[S.GameOut], summary='Open games and the ones you are in')
+    def list_games(account=Depends(current_account)):
+        return games.list_games(account)
+
+    @gr.get('/{game_id}', response_model=S.GameOut)
+    def get_game(game_id: str, account=Depends(current_account)):
+        return games.get_game(game_id, account)
+
+    @gr.post('/{game_id}/join', response_model=S.GameOut)
+    def join(game_id: str, account=Depends(current_account)):
+        return games.join(account, game_id)
+
+    @gr.post('/{game_id}/leave', response_model=S.GameOut)
+    def leave(game_id: str, account=Depends(current_account)):
+        return games.leave(account, game_id)
+
+    @gr.post('/{game_id}/ready', response_model=S.GameOut, summary='End your turn (or take it back)')
+    def ready(game_id: str, body: S.ReadyIn | None = None, account=Depends(current_account)):
+        return games.set_ready(account, game_id, True if body is None else body.ready)
+
+    app.include_router(gr)
+
+    # ---- admin ----------------------------------------------------------------------------------------------
+    ad = APIRouter(prefix=API + '/admin', tags=['admin'], responses=ERRORS, dependencies=[Depends(admin_account)])
+
+    @ad.get('/status', response_model=S.AdminStatus)
+    def status():
+        with sessions() as s:
+            counts = dict(s.execute(select(Game.state, func.count()).group_by(Game.state)).all())
+            n = s.scalar(select(func.count()).select_from(Account))
+        return {'registration': settings.registration, 'accounts': n,
+                'games': {k: counts.get(k, 0) for k in ('open', 'starting', 'running', 'finished')},
+                'dev_mode': settings.dev, 'engine': ' '.join(settings.engine_command)}
+
+    @ad.get('/maps', response_model=list[S.MapOut])
+    def maps():
+        return games.maps()
+
+    @ad.get('/games', response_model=list[S.GameOut])
+    def admin_games(account=Depends(admin_account)):
+        return games.list_games(account, all_games=True)
+
+    @ad.post('/games', response_model=S.GameOut, status_code=201)
+    def create_game(body: S.GameCreateIn, account=Depends(admin_account)):
+        return games.create_game(account, body.name, body.kind, body.map, body.max_players, body.round_length_minutes,
+                                 body.settings)
+
+    @ad.post('/games/{game_id}/start', response_model=S.GameOut, status_code=202,
+             summary='Start a game; the galaxy is generated in the background')
+    def start(game_id: str, account=Depends(admin_account)):
+        games.start_game(game_id)
+        return games.get_game(game_id, account)
+
+    @ad.post('/games/{game_id}/end', response_model=S.GameOut)
+    def end(game_id: str, account=Depends(admin_account)):
+        games.end_game(game_id)
+        return games.get_game(game_id, account)
+
+    @ad.post('/games/{game_id}/force-round', response_model=S.GameOut, summary='End the round now')
+    def force_round(game_id: str, account=Depends(admin_account)):
+        games.force_end_round(game_id)
+        return games.get_game(game_id, account)
+
+    @ad.post('/games/{game_id}/new-code', response_model=S.CodeOut, summary='Replace the game code (when one leaks)')
+    def new_code(game_id: str):
+        return {'code': games.new_code(game_id)}
+
+    @ad.delete('/games/{game_id}', status_code=204)
+    def delete_game(game_id: str, response: Response):
+        games.delete_game(game_id)
+        response.status_code = 204
+
+    @ad.get('/accounts', response_model=list[S.AdminAccountOut])
+    def list_accounts():
+        return [account_out(a, admin=True) for a in accounts.list_accounts()]
+
+    @ad.post('/accounts', response_model=S.AdminAccountOut, status_code=201)
+    def create_account(body: S.AdminAccountIn):
+        return account_out(accounts.create_account(body.email, body.nickname, body.password, body.is_admin), admin=True)
+
+    @ad.patch('/accounts/{account_id}', response_model=S.AdminAccountOut,
+              summary='Disable or enable, promote or demote, reset the password')
+    def update_account(account_id: str, body: S.AdminAccountUpdate, me=Depends(admin_account)):
+        return account_out(accounts.admin_update(account_id, me.id, disabled=body.disabled, is_admin=body.is_admin,
+                                                 new_password=body.new_password), admin=True)
+
+    app.include_router(ad)
+
+    # ---- WebSocket ------------------------------------------------------------------------------------------
+    @app.websocket('/ws')
+    async def ws(websocket: WebSocket):
+        origin = websocket.headers.get('origin')
+        if origin is not None and urlsplit(origin).netloc != websocket.headers.get('host'):
+            await websocket.close(code=4403)             # another site's page: refuse (cross-site WebSocket hijacking)
+            return
+        account = await run_in_threadpool(accounts.account_for_token, websocket.cookies.get(COOKIE))
+        if account is None:
+            await websocket.close(code=4401)
+            return
+        await websocket.accept()
+        sub = hub.subscribe(account.id, account.is_admin)
+        try:
+            await websocket.send_json({'type': 'hello', 'nickname': account.nickname})
+            getter = asyncio.ensure_future(sub.queue.get())
+            receiver = asyncio.ensure_future(websocket.receive())
+            while True:
+                done, _ = await asyncio.wait({getter, receiver}, return_when=asyncio.FIRST_COMPLETED)
+                if receiver in done:
+                    if receiver.result().get('type') == 'websocket.disconnect':
+                        break
+                    receiver = asyncio.ensure_future(websocket.receive())      # clients send nothing we need; ignore it
+                if getter in done:
+                    await websocket.send_json(getter.result())
+                    getter = asyncio.ensure_future(sub.queue.get())
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            hub.unsubscribe(sub)
+            for task in (getter, receiver):
+                task.cancel()
+
+    # ---- the built web app (production) ---------------------------------------------------------------------
+    web = Path(settings.web_dir)
+    if (web / 'index.html').exists():
+        if (web / 'assets').exists():
+            app.mount('/assets', StaticFiles(directory=web / 'assets'), name='assets')
+
+        @app.get('/{path:path}', include_in_schema=False)
+        def spa(path: str):
+            if path.startswith(('api/', 'ws')):
+                raise ApiError(404, 'not_found', 'Not found.')
+            target = (web / path).resolve()
+            if path and target.is_file() and web.resolve() in target.parents:
+                return FileResponse(target)
+            return FileResponse(web / 'index.html')
+
+    return app

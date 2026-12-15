@@ -1,0 +1,440 @@
+"""GameService: games, membership, galaxy start, rounds. No web code in here (app.py calls it).
+
+One lock (`self.lock`) covers every change to a game. Anything slow (generating a galaxy, ending a round, fighting
+battles) runs in a worker thread: the HTTP handlers are plain functions that FastAPI runs in its thread pool, the
+round check runs in `asyncio.to_thread`, and a galaxy is generated in its own thread.
+"""
+import json
+import logging
+import os
+import shutil
+import threading
+from datetime import timedelta
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
+
+from . import galaxies, security
+from .db import backup_sqlite
+from .errors import ApiError, bad_request, conflict, forbidden, not_found
+from .models import Account, Game, GameCode, Membership, new_id, utcnow
+
+log = logging.getLogger('cosmica.games')
+
+KINDS = ('galaxy', 'arena')
+BACKUPS_KEPT = 20
+
+
+class GameService:
+    def __init__(self, settings, session_factory, engine, hub, factory=None):
+        self.settings = settings
+        self.db = session_factory
+        self.sql_engine = engine
+        self.hub = hub
+        self.lock = threading.RLock()
+        self._gen_lock = threading.Lock()           # one galaxy is generated at a time
+        self._galaxies = {}                         # game id -> Galaxy in memory
+        self.game_data_dir = Path(settings.game_data_dir)
+        # factory(map_file, galaxy_name, humans) -> Galaxy. Tests replace it with a fast stand-in.
+        self.factory = factory or (lambda m, n, h: galaxies.generate_galaxy(m, n, h, self.game_data_dir))
+        self._maps = galaxies.list_maps(self.game_data_dir)
+
+    # ---- start up -----------------------------------------------------------------------------------------------
+    def startup(self):
+        """Work directory, engine settings; a game left 'starting' by a crash goes back to 'open'."""
+        data = Path(self.settings.data_dir)
+        galaxies.prepare_runtime(data, self.game_data_dir)
+        command = list(self.settings.engine_command)
+        if shutil.which(command[0]) is None:
+            raise RuntimeError("battle engine: '%s' not found (install Node, or set COSMICA_ENGINE)" % command[0])
+        if len(command) > 1 and command[1].endswith('.mjs') and not os.path.isfile(command[1]):
+            raise RuntimeError('battle engine: %s is missing; build it with: scripts/node run npm run build -w engine-cli' % command[1])
+        galaxies.game_globals.battleEngineCommand = command
+        galaxies.game_globals.battleRulesDir = str(data.resolve() / 'rules')
+        with self.db() as s:
+            for game in s.scalars(select(Game).where(Game.state == 'starting')):
+                game.state = 'open'
+                game.last_error = 'The server stopped while the game was starting.'
+                for m in game.memberships:
+                    m.empire_id = None
+            s.commit()
+
+    def maps(self):
+        return list(self._maps)
+
+    # ---- paths --------------------------------------------------------------------------------------------------
+    def _game_dir(self, game_id):
+        return Path(self.settings.data_dir) / 'games' / game_id
+
+    def _galaxy_path(self, game_id):
+        return self._game_dir(game_id) / 'galaxy.pickle'
+
+    def _galaxy(self, game):
+        galaxy = self._galaxies.get(game.id)
+        if galaxy is None:
+            galaxy = galaxies.load_galaxy(self._galaxy_path(game.id))
+            self._galaxies[game.id] = galaxy
+        return galaxy
+
+    # ---- codes --------------------------------------------------------------------------------------------------
+    @staticmethod
+    def active_code(game):
+        live = [c for c in game.codes if c.revoked_at is None]
+        return live[-1].code if live else None
+
+    def game_for_code(self, s, code):
+        """The open game with room that this game code belongs to, or None."""
+        row = s.scalar(select(GameCode).where(GameCode.code == code, GameCode.revoked_at.is_(None)))
+        if row is None:
+            return None
+        game = s.get(Game, row.game_id)
+        if game is None or game.state != 'open' or len(game.memberships) >= game.max_players:
+            return None
+        return game
+
+    def _make_code(self, s, game):
+        for c in game.codes:
+            if c.revoked_at is None:
+                c.revoked_at = utcnow()
+        for _ in range(20):
+            code = security.new_game_code()
+            if s.scalar(select(GameCode.id).where(GameCode.code == code)) is None:
+                game.codes.append(GameCode(code=code))
+                return code
+        raise RuntimeError('could not make a free game code')
+
+    def new_code(self, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.state != 'open':
+                raise conflict('game_started', 'A game that has started has no code.')
+            code = self._make_code(s, game)
+            s.commit()
+            return code
+
+    # ---- reading ------------------------------------------------------------------------------------------------
+    def _get(self, s, game_id):
+        game = s.get(Game, game_id, options=[selectinload(Game.memberships).selectinload(Membership.account),
+                                             selectinload(Game.codes)])
+        if game is None:
+            raise not_found('No such game.')
+        return game
+
+    def _visible(self, game, account):
+        return account.is_admin or game.state == 'open' or any(m.account_id == account.id for m in game.memberships)
+
+    def get_game(self, game_id, account):
+        with self.db() as s:
+            game = self._get(s, game_id)
+            if not self._visible(game, account):
+                raise not_found('No such game.')
+            return self.view(game, account)
+
+    def list_games(self, account, all_games=False):
+        with self.db() as s:
+            games = s.scalars(select(Game).order_by(Game.created_at.desc()).options(
+                selectinload(Game.memberships).selectinload(Membership.account), selectinload(Game.codes))).all()
+            out = []
+            for g in games:
+                mine = any(m.account_id == account.id for m in g.memberships)
+                if all_games and account.is_admin or mine or g.state == 'open':
+                    out.append(self.view(g, account))
+            return out
+
+    def view(self, game, account):
+        """What `account` may see of a game. The code and the last error are for admins; nicknames only, no emails."""
+        galaxy = self._galaxies.get(game.id) if game.state == 'running' else None
+        if game.state == 'running' and galaxy is None:
+            with self.lock:
+                galaxy = self._galaxy(game)
+        players = []
+        mine = None
+        for m in game.memberships:
+            ready = None
+            if galaxy is not None and m.empire_id in galaxy.empires:
+                ready = galaxy.empires[m.empire_id].roundComplete == 1
+            you = m.account_id == account.id
+            if you:
+                mine = m.empire_id
+            players.append({'nickname': m.account.nickname, 'ready': ready, 'is_you': you,
+                            'account_id': m.account_id if account.is_admin else None})
+        return {
+            'id': game.id, 'name': game.name, 'kind': game.kind, 'state': game.state, 'map': game.map_name,
+            'max_players': game.max_players, 'player_count': len(game.memberships),
+            'round': game.current_round, 'round_length_minutes': game.round_length_minutes,
+            'round_ends_at': game.round_ends_at, 'created_at': game.created_at, 'started_at': game.started_at,
+            'players': players, 'joined': any(p['is_you'] for p in players), 'my_empire_id': mine,
+            'settings': json.loads(game.settings_json or '{}'),
+            'code': self.active_code(game) if account.is_admin else None,
+            'last_error': game.last_error if account.is_admin else None,
+        }
+
+    # ---- creating and joining -----------------------------------------------------------------------------------
+    def create_game(self, account, name, kind, map_name, max_players, round_length_minutes, settings):
+        name = (name or '').strip()
+        if not 1 <= len(name) <= 60:
+            raise bad_request('invalid_name', 'A game name has 1 to 60 characters.')
+        if kind not in KINDS:
+            raise bad_request('invalid_kind', 'The kind must be galaxy or arena.')
+        if not 1 <= round_length_minutes <= 60 * 24 * 14:
+            raise bad_request('invalid_round_length', 'A round lasts 1 minute to 14 days.')
+        if kind == 'galaxy':
+            found = [m for m in self._maps if m['file'] == map_name]
+            if not found:
+                raise bad_request('invalid_map', 'Unknown map.')
+            max_players = found[0]['max_players']
+        else:
+            map_name = None
+            if not 2 <= (max_players or 0) <= 8:
+                raise bad_request('invalid_players', 'An Arena game has 2 to 8 players.')
+        with self.lock, self.db() as s:
+            game_id = new_id()
+            game = Game(id=game_id, name=name, kind=kind, map_name=map_name, max_players=max_players,
+                        round_length_minutes=round_length_minutes, settings_json=json.dumps(settings or {}),
+                        created_by=account.id, galaxy_name='COSMICA-' + game_id[:8])
+            s.add(game)
+            s.flush()
+            self._make_code(s, game)
+            s.commit()
+            return self.view(self._get(s, game.id), account)
+
+    def add_member(self, s, game, account):
+        """Add `account` to an open game (used by join and by registering with a game code)."""
+        if game.state != 'open':
+            raise conflict('game_started', 'The game has already started.')
+        if any(m.account_id == account.id for m in game.memberships):
+            raise conflict('already_joined', 'You are already in this game.')
+        if len(game.memberships) >= game.max_players:
+            raise conflict('game_full', 'The game is full.')
+        game.memberships.append(Membership(account_id=account.id, account=account))
+        if len(game.memberships) >= game.max_players:
+            for c in game.codes:                 # a full game takes no more codes
+                if c.revoked_at is None:
+                    c.revoked_at = utcnow()
+
+    def join(self, account, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if not self._visible(game, account):
+                raise not_found('No such game.')
+            self.add_member(s, game, account)
+            s.commit()
+            self._publish_players(game, 'player.joined')
+            return self.view(game, account)
+
+    def leave(self, account, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.state != 'open':
+                raise conflict('game_started', 'You can only leave before the game starts.')
+            audience = {m.account_id for m in game.memberships}
+            game.memberships.remove(member)
+            s.flush()
+            s.commit()
+            self.hub.publish({'type': 'player.left', 'game_id': game.id}, audience)
+            return self.view(game, account)
+
+    def _publish_players(self, game, kind):
+        self.hub.publish({'type': kind, 'game_id': game.id}, {m.account_id for m in game.memberships})
+
+    # ---- starting a galaxy game ---------------------------------------------------------------------------------
+    def start_game(self, game_id, background=True):
+        """open -> starting -> running. The galaxy is generated in a thread; 'game.started' is sent when it is ready."""
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.state != 'open':
+                raise conflict('game_started', 'The game has already started.')
+            if game.kind != 'galaxy':
+                raise ApiError(501, 'not_implemented', 'Arena games are not playable yet.')
+            members = sorted(game.memberships, key=lambda m: m.joined_at)
+            if not members:
+                raise conflict('no_players', 'A game needs at least one player to start.')
+            for i, m in enumerate(members, start=1):
+                m.empire_id = str(i)
+            game.state = 'starting'
+            game.last_error = None
+            for c in game.codes:
+                if c.revoked_at is None:
+                    c.revoked_at = utcnow()
+            s.commit()
+        if background:
+            threading.Thread(target=self._generate, args=(game_id,), name='generate-' + game_id[:8], daemon=True).start()
+        else:
+            self._generate(game_id)
+
+    def _generate(self, game_id):
+        try:
+            with self.db() as s:
+                game = self._get(s, game_id)
+                map_file, name = game.map_name, game.galaxy_name
+                assignments = {m.empire_id: m.account_id for m in game.memberships}
+                audience = set(assignments.values())
+                minutes = game.round_length_minutes
+            with self._gen_lock:
+                galaxy = self.factory(map_file, name, len(assignments))
+            galaxy.name = name
+            galaxy.maxHoursLeft = galaxy.currentHoursLeft = max(1, minutes // 60)
+            galaxies.configure_empires(galaxy, assignments)
+            with self.lock, self.db() as s:
+                game = self._get(s, game_id)
+                galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+                self._galaxies[game_id] = galaxy
+                game.state = 'running'
+                game.started_at = utcnow()
+                game.current_round = galaxy.currentRound
+                game.round_ends_at = utcnow() + timedelta(minutes=minutes)
+                s.commit()
+            self.hub.publish({'type': 'game.started', 'game_id': game_id, 'round': galaxy.currentRound}, audience)
+        except Exception as e:
+            log.exception('starting game %s failed', game_id)
+            with self.lock, self.db() as s:
+                game = s.get(Game, game_id)
+                if game is not None:
+                    game.state = 'open'
+                    game.last_error = 'Starting failed: %s' % e
+                    for m in game.memberships:
+                        m.empire_id = None
+                    self._make_code(s, game)
+                    s.commit()
+
+    # ---- ending and deleting ------------------------------------------------------------------------------------
+    def end_game(self, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.state not in ('open', 'running'):
+                raise conflict('bad_state', 'The game is not open or running.')
+            audience = {m.account_id for m in game.memberships}
+            game.state = 'finished'
+            game.finished_at = utcnow()
+            game.round_ends_at = None
+            for c in game.codes:
+                if c.revoked_at is None:
+                    c.revoked_at = utcnow()
+            s.commit()
+            self.hub.publish({'type': 'game.ended', 'game_id': game_id}, audience)
+
+    def delete_game(self, game_id):
+        """The galaxy folder is moved to data/trash, not deleted."""
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.state == 'starting':
+                raise conflict('bad_state', 'Wait until the game has finished starting.')
+            s.delete(game)
+            s.commit()
+        self._galaxies.pop(game_id, None)
+        folder = self._game_dir(game_id)
+        if folder.exists():
+            trash = Path(self.settings.data_dir) / 'trash'
+            trash.mkdir(parents=True, exist_ok=True)
+            folder.rename(trash / ('%s-%s' % (game_id, utcnow().strftime('%Y%m%d%H%M%S'))))
+
+    # ---- rounds -------------------------------------------------------------------------------------------------
+    def set_ready(self, account, game_id, ready=True):
+        """The player's turn is done (or not done). The round ends when every living human is done."""
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.state != 'running':
+                raise conflict('not_running', 'The game is not running.')
+            galaxy = self._galaxy(game)
+            empire = galaxy.empires[member.empire_id]
+            if empire.alive != 1:
+                raise conflict('eliminated', 'Your empire is gone.')
+            empire.roundComplete = 1 if ready else 0
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            audience = {m.account_id for m in game.memberships}
+            self.hub.publish({'type': 'player.ready', 'game_id': game_id, 'nickname': account.nickname, 'ready': bool(ready)},
+                             audience)
+            if ready and self._everyone_done(galaxy):
+                self.end_round(game_id, 'everyone done')
+                game = self._get(s, game_id)
+                s.refresh(game)
+            return self.view(game, account)
+
+    @staticmethod
+    def _everyone_done(galaxy):
+        humans = [e for eid, e in galaxy.empires.items() if eid != '0' and e.ai == 0 and e.alive == 1]
+        return bool(humans) and all(e.roundComplete == 1 for e in humans)
+
+    def end_round(self, game_id, reason='forced'):
+        """Process the round: save, back up, game rules and battles (in the Node engine), save, next deadline."""
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.state != 'running':
+                raise conflict('not_running', 'The game is not running.')
+            galaxy = self._galaxy(game)
+            path = self._galaxy_path(game_id)
+            galaxies.save_galaxy(galaxy, path)
+            old_round = galaxy.currentRound
+            galaxies.copy_file(path, path.parent / 'backups' / ('round-%d.pickle' % old_round))
+            self._prune(path.parent / 'backups', 'round-*.pickle')
+            result = galaxy.endRound()
+            now = utcnow()
+            if result != 1:
+                log.error('endRound failed in game %s: %s', game_id, result)
+                self._galaxies.pop(game_id, None)           # the state in memory is half processed; use the saved one
+                game.last_error = 'Round %d failed: %s' % (old_round, result)
+                game.round_ends_at = now + timedelta(minutes=game.round_length_minutes)
+                s.commit()
+                return False
+            galaxies.save_galaxy(galaxy, path)
+            game.current_round = galaxy.currentRound
+            game.round_ends_at = now + timedelta(minutes=game.round_length_minutes)
+            game.last_error = None
+            s.commit()
+            self._backup_database(game.current_round)
+            self.hub.publish({'type': 'round.ended', 'game_id': game_id, 'round': game.current_round, 'reason': reason,
+                              'round_ends_at': game.round_ends_at.isoformat()}, {m.account_id for m in game.memberships})
+            return True
+
+    def force_end_round(self, game_id):
+        if not self.end_round(game_id, 'forced by an admin'):
+            raise ApiError(500, 'round_failed', 'The round could not be processed; the game was left as it was.')
+
+    def check_rounds(self, now=None):
+        """Run every minute: end rounds past their deadline and send the deadline warnings."""
+        now = now or utcnow()
+        with self.db() as s:
+            due = [(g.id, g.round_ends_at, g.current_round, g.warned_round) for g in
+                   s.scalars(select(Game).where(Game.state == 'running'))]
+        warn = timedelta(minutes=self.settings.warn_minutes)
+        for game_id, ends, rnd, warned in due:
+            if ends is None:
+                continue
+            try:
+                if now >= ends:
+                    self.end_round(game_id, 'deadline')
+                elif ends - now <= warn and warned != rnd:
+                    with self.lock, self.db() as s:
+                        game = self._get(s, game_id)
+                        game.warned_round = rnd
+                        s.commit()
+                        self.hub.publish({'type': 'round.deadline', 'game_id': game_id, 'round': rnd,
+                                          'round_ends_at': ends.isoformat()}, {m.account_id for m in game.memberships})
+            except Exception:
+                log.exception('round check failed for game %s', game_id)
+
+    # ---- backups ------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _prune(folder, pattern):
+        files = sorted(Path(folder).glob(pattern), key=lambda p: p.stat().st_mtime)
+        for old in files[:-BACKUPS_KEPT]:
+            old.unlink()
+
+    def _backup_database(self, round_number):
+        """SQLite's online backup at each round end (the galaxies are copied in end_round)."""
+        if not str(self.sql_engine.url).startswith('sqlite'):
+            return
+        folder = Path(self.settings.data_dir) / 'backups'
+        folder.mkdir(parents=True, exist_ok=True)
+        try:
+            backup_sqlite(self.sql_engine, folder / ('accounts-%s-r%d.sqlite3' % (utcnow().strftime('%Y%m%d%H%M%S'), round_number)))
+            self._prune(folder, 'accounts-*.sqlite3')
+        except Exception:
+            log.exception('database backup failed')

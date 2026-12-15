@@ -16,6 +16,18 @@ RUN pip install --no-cache-dir \
         pytest \
         jsonschema
 
+# The web server (Phase 2). Exact versions; update them on purpose.
+RUN pip install --no-cache-dir \
+        fastapi==0.168.1 \
+        starlette==1.10.0 \
+        pydantic==2.14.4 \
+        uvicorn==0.57.0 \
+        websockets==17.4 \
+        SQLAlchemy==2.0.59 \
+        alembic==1.20.1 \
+        argon2-cffi==25.1.0 \
+        httpx==0.29.0
+
 ENV PYTHONPATH=/app/Packages \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1

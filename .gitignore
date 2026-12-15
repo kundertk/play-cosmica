@@ -12,3 +12,5 @@ web/public/sprites/
 web/e2e/shots/
 web/e2e/results/
 web/test-results/
+data/
+data-e2e/
