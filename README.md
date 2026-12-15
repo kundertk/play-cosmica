@@ -1,8 +1,11 @@
 # Cosmica
 
-Cosmica is a turn-based multiplayer space strategy game: the successor of Armada Net Wars (version 0.22.19). This branch
-(`web-port`) moves it to the web. It has a Python game server and a new battle engine in TypeScript, which the server
-runs at the end of each round. The browser reuses the same engine for its battle viewer.
+Cosmica is a turn-based multiplayer space strategy game: the successor of Armada Net Wars (version 0.22.19), being moved
+to the web. It has a Python game server and a new battle engine in TypeScript, which the server runs at the end of each
+round. The browser reuses the same engine for its battle viewer.
+
+Branches: `master` has the finished phases (Phase 1 merged in December 2026); work on a phase happens on its own branch
+(now `phase-2`). The original Python 2 game is the tag `py2-baseline`.
 
 Keep this file up to date when setup steps, commands or the layout change.
 
