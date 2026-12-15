@@ -542,8 +542,24 @@ class ArenaService:
         summary = json.loads(rnd.summary_json)
         places = [{k: v for k, v in p.items() if k not in ('account_id', 'empire_id')} | {'is_you': p['account_id'] == account_id}
                   for p in summary['places']]
-        fleets = [{'nickname': f['nickname'], 'flagship': f['flagship'], 'entries': f['entries'], 'designs': f['designs']}
-                  for f in summary['fleets']] if include_fleets else []
+        fleets = []
+        if include_fleets:
+            request = result = None
+            if summary['battle']:
+                folder = self.games._game_dir(rnd.game_id) / 'arena' / ('round-%d' % rnd.round)
+                try:
+                    request = json.loads((folder / 'request.json').read_text())
+                    result = json.loads((folder / 'result.json').read_text())
+                except FileNotFoundError:
+                    log.warning('Arena battle files are missing for game %s round %s', rnd.game_id, rnd.round)
+            empire_ids = {p['account_id']: p['empire_id'] for p in summary['places']}
+            empire_names = {p['empire_id']: p['nickname'] for p in summary['places']}
+            for fleet in summary['fleets']:
+                entries = fleet['entries']
+                if not summary['battle'] or (request is not None and result is not None):
+                    entries = fight.ship_outcomes(fleet, empire_ids[fleet['account_id']], empire_names, request, result)
+                fleets.append({'nickname': fleet['nickname'], 'flagship': fleet['flagship'],
+                               'entries': entries, 'designs': fleet['designs']})
         return {'round': rnd.round, 'seed': rnd.seed, 'ticks': rnd.ticks, 'ended_by': rnd.ended_by, 'battle': summary['battle'],
                 'places': places, 'fleets': fleets, 'rules_version': rnd.rules_version}
 

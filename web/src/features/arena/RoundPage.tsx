@@ -1,10 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
+import type { Schemas } from '@/api/client';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAsync } from '@/lib/useAsync';
 import { DesignSummary } from './DesignSummary';
+import { useCatalog } from './catalog';
+import { hullSprite, useHullPortraits } from './HullPreview';
+
+const SHIP_STATUS: Record<Schemas['RoundShipOut']['status'], string> = {
+  survived: 'Survived',
+  destroyed: 'Destroyed',
+  captured: 'Captured',
+  did_not_fight: 'Did not fight',
+};
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 1 });
 const clock = (ticks: number) => `${Math.floor(ticks / 50 / 60)}:${String(Math.floor((ticks / 50) % 60)).padStart(2, '0')}`;
@@ -16,6 +26,19 @@ export function RoundPage() {
   const data = useAsync(() => api.arenaRound(id, n), [id, n]);
   const arena = useAsync(() => api.arena(id), [id]);
   const [open, setOpen] = useState<string | null>(null);
+  const catalog = useCatalog();
+  const hulls = useMemo(() => {
+    const result = new Set<string>();
+    for (const fleet of data.data?.fleets ?? []) {
+      for (const entry of fleet.entries) {
+        const design = fleet.designs[entry.ref];
+        const hull = design && catalog?.hull('ship', design.hull);
+        if (hull) result.add(hull.abr as string);
+      }
+    }
+    return [...result];
+  }, [data.data, catalog]);
+  const portraits = useHullPortraits(hulls);
   useEffect(() => {
     if (data.data && window.location.hash === '#fleets') document.getElementById('fleets')?.scrollIntoView();
   }, [data.data]);
@@ -68,26 +91,61 @@ export function RoundPage() {
         <CardHeader><CardTitle>The fleets</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
           {r.fleets.length === 0 && <p className="text-muted-foreground">Nobody sent a fleet.</p>}
-          {r.fleets.map((f) => (
-            <div key={f.nickname} data-testid="revealed-fleet">
-              <p className="font-medium">{f.nickname}</p>
-              <ul className="ml-1 space-y-1">
-                {f.entries.map((e) => {
-                  const design = f.designs[e.ref];
-                  const key = `${f.nickname}/${e.ref}`;
-                  return (
-                    <li key={e.ref}>
-                      <button className="underline-offset-2 hover:underline" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
-                        {e.count} × {design?.name ?? e.ref}
-                      </button>
-                      {f.flagship === e.ref && <span className="ml-1 text-xs text-muted-foreground">flagship</span>}
-                      {open === key && design && <div className="mt-1"><DesignSummary design={design} drones={f.designs} /></div>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          {r.fleets.map((fleet) => {
+            const active = fleet.entries.find((entry) => open === `${fleet.nickname}/${entry.ref}`);
+            const design = active && fleet.designs[active.ref];
+            return (
+              <section key={fleet.nickname} data-testid="revealed-fleet" className="space-y-2">
+                <h2 className="font-medium">{fleet.nickname}</h2>
+                <ul className="flex flex-wrap gap-2">
+                  {fleet.entries.map((entry) => {
+                    const design = fleet.designs[entry.ref];
+                    const hull = design && catalog?.hull('ship', design.hull);
+                    const abr = hull?.abr as string | undefined;
+                    const key = `${fleet.nickname}/${entry.ref}`;
+                    const ships = entry.ships ?? [];
+                    const totals = Object.entries(SHIP_STATUS).flatMap(([status, label]) => {
+                      const count = ships.filter((ship) => ship.status === status).length;
+                      return count ? [`${count} ${label.toLowerCase()}`] : [];
+                    });
+                    return (
+                      <li key={entry.ref} className="w-[calc(50%-0.25rem)] min-w-0 sm:w-36">
+                        <button type="button" aria-expanded={open === key} aria-label={`${entry.count} × ${design?.name ?? entry.ref}`}
+                          className="flex h-full w-full flex-col rounded-lg border border-border bg-muted/30 p-2 text-left hover:border-primary/60 aria-expanded:border-primary"
+                          onClick={() => setOpen(open === key ? null : key)}>
+                          <div className="aspect-[4/3] w-full">
+                            {abr && <img className="size-full object-contain" src={portraits[abr] ?? hullSprite(abr)} alt="" data-testid="ship-portrait" />}
+                          </div>
+                          <span className="break-words font-medium">{entry.count} × {design?.name ?? entry.ref}</span>
+                          {hull && <span className="text-xs text-muted-foreground">{hull.name as string}</span>}
+                          {fleet.flagship === entry.ref && <span className="text-xs font-medium">Flagship design</span>}
+                          {totals.length > 0 && <span className="mt-1 text-xs text-muted-foreground">{totals.join(' · ')}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {active && design && (
+                  <div className="space-y-2">
+                    {(active.ships?.length ?? 0) > 0 && (
+                      <ul aria-label={`${design.name} ship outcomes`} className="space-y-1 text-xs" data-testid="ship-outcomes">
+                        {active.ships?.map((ship, index) => (
+                          <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-2 rounded border border-border px-2 py-1.5">
+                            <span>{ship.name}</span>
+                            <span className="text-muted-foreground">
+                              {ship.captured_by ? `Captured by ${ship.captured_by}` : SHIP_STATUS[ship.status]}
+                              {ship.hull_percent != null && ` · ${ship.hull_percent}% hull`}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <DesignSummary design={design} drones={fleet.designs} />
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </CardContent>
       </Card>
 

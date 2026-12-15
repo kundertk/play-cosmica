@@ -260,6 +260,10 @@ class TestRounds:
         rnd = arena_state(p1, gid)['rounds'][0]
         assert rnd['battle'] is False and rnd['ended_by'] == 'noBattle'
         assert [(p['nickname'], p['place'], p['points']) for p in rnd['places']] == [('Player1', 1, 1), ('Player2', 2, 0)]
+        detail = p1.get(API + '/games/%s/arena/rounds/1' % gid)
+        assert detail.status_code == 200
+        [ship] = detail.json()['fleets'][0]['entries'][0]['ships']
+        assert ship['status'] == 'did_not_fight' and ship['hull_percent'] is None
         assert p1.get(API + '/games/%s/arena/rounds/1/recording' % gid).status_code == 404
 
     def test_a_round_nobody_played_ties_everyone(self, server):

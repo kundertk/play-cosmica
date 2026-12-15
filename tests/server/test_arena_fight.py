@@ -35,6 +35,28 @@ def request_for(arena, fleets, seed=5, **kw):
                                captain_names=['smith', 'jones'], **kw)
 
 
+def test_ship_outcomes_group_by_submitted_design_and_report_final_ownership(arena):
+    fleet = fleet_of(arena, 1, [('stock:SCT', 2), ('stock:DST', 1)])
+    other = fleet_of(arena, 2, [('stock:HCO', 1)])
+    prepared = request_for(arena, [fleet, other])
+    original = prepared.request['battle']['ships']
+    result = {'ships': {
+        '1': {'alive': True, 'takenOverBy': '2', 'currentISP': fleet['designs']['stock:SCT']['max_hp'] / 2},
+        '2': {'alive': False, 'takenOverBy': '', 'currentISP': 0},
+        '3': {'alive': True, 'takenOverBy': '1', 'currentISP': fleet['designs']['stock:DST']['max_hp']},
+    }}
+    ships = fight.ship_outcomes(fleet, '1', {'1': 'Pilot', '2': 'Captor'}, prepared.request, result)
+    assert ships == [
+        {'ref': 'stock:SCT', 'count': 2, 'ships': [
+            {'name': original['1']['name'], 'status': 'captured', 'captured_by': 'Captor', 'hull_percent': 50},
+            {'name': original['2']['name'], 'status': 'destroyed', 'captured_by': None, 'hull_percent': None},
+        ]},
+        {'ref': 'stock:DST', 'count': 1, 'ships': [
+            {'name': original['3']['name'], 'status': 'survived', 'captured_by': None, 'hull_percent': 100},
+        ]},
+    ]
+
+
 class TestStartingPositions:
     @pytest.mark.parametrize('players', range(2, 9))
     def test_fleets_sit_evenly_on_a_circle_facing_the_middle(self, players):

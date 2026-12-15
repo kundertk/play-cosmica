@@ -86,8 +86,9 @@ data folder is `server-data/` (not `data/`: on a Mac, `data` and `Data` are the 
 
 1. In **Admin**, create an **Arena** game. Set the player count, Battle Value limit, number of rounds, captain ranks, and round length.
 2. Share the game code. Existing players can join from the game page. Start the game once at least two players have joined.
-3. Use **Designs** to browse stock ships or build your own. In the game, add ships, choose a flagship, and select **Save and ready**.
-4. Once everyone is ready or the deadline passes, open the round results to inspect the fleets and watch the replay. The next round starts with a fresh budget. The game page shows the final standings after the last round.
+3. In **Designs**, choose **Copy and edit** on a stock ship, create a new design, or choose **Edit** under **Your designs**. Drag components onto the quadrant buckets around the 3D hull, or select a quadrant and tap a component. Select a bucket to edit its loadout.
+4. In the game, add ships, choose a flagship, and select **Save and ready**.
+5. Once everyone is ready or the deadline passes, open the round results to see each fleet’s 3D lineup and watch the replay. Select a design in the lineup to see what happened to each ship. The next round starts with a fresh budget. The game page shows the final standings after the last round.
 
 The browser test exercises a two-player, two-round game. Run it with `scripts/e2e-app test server-play-arena --project=desktop --project=phone`.
 

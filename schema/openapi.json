@@ -1555,6 +1555,13 @@
           "ref": {
             "title": "Ref",
             "type": "string"
+          },
+          "ships": {
+            "items": {
+              "$ref": "#/components/schemas/RoundShipOut"
+            },
+            "title": "Ships",
+            "type": "array"
           }
         },
         "required": [
@@ -1658,6 +1665,54 @@
           "rules_version"
         ],
         "title": "RoundOut",
+        "type": "object"
+      },
+      "RoundShipOut": {
+        "properties": {
+          "captured_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Captured By"
+          },
+          "hull_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hull Percent"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "survived",
+              "destroyed",
+              "captured",
+              "did_not_fight"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "hull_percent",
+          "captured_by"
+        ],
+        "title": "RoundShipOut",
         "type": "object"
       },
       "StandingOut": {

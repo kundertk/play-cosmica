@@ -16,8 +16,12 @@ export async function loadHullOutlines(): Promise<HullOutlines> {
 
 /** Loads each sprite once. The loader fills in the picture when it arrives. */
 export class SpriteTextures {
-  private readonly loader = new THREE.TextureLoader();
+  private readonly loader: THREE.TextureLoader;
   private readonly cache = new Map<string, THREE.Texture>();
+
+  constructor(manager?: THREE.LoadingManager) {
+    this.loader = new THREE.TextureLoader(manager);
+  }
 
   get(hull: string, empire: number): THREE.Texture {
     const key = `${hull.toLowerCase()}_${empire}`;

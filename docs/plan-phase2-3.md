@@ -192,7 +192,7 @@ management, the engine and the viewer end to end.
 - A single **Battle Value** total (`ShipDesign.getMyBattleValue`: credits, with alloys, energy and arrays converted at
   city production rates).
 - The default cap is 1,000, set by the admin per game. For scale, a super dreadnought is about 324, a battle cruiser 166,
-  a heavy carrier 131, a destroyer 68, a heavy corvette 31 to 55, and the stock Stardock (heavy weapons platform) 159.
+  a heavy carrier 131, a destroyer 68, a heavy corvette 31 to 55, and the stock Stardock (heavy weapons platform) 118.9 with its current loadout.
 
 **Ships**
 - Every hull is allowed except the marine transport.

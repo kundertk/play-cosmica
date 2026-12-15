@@ -181,6 +181,33 @@ def build_request(*, round_number, seed, fleets, rules_version, weapon_slots, ca
     return Prepared(request, layout, ship_info, fleets)
 
 
+def ship_outcomes(fleet, empire_id, empire_names, request, result):
+    """Annotate the originally submitted designs with the outcome of each of their ships."""
+    entries = [dict(entry, ships=[]) for entry in fleet['entries']]
+    if request is None or result is None:
+        for entry in entries:
+            name = fleet['designs'][entry['ref']]['name']
+            entry['ships'] = [{'name': '%s %d' % (name, number), 'status': 'did_not_fight',
+                               'hull_percent': None, 'captured_by': None}
+                              for number in range(1, entry['count'] + 1)]
+        return entries
+
+    # build_request assigns each fleet's design ids in entry order, even when designs share a name or hull.
+    by_design = {str(i): entry for i, entry in enumerate(entries, 1)}
+    for ship_id, ship in request['battle']['ships'].items():
+        if ship['empireId'] != empire_id:
+            continue
+        entry = by_design[ship['designId']]
+        final = result['ships'][ship_id]
+        captured_by = final['takenOverBy'] if final['takenOverBy'] != empire_id else ''
+        status = 'destroyed' if not final['alive'] else 'captured' if captured_by else 'survived'
+        max_hp = fleet['designs'][entry['ref']]['max_hp']
+        hull_percent = round(100 * min(1, max(0, final['currentISP'] / max_hp))) if final['alive'] else None
+        entry['ships'].append({'name': ship['name'], 'status': status, 'hull_percent': hull_percent,
+                               'captured_by': empire_names.get(captured_by) if status == 'captured' else None})
+    return entries
+
+
 # ---- placing and scoring -----------------------------------------------------------------------------------------------
 def remaining_values(prepared, result):
     """Per empire: the Battle Value left (design value times strength, as `Ship.getMyValue`; a captured ship counts for its

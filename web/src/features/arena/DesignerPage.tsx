@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { QUADS, QUAD_FACING, QUAD_LABEL, allowedComponent, allowedWeapon, componentGroup, componentNote, slotsUsed, useCatalog, weaponGroup } from './catalog';
+import { QuadrantLoadout } from './QuadrantLoadout';
 import type { ComponentInfo, HullInfo, Lookup, Quad, WeaponInfo } from './catalog';
 
 type DraftQuad = Required<QuadSpec>;
@@ -90,6 +91,19 @@ export function DesignerPage() {
   const change = (fnc: (d: Draft) => Draft) => {
     setMessage(null);
     setDraft(fnc(draft));
+  };
+
+  const capacity = (hull?.slots as number | undefined) ?? 0;
+  const freeSlots = (target: Quad) => capacity - slotsUsed(lookup, draft.quads[target]);
+  const components = (lookup.catalog.components as ComponentInfo[]).filter((part) => allowedComponent(lookup, fn, draft.hull, part));
+
+  const addComponent = (target: Quad, id: string) => {
+    if (readOnly || freeSlots(target) <= 0 || !components.some((part) => part.id === id)) return;
+    setQuad(target);
+    change((design) => {
+      const spec = design.quads[target];
+      return { ...design, quads: { ...design.quads, [target]: { ...spec, components: [...spec.components, id] } } };
+    });
   };
 
   async function save() {
@@ -181,18 +195,22 @@ export function DesignerPage() {
         </CardContent>
       </Card>
 
-      <div className="flex gap-1" role="tablist" aria-label="Quadrant">
-        {quads.map((name) => {
-          const spec = draft.quads[name] ?? { components: [], weapons: [] };
-          return (
-            <Button key={name} role="tab" aria-selected={quad === name} size="sm" variant={quad === name ? 'default' : 'outline'} onClick={() => setQuad(name)}>
-              {QUAD_LABEL[name]} {slotsUsed(lookup, spec)}/{(hull?.slots as number | undefined) ?? 0}
-            </Button>
-          );
-        })}
-      </div>
+      {hull && (
+        <QuadrantLoadout
+          hull={hull.abr as string}
+          hullName={hull.name as string}
+          quadrants={quads}
+          selected={quad}
+          onSelect={setQuad}
+          freeSlots={freeSlots}
+          capacity={capacity}
+          components={components}
+          readOnly={readOnly}
+          onAdd={addComponent}
+        />
+      )}
 
-      <QuadEditor lookup={lookup} quad={quad} spec={q} hull={hull} fn={fn} hullId={draft.hull} readOnly={readOnly} drones={dronesAvailable}
+      <QuadEditor components={components} lookup={lookup} quad={quad} spec={q} hull={hull} fn={fn} readOnly={readOnly} drones={dronesAvailable}
         drone={draft.kind === 'drone'} onChange={setQuadSpec} />
 
       {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-sm text-green-400' : 'text-sm text-red-400'}>{message.text}</p>}
@@ -206,25 +224,21 @@ export function DesignerPage() {
 }
 
 interface QuadEditorProps {
+  components: ComponentInfo[];
   lookup: Lookup;
   quad: Quad;
   spec: DraftQuad;
   hull: HullInfo | undefined;
   fn: string;
-  hullId: string;
   readOnly: boolean;
   drones: DesignOut[];
   drone: boolean;
   onChange: (q: DraftQuad) => void;
 }
 
-function QuadEditor({ lookup, quad, spec, hull, fn, hullId, readOnly, drones, drone, onChange }: QuadEditorProps) {
+function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones, drone, onChange }: QuadEditorProps) {
   const [component, setComponent] = useState('');
   const [weapon, setWeapon] = useState('');
-  const components = useMemo(
-    () => (lookup.catalog.components as ComponentInfo[]).filter((c) => allowedComponent(lookup, fn, hullId, c)),
-    [lookup, fn, hullId],
-  );
   const weapons = useMemo(() => (lookup.catalog.weapons as WeaponInfo[]).filter((w) => allowedWeapon(lookup, fn, w)), [lookup, fn]);
   const used = slotsUsed(lookup, spec);
   const total = (hull?.slots as number | undefined) ?? 0;
@@ -313,15 +327,14 @@ function QuadEditor({ lookup, quad, spec, hull, fn, hullId, readOnly, drones, dr
           </ol>
           {!readOnly && (
             <div className="flex flex-wrap gap-2">
-              <NativeSelect className="min-w-48 flex-1" aria-label="Component to add" value={component} onChange={(e) => setComponent(e.target.value)}>
-                <option value="">Add a component…</option>
+              <NativeSelect className="min-w-48 flex-1" aria-label="Component to fill slots with" value={component} onChange={(e) => setComponent(e.target.value)}>
+                <option value="">Choose a component to fill slots…</option>
                 {grouped(components, componentGroup).map(([group, items]) => (
                   <optgroup key={group} label={group}>
                     {items.map((c) => <option key={c.id as string} value={c.id as string}>{c.name as string}: {componentNote(c)}</option>)}
                   </optgroup>
                 ))}
               </NativeSelect>
-              <Button size="sm" disabled={component === ''} onClick={() => onChange({ ...spec, components: [...spec.components, component] })}>Add component</Button>
               <Button size="sm" variant="outline" disabled={component === '' || used >= total} title="Fill all the free slots with this component"
                 onClick={() => onChange({ ...spec, components: [...spec.components, ...Array.from({ length: total - used }, () => component)] })}>
                 Fill the rest

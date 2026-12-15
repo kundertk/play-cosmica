@@ -276,9 +276,17 @@ class PlaceOut(BaseModel):
     out_at: int | None = Field(description='Tick the fleet ran out of ships, if it did.')
 
 
+class RoundShipOut(BaseModel):
+    name: str
+    status: Literal['survived', 'destroyed', 'captured', 'did_not_fight']
+    hull_percent: int | None
+    captured_by: str | None
+
+
 class RoundFleetEntryOut(BaseModel):
     ref: str
     count: int
+    ships: list[RoundShipOut] = Field(default_factory=list)
 
 
 class RoundDesignOut(BaseModel):

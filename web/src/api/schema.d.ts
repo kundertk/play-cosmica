@@ -1175,6 +1175,8 @@ export interface components {
             count: number;
             /** Ref */
             ref: string;
+            /** Ships */
+            ships?: components["schemas"]["RoundShipOut"][];
         };
         /** RoundFleetOut */
         RoundFleetOut: {
@@ -1210,6 +1212,20 @@ export interface components {
             seed: number;
             /** Ticks */
             ticks: number;
+        };
+        /** RoundShipOut */
+        RoundShipOut: {
+            /** Captured By */
+            captured_by: string | null;
+            /** Hull Percent */
+            hull_percent: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "survived" | "destroyed" | "captured" | "did_not_fight";
         };
         /** StandingOut */
         StandingOut: {

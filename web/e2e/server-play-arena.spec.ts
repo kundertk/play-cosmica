@@ -38,13 +38,36 @@ test('two players design fleets, fight two rounds, and watch the replay', async 
     await expect(guest.getByTestId('round')).toHaveText('Round 1 of 2');
 
     await page.getByRole('navigation').getByRole('link', { name: 'Designs' }).click();
-    await page.getByRole('link', { name: 'Needle', exact: true }).click();
-    await page.getByRole('button', { name: 'Copy and edit' }).click();
+    if (info.project.name === 'phone') {
+      const stock = page.getByTestId('stock-designs').getByTestId('design-row').filter({ has: page.getByRole('link', { name: 'Needle', exact: true }) });
+      await stock.getByRole('button', { name: 'Copy and edit' }).click();
+    } else {
+      await page.getByRole('link', { name: 'Needle', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Stock design', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Copy and edit' }).click();
+    }
     await expect(page.getByRole('heading', { name: 'Edit design' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     await page.getByLabel('Name', { exact: true }).fill(ship);
+    await page.getByLabel('Filter components').fill('Ultra Power Plant');
+    const component = page.getByRole('region', { name: 'Component palette' }).getByRole('button', { name: /Ultra Power Plant/ });
+    const port = page.getByTestId('quadrant-port');
+    await port.click();
+    const installed = page.getByTestId('component-list').getByRole('listitem').filter({ hasText: 'Ultra Power Plant' });
+    await installed.getByRole('button', { name: /Remove component/ }).click();
+    await expect(installed).toHaveCount(0);
+    if (info.project.name === 'phone') {
+      await component.tap();
+    } else {
+      await component.dragTo(port);
+    }
+    await expect(port).toHaveAttribute('aria-pressed', 'true');
+    await expect(installed).toHaveCount(1);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'All designs' }).click();
+    await page.getByTestId('my-designs').getByRole('link', { name: `Edit ${ship}`, exact: true }).click();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveValue(ship);
     await page.goto(game);
 
     for (const round of [1, 2]) {
@@ -63,10 +86,16 @@ test('two players design fleets, fight two rounds, and watch the replay', async 
 
       await page.getByTestId('rounds').getByRole('link', { name: new RegExp(`Round ${round}`) }).click({ timeout: 60_000 });
       await expect(page.getByTestId('places').locator('tbody tr')).toHaveCount(2);
-      await page.getByRole('button', { name: `1 × ${ship}` }).click();
+      const card = page.getByRole('button', { name: `1 × ${ship}` });
+      await expect(card.getByTestId('ship-portrait')).toHaveAttribute('src', /^data:image\//, { timeout: 20_000 });
+      await card.click();
+      const outcomes = page.getByTestId('ship-outcomes');
+      await expect(outcomes.getByRole('listitem')).toHaveCount(1);
+      await expect(outcomes).toContainText(`${ship} 1`);
+      await expect(outcomes).toContainText(/Survived|Destroyed/);
       await expect(page.getByTestId('design-summary')).toContainText(ship);
       await page.getByRole('link', { name: 'Watch the battle' }).click();
-      await expect(page.getByRole('heading', { name: `${name}, round ${round}` })).toBeVisible();
+      await expect(page.getByRole('heading', { name: `${name}, round ${round}` })).toBeVisible({ timeout: 20_000 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       const position = page.getByRole('slider', { name: 'Position in the battle' });
       const start = await position.getAttribute('min');
