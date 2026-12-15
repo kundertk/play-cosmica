@@ -1,5 +1,6 @@
 # Python 3 environment for the Cosmica port (server side).
-FROM python:3.9-slim-bullseye
+# 3.14: the newest Python that panda3d (still needed by the old in-process battle simulator) has wheels for.
+FROM python:3.14-slim
 
 RUN pip install --no-cache-dir \
         Twisted \

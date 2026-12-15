@@ -118,7 +118,8 @@ class TestMultiplayerGeneration(object):
     launcher (`playerGenData`), and nobody is the 'singleplayer' empire."""
 
     @pytest.fixture(scope='class')
-    def multi(self, tmp_path_factory):
+    @classmethod
+    def multi(cls, tmp_path_factory):
         root = tmp_path_factory.mktemp('multi')
         os.symlink(DATA_DIR, str(root / 'Data'))
         (root / 'Server').mkdir()

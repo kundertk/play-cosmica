@@ -31,7 +31,7 @@ Non-goals (for now)
 |---|---|---|
 | Audience | Small multiplayer community, roughly 5 to 50 concurrent players, one server | Decided |
 | Server | FastAPI on uvicorn, one process; game logic behind a `GameService` facade | Decided |
-| Python | Upgrade the Docker image to the newest Python whose tests pass (3.13, try 3.14); currently 3.9 | Decided (do before the web work) |
+| Python | 3.14 in the Docker image (done; 3.15 waits for panda3d wheels or the end of the old simulator) | Done |
 | Old API | Retire XML-RPC and Twisted once the web API covers it. No GraphQL | Decided |
 | API | Versioned JSON endpoints, screen-shaped reads, command POSTs, WebSocket push, OpenAPI as the source of truth | Decided |
 | Storage | Galaxy stays pickled; SQLite for accounts, game list, shares | Decided |
@@ -103,7 +103,7 @@ A plain Python module (no web code) that holds what the 53 `xmlrpc_*` methods in
 Existing and tested: `engineio.run_battles(galaxy, battles, command, rules_dir)` writes the rules file, builds requests, runs one Node process per battle (four at a time) and applies each result. `Server/main.py --engine "node .../cli.bundle.mjs"` turns it on. In the web server this becomes the only way battles are fought (the in-process Panda3D simulator is retired), and each battle is also recorded (section 7).
 
 ### 4.5 Python version
-Do first. Change `docker/Dockerfile.py3`, run the 481 tests, fix what breaks, repeat on 3.14, keep the newest that passes. A pip dry run resolved all dependencies (including panda3d, Twisted, FastAPI) on 3.13 and 3.14. No removed standard-library modules are imported.
+Done: `docker/Dockerfile.py3` is `python:3.14-slim` (3.14.11, Twisted 26.10, panda3d 1.10.16). All 481 tests, the old server probe (`scripts/py3 server-test`) and the battle probe pass unchanged; the only fix was a test fixture pytest deprecates. 3.15 is out, but panda3d has no 3.15 wheels, and the old in-process battle simulator (the server's default battle path and the reference for the engine interface tests) needs panda3d through `client/directapp.py`. Moving to 3.15 means making the Node engine the only battle path and retiring that simulator and its tests.
 
 ## 5. Data
 
@@ -323,7 +323,7 @@ Risks
 - Safari WebGPU regression: stay on WebGL 2 until needed.
 - Accounts service replacement is real new work with security weight; keep it small and tested.
 - Art: models need an artist or generator; extruded sprites avoid this at first.
-- Python 3.9 end of life; upgrade first.
+- Python: on 3.14 (supported until 2030); 3.15 is blocked by panda3d, see 4.5.
 
 ## 16. What can be reused from what exists
 

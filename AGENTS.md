@@ -15,8 +15,8 @@ Cosmica (NeuroJump, 2018-2019), successor of Armada Net Wars (ANW). A turn-based
 - No Google App Engine. The old launcher repos (`anwlaunch`, `anwrelease`) are dropped.
 
 ## Current state: Python 3 (converted on branch `web-port`)
-- `Packages/anw` (all packages), `Server/main.py` and `Server/tools/admin.py` are now **Python 3** (tested on 3.9). The last Python 2 version is the git tag **`py2-baseline`** (commit `ab7975b`, 411 tests passing on Python 2.7). Check that tag out to run the old code (see "Running the old Python 2 code").
-- Run everything in Docker: `scripts/py3 test tests` (481 tests, about 58 s), `scripts/py3 server-test`, `scripts/py3 battle-test`, `scripts/py3 smoke`, `scripts/py3 shell`. Image: `docker/Dockerfile.py3` (Python 3.9, Twisted, zope.interface, service_identity, panda3d, pytest, jsonschema; service `py3`, profile `py3`).
+- `Packages/anw` (all packages), `Server/main.py` and `Server/tools/admin.py` are now **Python 3** (tested on 3.14; 3.9 before December 2026). The last Python 2 version is the git tag **`py2-baseline`** (commit `ab7975b`, 411 tests passing on Python 2.7). Check that tag out to run the old code (see "Running the old Python 2 code").
+- Run everything in Docker: `scripts/py3 test tests` (481 tests, about 58 s), `scripts/py3 server-test`, `scripts/py3 battle-test`, `scripts/py3 smoke`, `scripts/py3 shell`. Image: `docker/Dockerfile.py3` (Python 3.14, the newest panda3d has wheels for; Twisted, zope.interface, service_identity, panda3d, pytest, jsonschema; service `py3`, profile `py3`).
 - `gui/`, `modes/` and `client/` were converted mechanically by `2to3` (so they import and compile) but are **not run or tested** and are not maintained. `Client/` (run.py, launcher.py, servermain.py, update.py, the PyQt4 launcher) is **still Python 2 and untouched**. The old Panda3D client will not work against this server (it speaks the old `key` format and Python 2 pickles).
 - Original Python 2 runtime (from `cosmica-python/anw/build`): Python 2.7.16, PyQt4 4.11.4, panda3d 1.10.2, Twisted 18.9.0.
 - No requirements file, README or CI yet.
