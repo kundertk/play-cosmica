@@ -82,7 +82,7 @@ function Compare({ stored, live, seed, onSeed }: { stored: LoadedBattle; live: L
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
         <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">← Battles</Link>
-        <h1 className="text-sm font-medium">{stored.demo.title}: recording against re-simulation</h1>
+        <h1 className="text-sm font-medium">{stored.title}: recording against re-simulation</h1>
         <span className="text-xs text-muted-foreground">engine {ENGINE_VERSION} here, recording made by engine {stored.source.recording.engineVersion}</span>
         <span className="flex-1" />
         {live.status === 'running' && <Badge variant="secondary">simulating… tick {live.tick}</Badge>}

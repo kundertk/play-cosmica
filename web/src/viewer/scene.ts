@@ -17,7 +17,7 @@ import { empireColor, spriteIndex } from './palette';
 import { DEFAULT_SHINE, FX, HULL_RADIUS, ShipGeometries, ShipVisual, VISUAL_SCALE, holeSpot, markSpot } from './shipVisual';
 import type { BattleSource, ComponentLoss } from './source';
 import { Wrecks } from './wreck';
-import { WarpIntro, introTicks } from './intro';
+import { WarpIntro, WarpOut, hasWarpOut, introTicks } from './intro';
 import { COCKPIT_SHIP_SCALE, Cockpit, type CockpitAim } from './cockpit';
 
 export type CameraMode = 'free' | 'top' | 'follow' | 'cockpit';
@@ -64,6 +64,8 @@ export class BattleScene {
   private readonly holeSpots = new Map<string, [number, number]>();
   private readonly wrecks: Wrecks;
   private readonly intro: WarpIntro;
+  /** The jump away at the end of a battle that ran out of time (null when the battle ended by itself). */
+  private readonly outro: WarpOut | null;
   /** The opening view (from frameShips), which the intro pulls back from. */
   private readonly framed = { position: new THREE.Vector3(), target: new THREE.Vector3() };
   private inIntro = false;
@@ -133,8 +135,13 @@ export class BattleScene {
       };
     }, (ship, loss) => this.holeAt(ship, loss));
     this.intro = new WarpIntro(source);
+    this.outro = hasWarpOut(source) ? new WarpOut(source) : null;
     this.cockpit = new Cockpit(this.scene, this.geometries);
     this.effects.arrivals = [...this.intro.arrivals.values()].map((a) => ({ ship: a.ship, t: a.t, x: a.x, y: a.y, h: this.motion.height(a.ship, 0) }));
+    // the jump away is drawn like an arrival: a flash and a ring where the ship was
+    if (this.outro !== null) {
+      for (const d of this.outro.departures.values()) this.effects.arrivals.push({ ship: d.ship, t: d.t, x: d.x, y: d.y, h: this.motion.height(d.ship, source.ticks) });
+    }
     this.effects.holeSpot = (ship, loss) => {
       const [u, v] = this.holeAt(ship, loss);
       return [u, v, this.geometries.surfaceAt(this.source.recording.ships[ship]!.hull, u, v)];
@@ -522,8 +529,10 @@ export class BattleScene {
   }
 
   /** Show the battle at `tick` (it may have a fraction). */
-  update(tick: number): void {
-    this.effects.sync(tick);
+  update(clock: number): void {
+    // after the last tick of the battle only the warp-out moves: everything else stays as it ended
+    const tick = Math.min(clock, this.source.ticks);
+    this.effects.sync(clock);
     const shown = Math.floor(tick);
     const status = this.source.reader.statusAt(shown);
 
@@ -560,11 +569,17 @@ export class BattleScene {
         continue;
       }
       visual.setWarp(1, 0);
+      const jump = clock > this.source.ticks && this.outro !== null ? this.outro.pose(i, clock) : undefined;
+      if (jump === null) {
+        visual.group.visible = false;
+        continue;
+      }
       const empire = this.source.empireOf(i, shown);
       visual.setEmpire(spriteIndex(rec.empires[empire]?.id ?? '0'), this.empireHex[empire] ?? '#888888');
       const attitude = this.motion.attitude(i, tick);
       const facing = this.source.smoothFacing(i, tick) ?? pose.facing;
-      visual.setPose(pose.x, pose.y, facing, attitude.height, attitude.roll, attitude.pitch);
+      visual.setPose(jump?.x ?? pose.x, jump?.y ?? pose.y, jump?.facing ?? facing, attitude.height, attitude.roll, attitude.pitch);
+      if (jump !== undefined) visual.setWarp(jump.stretch, jump.glow);
       visual.setDamage(this.source.hullDamage(i, tick), this.geometries, (loss) => this.holeAt(i, loss));
       visual.group.scale.setScalar(shipScale);
       visual.group.visible = true;

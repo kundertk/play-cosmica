@@ -91,3 +91,64 @@ export class WarpIntro {
     };
   }
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The warp-out after a battle that ran into its time limit (the Arena): the ships that are still alive jump away, the reverse
+// of the warp-in. Only for show, like the intro: the battle itself ends at its last tick.
+
+/** Seconds of outro after the last tick. */
+export const OUTRO_SECONDS = 2.5;
+/** The last moment at which a ship may start its jump, in seconds after the end of the battle. */
+const LAST_JUMP = 1.9;
+/** Seconds a ship takes from its place to out of sight. */
+const JUMP = 0.45;
+
+export function outroTicks(ticksPerSecond: number): number {
+  return Math.round(OUTRO_SECONDS * ticksPerSecond);
+}
+
+/** Does a battle end with a warp-out? Only the ones cut off by the time limit: otherwise one side is gone. */
+export function hasWarpOut(source: BattleSource): boolean {
+  return source.recording.endedBy === 'maxTicks';
+}
+
+export interface Departure {
+  ship: number;
+  /** Tick (after the end of the battle) at which the ship starts its jump. */
+  t: number;
+  x: number;
+  y: number;
+  facing: number;
+}
+
+export class WarpOut {
+  readonly departures = new Map<number, Departure>();
+  private readonly tps: number;
+
+  constructor(source: BattleSource) {
+    this.tps = 1 / source.recording.tickSeconds;
+    const end = source.ticks;
+    const random = visualRandom(source.recording.seed ^ 0x07);
+    const earliest = end + 0.15 * this.tps;
+    const latest = end + LAST_JUMP * this.tps;
+    source.recording.ships.forEach((_, ship) => {
+      const p = source.reader.shipAt(ship, end);
+      if (p === null || !p.present) return;
+      this.departures.set(ship, { ship, t: Math.round(earliest + random() * (latest - earliest)), x: p.x, y: p.y, facing: p.facing });
+    });
+  }
+
+  /** The ship's pose at a tick after the end of the battle: undefined while it has not started to jump (draw it as it ended),
+   * null once it is gone. */
+  pose(ship: number, tick: number): WarpPose | null | undefined {
+    const d = this.departures.get(ship);
+    if (d === undefined) return undefined;
+    const k = (tick - d.t) / (JUMP * this.tps); // 0 at the start of the jump, 1 out of sight
+    if (k < 0) return undefined;
+    if (k >= 1) return null;
+    // slow at first, then away along its heading
+    const ahead = 160 * k ** 3;
+    const f = (d.facing * Math.PI) / 180;
+    return { x: d.x + Math.sin(f) * ahead, y: d.y + Math.cos(f) * ahead, facing: d.facing, stretch: 1 + 30 * k ** 1.5, glow: 0.8 + 0.7 * k };
+  }
+}

@@ -31,6 +31,11 @@ export async function loadRules(version: string): Promise<Rules> {
   return loadJson<Rules>(`demos/rules/${version}.json`);
 }
 
+/** The rules of a battle stored on the server (Arena rounds). */
+export async function loadServerRules(version: string): Promise<Rules> {
+  return loadJson<Rules>(`api/v1/rules/${version}`);
+}
+
 /**
  * A recording is stored as gzipped JSON. Some servers send it with `Content-Encoding: gzip` (the browser then unpacks it
  * itself, as the Vite dev server does), others as plain bytes, so look at the first two bytes (1f 8b is gzip).

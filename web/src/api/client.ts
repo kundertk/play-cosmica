@@ -9,6 +9,20 @@ export type AuthConfig = Schemas['AuthConfig'];
 export type MapInfo = Schemas['MapOut'];
 export type AdminStatus = Schemas['AdminStatus'];
 export type GameCreate = Schemas['GameCreateIn'];
+export type DesignIn = Schemas['DesignIn'];
+export type DesignOut = Schemas['DesignOut'];
+export type DesignCheck = Schemas['DesignCheck'];
+export type DesignStats = Schemas['DesignStats'];
+export type QuadSpec = Schemas['QuadSpec'];
+export type WeaponSpec = Schemas['WeaponSpec'];
+export type Catalog = Schemas['CatalogOut'];
+export type ArenaState = Schemas['ArenaOut'];
+export type FleetIn = Schemas['FleetIn'];
+export type FleetOut = Schemas['FleetOut'];
+export type RoundOut = Schemas['RoundOut'];
+export type PlaceOut = Schemas['PlaceOut'];
+export type StandingOut = Schemas['StandingOut'];
+export type DesignFile = Schemas['DesignExportOut'];
 
 const BASE = '/api/v1';
 
@@ -61,6 +75,21 @@ export const api = {
   join: (id: string) => post<Game>(`/games/${id}/join`),
   leave: (id: string) => post<Game>(`/games/${id}/leave`),
   ready: (id: string, ready: boolean) => post<Game>(`/games/${id}/ready`, { ready }),
+
+  catalog: () => get<Catalog>('/arena/catalog'),
+  designs: () => get<DesignOut[]>('/designs'),
+  design: (id: string) => get<DesignOut>(`/designs/${encodeURIComponent(id)}`),
+  checkDesign: (b: DesignIn) => post<DesignCheck>('/designs/check', b),
+  createDesign: (b: DesignIn) => post<DesignOut>('/designs', b),
+  updateDesign: (id: string, b: DesignIn) => request<DesignOut>('PUT', `/designs/${encodeURIComponent(id)}`, b),
+  duplicateDesign: (id: string) => post<DesignOut>(`/designs/${encodeURIComponent(id)}/duplicate`),
+  deleteDesign: (id: string) => request<void>('DELETE', `/designs/${encodeURIComponent(id)}`),
+  exportDesigns: (ids?: string[]) => get<DesignFile>('/designs/export' + (ids?.length ? '?' + ids.map((i) => `ids=${encodeURIComponent(i)}`).join('&') : '')),
+  importDesigns: (file: unknown) => post<{ imported: DesignOut[] }>('/designs/import', file),
+
+  arena: (id: string) => get<ArenaState>(`/games/${id}/arena`),
+  saveFleet: (id: string, b: FleetIn) => request<FleetOut>('PUT', `/games/${id}/arena/fleet`, b),
+  arenaRound: (id: string, round: number) => get<RoundOut>(`/games/${id}/arena/rounds/${round}`),
 
   admin: {
     status: () => get<AdminStatus>('/admin/status'),

@@ -223,16 +223,18 @@ export class Effects {
 
   /** Bring the effects up to `tick`: new events are turned into effects; after a jump everything starts afresh. */
   sync(tick: number): void {
-    const now = Math.floor(tick);
+    // `tick` may run past the end of the battle (the warp-out): arrivals and departures follow the clock, the battle stops at its end
+    const clock = Math.floor(tick);
+    const now = Math.min(clock, this.source.ticks);
     let from = this.lastEventTick;
-    if (now < this.lastEventTick || now - this.lastEventTick > REPLAY_WINDOW) {
+    if (clock < this.lastEventTick || clock - this.lastEventTick > REPLAY_WINDOW) {
       this.clear();
-      from = Math.max(-1, now - REPLAY_WINDOW);
+      from = Math.max(-1, clock - REPLAY_WINDOW);
       this.lastSpawnTick = now;
     }
-    for (const a of this.arrivals) if (a.t > from && a.t <= now) this.arrive(a);
-    for (const e of this.source.events(from, now)) this.spawn(e);
-    this.lastEventTick = now;
+    for (const a of this.arrivals) if (a.t > from && a.t <= clock) this.arrive(a);
+    if (from < now) for (const e of this.source.events(from, now)) this.spawn(e);
+    this.lastEventTick = clock;
     this.emitContinuous(now);
   }
 

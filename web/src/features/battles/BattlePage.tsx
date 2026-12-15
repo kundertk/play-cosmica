@@ -8,14 +8,14 @@ import { Toggle } from '@/components/ui/toggle';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Playback, SPEEDS } from '@/viewer/playback';
-import { introTicks } from '@/viewer/intro';
+import { hasWarpOut, introTicks, outroTicks } from '@/viewer/intro';
 import { BattleView } from '@/viewer/BattleView';
 import { IS_HANDHELD } from '@/viewer/scene';
 import { DEFAULT_SHINE } from '@/viewer/shipVisual';
 import type { BattleScene, CameraMode, SceneOptions } from '@/viewer/scene';
 import { EventLog } from './EventLog';
 import { ShipDetails, ShipList } from './ShipPanel';
-import { useBattle } from './useBattle';
+import { useArenaBattle, useBattle } from './useBattle';
 import type { LoadedBattle } from './useBattle';
 import { usePlayback } from './usePlayback';
 
@@ -27,12 +27,21 @@ export function BattlePage() {
   return <BattleScreen battle={state.battle} />;
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
+/** The battle of a fought Arena round (/games/:id/rounds/:round/battle). */
+export function ArenaBattlePage() {
+  const { id, round } = useParams();
+  const state = useArenaBattle(id, Number(round));
+  if (state.status === 'loading') return <Centered to={`/games/${id}`}>Loading battle…</Centered>;
+  if (state.status === 'error') return <Centered to={`/games/${id}`}>Could not load the battle: {state.message}</Centered>;
+  return <BattleScreen battle={state.battle} />;
+}
+
+function Centered({ children, to = '/' }: { children: React.ReactNode; to?: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">
       {children}
-      <Link to="/" className="underline">
-        All battles
+      <Link to={to} className="underline">
+        Back
       </Link>
     </div>
   );
@@ -46,7 +55,9 @@ const formatClock = (seconds: number): string => (seconds < 0 ? `T-${(Math.ceil(
 
 export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   const { source } = battle;
-  const playback = useMemo(() => new Playback(source.ticks, source.ticksPerSecond, -introTicks(source.ticksPerSecond)), [source]);
+  // a battle cut off by its time limit ends with the survivors warping away (a few seconds after its last tick)
+  const lastTick = source.ticks + (hasWarpOut(source) ? outroTicks(source.ticksPerSecond) : 0);
+  const playback = useMemo(() => new Playback(lastTick, source.ticksPerSecond, -introTicks(source.ticksPerSecond)), [source, lastTick]);
   const view = usePlayback(playback);
   // for the browser tests and screenshots (development builds only)
   const [scene, setScene] = useState<BattleScene | null>(null);
@@ -60,7 +71,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
     if (selected === null && (cameraMode === 'cockpit' || cameraMode === 'follow')) setCameraMode('free');
   }, [selected, cameraMode]);
   const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false });
-  const seconds = view.tick * source.recording.tickSeconds;
+  const seconds = Math.min(view.tick, source.ticks) * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
   const panel = (
@@ -82,10 +93,10 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <Link to="/" className="text-sm text-muted-foreground hover:text-foreground">
-          ← Battles
+        <Link to={battle.back.to} className="text-sm text-muted-foreground hover:text-foreground">
+          {battle.back.label}
         </Link>
-        <h1 className="flex-1 truncate text-sm font-medium">{battle.demo.title}</h1>
+        <h1 className="flex-1 truncate text-sm font-medium">{battle.title}</h1>
         <span className="hidden text-xs text-muted-foreground sm:inline">{source.recording.ships.length} ships</span>
         <ToggleGroup
           value={[cameraMode]}
@@ -137,7 +148,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           <Slider
             className="flex-1"
             min={playback.firstTick}
-            max={source.ticks}
+            max={lastTick}
             step={1}
             value={[Math.round(view.tick)]}
             onValueChange={(v) => playback.seek(Array.isArray(v) ? (v[0] ?? 0) : v)}
