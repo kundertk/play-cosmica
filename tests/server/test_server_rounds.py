@@ -156,7 +156,7 @@ class TestBattles:
         assert [f for f in os.listdir(server.settings.data_dir / 'rules') if f.endswith('.json')]
 
     def test_a_missing_engine_stops_the_server_at_start_up(self, tmp_path, prebuilt_galaxy):
-        from conftest import make_server
+        from server_fixtures import make_server
         import cosmica_server.app as appmod
         from cosmica_server.config import Settings
         settings = Settings(data_dir=tmp_path / 'd2', engine_command=('no-such-program-xyz', 'x'))
@@ -203,7 +203,7 @@ class TestFailuresAndStorage:
         assert sqlite3.connect(str(backups[0])).execute('select count(*) from accounts').fetchone()[0] == 3
 
     def test_a_restart_picks_up_where_the_game_was(self, tmp_path, prebuilt_galaxy):
-        from conftest import make_server
+        from server_fixtures import make_server
         srv, client, old = make_server(tmp_path, prebuilt_galaxy)
         try:
             admin, p1, p2, gid = two_player_game(srv)

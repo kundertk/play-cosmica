@@ -208,7 +208,7 @@ class TestStart:
         assert admin.get(API + '/games/%s' % game['id']).json()['state'] == 'open'
 
     def test_the_real_generator_makes_a_playable_galaxy(self, tmp_path, prebuilt_galaxy):
-        from conftest import make_server
+        from server_fixtures import make_server
         srv, client, old = make_server(tmp_path, prebuilt_galaxy)
         try:
             srv.games.factory = lambda m, n, h: __import__('cosmica_server.galaxies', fromlist=['x']).generate_galaxy(

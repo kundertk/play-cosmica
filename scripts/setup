@@ -55,7 +55,9 @@ fi
 cat <<'EOF'
 
 Done. Next:
-  scripts/node dev          the battle viewer on http://localhost:5173 (and http://<this Mac's address>:5173 on the Wi-Fi)
+  scripts/dev               the web app and server on http://localhost:5173 (and http://<this Mac's address>:5173 on the Wi-Fi);
+                            the first start prints a one-time setup code (also in server-data/setup-code.txt)
+  scripts/node dev          the battle viewer alone (no server)
   scripts/node check        engine, command line and web tests
   scripts/py3 test tests    Python tests
   scripts/py3 server-test   start the old game server on a generated galaxy and probe it

@@ -14,6 +14,14 @@ game_globals.serverMode = 1
 
 DATA_DIR = os.path.join(ROOT, 'Data')
 
+# The web server tests (tests/server) bring their own fixtures, when the web server's dependencies are installed.
+try:
+    import fastapi  # noqa: F401
+    sys.path.insert(0, os.path.join(ROOT, 'tests', 'server'))
+    pytest_plugins = ['server_fixtures']
+except ImportError:
+    pass
+
 
 # ---------------------------------------------------------------------------
 # Shared game fixtures

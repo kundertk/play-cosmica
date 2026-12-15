@@ -18,8 +18,11 @@ Keep this file up to date when setup steps, commands or the layout change.
   seed.
 - **Web battle viewer** (Phase 1, done): demo battles in 3D in the browser, on desktop and iPhone. It has damage, shields,
   wrecks, the warp-in intro and a cockpit camera.
-- **Next**: Phase 2, a new web server (FastAPI, SQLite accounts, game list) in front of the game. After that, the game
-  screens in slices. See `docs/web-architecture.md`, section 14.
+- **Web server** (Phase 2, done): FastAPI with accounts (email, nickname, password), game codes, admin pages, a WebSocket
+  for live updates, and the round loop (everyone done, or a deadline) that fights battles in the engine. It runs the
+  existing galaxy game; there are no game screens yet beyond the game list, status and admin pages.
+- **Next**: Phase 3, the Arena (a first playable mode). After that, the game screens in slices. See
+  `docs/plan-phase2-3.md` and `docs/web-architecture.md`, section 14.
 - The old Panda3D client and the PyQt launcher are not ported. `Client/` is kept for reference.
 
 ## Requirements
@@ -41,7 +44,12 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 
 | What | Command |
 | --- | --- |
-| Battle viewer (dev server) | `scripts/node dev`, then http://localhost:5173 (from a phone on the same Wi-Fi: `http://<the Mac's address>:5173`; `ipconfig getifaddr en0` shows it) |
+| Web app and server for development | `scripts/dev`, then http://localhost:5173 (from a phone on the same Wi-Fi: `http://<the Mac's address>:5173`; `ipconfig getifaddr en0` shows it). It starts the Python server (reloads on code changes) and the web dev server together. The first start prints a one-time setup code in the server log and saves it in `server-data/setup-code.txt`; register with it to become the admin |
+| Battle viewer only (no server) | `scripts/node dev` (the pages that need the server then show errors) |
+| Web server only | `scripts/server dev` (plain-HTTP cookie, reload) or `scripts/server run` (production settings, see below) |
+| Server tests | `scripts/server test` (or `scripts/py3 test tests/server`) |
+| Browser tests against the real server | `scripts/e2e-app test server- --project=desktop --project=phone` (starts a second server on `server-data-e2e/`) |
+| Regenerate the API contract | `scripts/gen-api` (writes `schema/openapi.json` and `web/src/api/schema.d.ts`; commit both) |
 | Engine, command line and web tests | `scripts/node check` |
 | Web tests only | `scripts/node run npm test -w web` |
 | Web typecheck | `scripts/node run npm run typecheck -w web` |
@@ -54,7 +62,25 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 | Rebuild the ship sprites | `scripts/node run npm run sprites -w web` (after changing the ship art in `Packages/anw/gui/media/`) |
 | Rebuild the engine bundle | `scripts/node run npm run build -w engine-cli` |
 
-## Running the game server
+## Running the web server
+
+`scripts/server run` serves the built web app (`web/dist`, made by `scripts/setup`) and the API on port 8000. Settings are
+environment variables (see `Packages/cosmica_server/config.py` and the `server` service in `compose.yaml`):
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `COSMICA_DATA_DIR` | `server-data` | accounts database, galaxies, rules files, backups, the setup code |
+| `COSMICA_REGISTRATION` | `invite` | `invite` (a game code is needed to register), `open`, or `closed` (admins make accounts) |
+| `COSMICA_ENGINE` | the Node bundle | battle engine command |
+| `COSMICA_ROUND_CHECK_SECONDS` | `60` | how often deadlines are checked |
+| `COSMICA_TRUST_PROXY` | `0` | take the client address from `X-Forwarded-For` (set it only behind your own reverse proxy) |
+| `COSMICA_DEV`, `COSMICA_INSECURE_COOKIES` | `0` | development only: the session cookie loses its `Secure` flag so it works over plain HTTP. The server refuses to start with the second one unless the first is set |
+
+The session cookie is `Secure`, so outside development the server must sit behind HTTPS (Caddy, nginx, a tunnel). The
+data folder is `server-data/` (not `data/`: on a Mac, `data` and `Data` are the same folder). Back it up: accounts are in
+`accounts.sqlite3`, each game in `games/<id>/galaxy.pickle`; copies are made at every round end.
+
+## Running the old game server
 
 `Server/main.py` is the original server (Twisted, XML-RPC). It fights ship battles at the end of each round with
 `node engine-cli/dist/cli.bundle.mjs`. Build that bundle first; `scripts/setup` does it. Options:
@@ -70,14 +96,15 @@ If the engine cannot run, the server stops at startup rather than silently switc
 | Path | What |
 | --- | --- |
 | `Packages/anw/` | the game in Python: `aw` (galaxy, empires, AI), `war` (ships, the old battle simulator), `server` (XML-RPC), `func`, `util`, `mail`; `gui`, `modes`, `client` are the old Panda3D client (not ported) |
-| `Server/` | `main.py` (the server) and its tools |
+| `Packages/cosmica_server/` | the web server (FastAPI): `app.py` routes, `accounts.py`, `games.py` (`GameService`), `models.py`, `migrations/` |
+| `Server/` | `main.py` (the old Twisted server) and its tools |
 | `Data/` | game data: maps, components, hulls, weapons |
 | `engine/` | the battle engine (TypeScript; deterministic math and hashing from small libraries, no I/O) |
 | `engine-cli/` | its command line: battle request in on stdin, result (and optionally a recording) out |
-| `schema/` | JSON Schemas of the engine interface (rules, request, result, recording) and fixtures; TypeScript types are generated from them (`npm run gen:types`) |
+| `schema/` | `openapi.json` (the web API) and JSON Schemas of the engine interface (rules, request, result, recording) and fixtures; TypeScript types are generated from them (`npm run gen:types`) |
 | `web/` | the web app: Vite, React, Tailwind, shadcn/ui, Three.js; the battle viewer is in `web/src/viewer/` |
 | `web/public/demos/` | the demo battles (requests and recordings, made by `scripts/make_demos.sh`) |
-| `tests/` | Python tests (pytest) |
+| `tests/` | Python tests (pytest); `tests/server/` tests the web server |
 | `scripts/` | the Docker wrappers (`node`, `py3`, `e2e`), `setup`, and the generators for demos and test data |
 | `docker/`, `compose.yaml` | the images: `node` (Node 26), `py3` (Python 3.14 with Node), `e2e` (Playwright), `legacy` (Python 2, for the old code) |
 | `docs/` | `web-architecture.md` (the plan, decisions and what is built), `battle-interface.md` (server and engine contract), `anw-era-notes.md` |

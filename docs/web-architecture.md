@@ -294,6 +294,8 @@ Phase 1, battle viewer pilot (no server): **built, see "Phase 1 as built" below.
 
 Phase 2, server, and Phase 3, Arena (the first playable mode): **see `docs/plan-phase2-3.md`** (decisions, work in order, exit criteria). In short: Phase 2 is accounts, game codes, admin pages, WebSocket and the round loop, proven on the full galaxy game; Phase 3 is the Arena.
 
+Phase 2 status: **built** (December 2026, branch `phase-2`): `Packages/cosmica_server/` (FastAPI, SQLAlchemy 2.0 + Alembic, argon2id, server-side sessions, WebSocket, round loop, `GameService`), the web pages (sign in, register, account, games, game status, admin), `schema/openapi.json` with generated types in `web/src/api/schema.d.ts`, 107 server tests in `tests/server/` and two Playwright specs (`web/e2e/server-*.spec.ts`, run by `scripts/e2e-app`). Deviations from the plan are listed in `AGENTS.md`, section "Web server (Phase 2)". Not in Phase 2: galaxy game screens and orders (Phase 4 on), Arena rules (Phase 3), email, battle recordings stored per round.
+
 Phase 4, the full galaxy game, in playable slices (each ends with something usable)
 1. Galaxy map and empire status, read only.
 2. Orders: end turn, move ships, industry.
