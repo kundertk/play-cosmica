@@ -1,5 +1,7 @@
 # AGENTS.md
 
+> **Keep `README.md` up to date** when setup steps, commands or the layout change (the owner's request). A fresh checkout is set up with `scripts/setup`.
+
 Notes for AI agents working in `play-cosmica`. Facts marked "measured" or "verified" were checked on this repo (Cosmica 0.22.19, commit `64af9b5`), the latter by running the Python 2 code in the legacy container. Anything marked "unverified" was not run or read in full. Update this file as you learn more.
 
 Older survey notes (sibling repos, web port assessment, TypeScript test strategy) are in `docs/anw-era-notes.md`. They were written from `../anw` (ANW 0.13), so re-check numbers before relying on them.

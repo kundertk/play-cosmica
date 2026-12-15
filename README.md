@@ -1,0 +1,88 @@
+# Cosmica
+
+Cosmica is a turn-based multiplayer space strategy game: the successor of Armada Net Wars (version 0.22.19). This branch
+(`web-port`) moves it to the web. It has a Python game server and a new battle engine in TypeScript, which the server
+runs at the end of each round. The browser reuses the same engine for its battle viewer.
+
+Keep this file up to date when setup steps, commands or the layout change.
+
+## Status
+
+- **Game server**: the original server, converted from Python 2 to Python 3 (3.14), with its XML-RPC interface.
+  It fights ship battles in the TypeScript engine by default.
+- **Battle engine**: complete (movement, targeting, weapons, missiles, drones, shields and armor, boarding), with recordings
+  for replay. Its results need not match the old Python simulator, but a battle always gives the same result for the same
+  seed.
+- **Web battle viewer** (Phase 1, done): demo battles in 3D in the browser, on desktop and iPhone. It has damage, shields,
+  wrecks, the warp-in intro and a cockpit camera.
+- **Next**: Phase 2, a new web server (FastAPI, SQLite accounts, game list) in front of the game. After that, the game
+  screens in slices. See `docs/web-architecture.md`, section 14.
+- The old Panda3D client and the PyQt launcher are not ported. `Client/` is kept for reference.
+
+## Requirements
+
+Only Docker (Docker Desktop on a Mac). Everything else (Node 26, Python 3.14, the browsers for the tests) runs in containers.
+Nothing is installed on the host.
+
+## Setup
+
+```sh
+scripts/setup            # build the images, install npm packages, build the engine and the web app
+scripts/setup --check    # the same, then run all the test suites
+scripts/setup --no-e2e   # skip the browser-test image (a large download)
+```
+
+Run it again after a pull. It is safe to repeat, and the image builds are cached.
+
+## Everyday commands
+
+| What | Command |
+| --- | --- |
+| Battle viewer (dev server) | `scripts/node dev`, then http://localhost:5173 (from a phone on the same Wi-Fi: `http://<the Mac's address>:5173`; `ipconfig getifaddr en0` shows it) |
+| Engine, command line and web tests | `scripts/node check` |
+| Web tests only | `scripts/node run npm test -w web` |
+| Web typecheck | `scripts/node run npm run typecheck -w web` |
+| Browser tests | `scripts/e2e test <spec> --project=desktop` (projects: `desktop`, `phone`, `firefox`, `webkit`, `iphone-webkit`; specs in `web/e2e/`) |
+| Python tests | `scripts/py3 test tests` |
+| Old game server, probed end to end | `scripts/py3 server-test` |
+| Old battle simulator, repeatability probe | `scripts/py3 battle-test [ships per side]` |
+| Shell in a container | `scripts/node shell`, `scripts/py3 shell` |
+| Rebuild the demo battles | `scripts/make_demos.sh` (after changing the demos or an engine rule) |
+| Rebuild the ship sprites | `scripts/node run npm run sprites -w web` (after changing the ship art in `Packages/anw/gui/media/`) |
+| Rebuild the engine bundle | `scripts/node run npm run build -w engine-cli` |
+
+## Running the game server
+
+`Server/main.py` is the original server (Twisted, XML-RPC). It fights ship battles at the end of each round with
+`node engine-cli/dist/cli.bundle.mjs`. Build that bundle first; `scripts/setup` does it. Options:
+
+- `--engine legacy`: use the old in-process Python simulator instead.
+- `--engine "<command>"`: use another engine command.
+
+If the engine cannot run, the server stops at startup rather than silently switching engines.
+`scripts/py3 server-test` shows a complete start on a generated galaxy (`scripts/legacy_server_test.sh`).
+
+## Layout
+
+| Path | What |
+| --- | --- |
+| `Packages/anw/` | the game in Python: `aw` (galaxy, empires, AI), `war` (ships, the old battle simulator), `server` (XML-RPC), `func`, `util`, `mail`; `gui`, `modes`, `client` are the old Panda3D client (not ported) |
+| `Server/` | `main.py` (the server) and its tools |
+| `Data/` | game data: maps, components, hulls, weapons |
+| `engine/` | the battle engine (TypeScript; deterministic math and hashing from small libraries, no I/O) |
+| `engine-cli/` | its command line: battle request in on stdin, result (and optionally a recording) out |
+| `schema/` | JSON Schemas of the engine interface (rules, request, result, recording) and fixtures; TypeScript types are generated from them (`npm run gen:types`) |
+| `web/` | the web app: Vite, React, Tailwind, shadcn/ui, Three.js; the battle viewer is in `web/src/viewer/` |
+| `web/public/demos/` | the demo battles (requests and recordings, made by `scripts/make_demos.sh`) |
+| `tests/` | Python tests (pytest) |
+| `scripts/` | the Docker wrappers (`node`, `py3`, `e2e`), `setup`, and the generators for demos and test data |
+| `docker/`, `compose.yaml` | the images: `node` (Node 26), `py3` (Python 3.14 with Node), `e2e` (Playwright), `legacy` (Python 2, for the old code) |
+| `docs/` | `web-architecture.md` (the plan, decisions and what is built), `battle-interface.md` (server and engine contract), `anw-era-notes.md` |
+| `AGENTS.md` | working notes for AI agents: conventions, findings, open questions |
+
+## Documentation
+
+- `docs/web-architecture.md`: goals, decisions, the server and frontend plan, the roadmap. Section 17 covers
+  Phase 1 as built.
+- `docs/battle-interface.md`: how the Python server and the battle engine talk (JSON in and out, versions).
+- `AGENTS.md`: detailed notes on the code, the engine port and the rule questions still open.

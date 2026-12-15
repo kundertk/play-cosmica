@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Set up a checkout for development: build the Docker images, install the npm packages, build the engine, its command line
+# (the server's battle engine) and the web app (with the ship sprites). Everything runs in Docker; the host needs only Docker.
+# Safe to run again (after a pull, or when something seems stale).
+#
+# Usage: scripts/setup [--check] [--no-e2e]
+#   --check    also run the test suites (engine, CLI and web; Python), a few minutes
+#   --no-e2e   skip the browser-test image (Playwright, a large download)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+check=0
+e2e=1
+for arg in "$@"; do
+  case "$arg" in
+    --check) check=1 ;;
+    --no-e2e) e2e=0 ;;
+    -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $arg (see scripts/setup --help)" >&2; exit 1 ;;
+  esac
+done
+
+step() { printf '\n== %s\n' "$1"; }
+
+step "Docker"
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker is not running (or not installed). Start Docker Desktop and run this again." >&2
+  exit 1
+fi
+docker compose version
+
+images="Node ${NODE_VERSION:-26}, Python 3.14"
+if [ "$e2e" = 1 ]; then images="$images, browsers (Playwright)"; fi
+step "Images: $images"
+scripts/node build
+scripts/py3 build
+if [ "$e2e" = 1 ]; then scripts/e2e build; fi
+
+step "npm packages"
+scripts/node install
+
+step "Engine, engine command line and web app"
+# the generated types first (schema/*.schema.json is the source), then the builds; the web build makes the ship sprites
+scripts/node run npm run gen:types
+scripts/node run npm run build
+test -f engine-cli/dist/cli.bundle.mjs || { echo "the engine bundle was not built" >&2; exit 1; }
+
+if [ "$check" = 1 ]; then
+  step "Tests: engine, command line and web"
+  scripts/node check
+  step "Tests: Python"
+  scripts/py3 test tests
+fi
+
+cat <<'EOF'
+
+Done. Next:
+  scripts/node dev          the battle viewer on http://localhost:5173 (and http://<this Mac's address>:5173 on the Wi-Fi)
+  scripts/node check        engine, command line and web tests
+  scripts/py3 test tests    Python tests
+  scripts/py3 server-test   start the old game server on a generated galaxy and probe it
+See README.md for more.
+EOF
