@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, FastAPI, Query, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -203,7 +203,77 @@ def create_app(settings=None, factory=None):
     def ready(game_id: str, body: S.ReadyIn | None = None, account=Depends(current_account)):
         return games.set_ready(account, game_id, True if body is None else body.ready)
 
+    @gr.get('/{game_id}/arena', response_model=S.ArenaOut, tags=['arena'], summary='The Arena state for you: your fleet, who is ready, results')
+    def arena_state(game_id: str, account=Depends(current_account)):
+        return games.arena.arena_state(account, game_id)
+
+    @gr.put('/{game_id}/arena/fleet', response_model=S.FleetOut, tags=['arena'], summary='Save your fleet for this round')
+    def save_fleet(game_id: str, body: S.FleetIn, account=Depends(current_account)):
+        return games.arena.save_fleet(account, game_id, body.model_dump())
+
+    @gr.get('/{game_id}/arena/rounds/{round_number}', response_model=S.RoundOut, tags=['arena'],
+            summary='A fought round: places, points, and the fleets with their designs')
+    def arena_round(game_id: str, round_number: int, account=Depends(current_account)):
+        return games.arena.round_state(account, game_id, round_number)
+
+    @gr.get('/{game_id}/arena/rounds/{round_number}/recording', tags=['arena'], response_class=FileResponse,
+            summary='The gzipped recording of a fought round, for the viewer')
+    def arena_recording(game_id: str, round_number: int, account=Depends(current_account)):
+        return FileResponse(games.arena.round_file(account, game_id, round_number, 'recording.json.gz'),
+                            media_type='application/octet-stream')
+
     app.include_router(gr)
+
+    # ---- Arena: designs -------------------------------------------------------------------------------------------
+    dr = APIRouter(prefix=API, tags=['arena'], responses=ERRORS)
+
+    @dr.get('/arena/catalog', response_model=S.CatalogOut, summary='Hulls, components and weapons for the designer')
+    def catalog(_account=Depends(current_account)):
+        return games.arena.catalog()
+
+    @dr.get('/rules/{version}', include_in_schema=False)
+    def rules_file(version: str, _account=Depends(current_account)):
+        return FileResponse(games.arena.rules_file(version), media_type='application/json')
+
+    @dr.get('/designs', response_model=list[S.DesignOut], summary='The stock designs and your library')
+    def list_designs(account=Depends(current_account)):
+        return games.arena.list_designs(account)
+
+    @dr.post('/designs', response_model=S.DesignOut, status_code=201, summary='Save a new design in your library')
+    def create_design(body: S.DesignIn, account=Depends(current_account)):
+        return games.arena.create_design(account, body.model_dump())
+
+    @dr.post('/designs/check', response_model=S.DesignCheck, summary='Check a design and price it, without saving')
+    def check_design(body: S.DesignIn, account=Depends(current_account)):
+        return games.arena.check_spec(account, body.model_dump())
+
+    @dr.get('/designs/export', response_model=S.DesignExportOut, summary='Your designs as a file to keep or share')
+    def export_designs(ids: list[str] | None = Query(default=None), account=Depends(current_account)):
+        return games.arena.export_designs(account, ids)
+
+    @dr.post('/designs/import', response_model=S.DesignImportOut, status_code=201,
+             summary='Add the designs in an exported file (all or none)')
+    def import_designs(body: S.DesignImportIn, account=Depends(current_account)):
+        return {'imported': games.arena.import_designs(account, body.model_dump())}
+
+    @dr.get('/designs/{design_id}', response_model=S.DesignOut)
+    def get_design(design_id: str, account=Depends(current_account)):
+        return games.arena.get_design(account, design_id)
+
+    @dr.put('/designs/{design_id}', response_model=S.DesignOut)
+    def update_design(design_id: str, body: S.DesignIn, account=Depends(current_account)):
+        return games.arena.update_design(account, design_id, body.model_dump())
+
+    @dr.post('/designs/{design_id}/duplicate', response_model=S.DesignOut, status_code=201)
+    def duplicate_design(design_id: str, account=Depends(current_account)):
+        return games.arena.duplicate_design(account, design_id)
+
+    @dr.delete('/designs/{design_id}', status_code=204)
+    def delete_design(design_id: str, response: Response, account=Depends(current_account)):
+        games.arena.delete_design(account, design_id)
+        response.status_code = 204
+
+    app.include_router(dr)
 
     # ---- admin ----------------------------------------------------------------------------------------------
     ad = APIRouter(prefix=API + '/admin', tags=['admin'], responses=ERRORS, dependencies=[Depends(admin_account)])

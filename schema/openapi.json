@@ -184,6 +184,149 @@
         "title": "AdminStatus",
         "type": "object"
       },
+      "ArenaOut": {
+        "properties": {
+          "budget": {
+            "title": "Budget",
+            "type": "number"
+          },
+          "last_fleet": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FleetEntryIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fleet you fielded in the last round, to copy.",
+            "title": "Last Fleet"
+          },
+          "my_fleet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FleetOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaPlayerOut"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "podium": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StandingOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First to third, when the game is finished.",
+            "title": "Podium"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "round_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Ends At"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/RoundOut"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "rounds_total": {
+            "title": "Rounds Total",
+            "type": "integer"
+          },
+          "settings": {
+            "additionalProperties": true,
+            "title": "Settings",
+            "type": "object"
+          },
+          "standings": {
+            "items": {
+              "$ref": "#/components/schemas/StandingOut"
+            },
+            "title": "Standings",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "starting",
+              "running",
+              "finished"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "settings",
+          "budget",
+          "rounds_total",
+          "round",
+          "state",
+          "round_ends_at",
+          "players",
+          "my_fleet",
+          "last_fleet",
+          "rounds",
+          "standings",
+          "podium"
+        ],
+        "title": "ArenaOut",
+        "type": "object"
+      },
+      "ArenaPlayerOut": {
+        "properties": {
+          "is_you": {
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "nickname",
+          "ready",
+          "is_you"
+        ],
+        "title": "ArenaPlayerOut",
+        "type": "object"
+      },
       "AuthConfig": {
         "properties": {
           "needs_setup": {
@@ -236,6 +379,72 @@
         "title": "AuthOut",
         "type": "object"
       },
+      "CatalogOut": {
+        "properties": {
+          "component_limits": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Component Limits",
+            "type": "object"
+          },
+          "components": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "drone_hulls": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Drone Hulls",
+            "type": "array"
+          },
+          "ship_hulls": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Ship Hulls",
+            "type": "array"
+          },
+          "weapon_limits": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Weapon Limits",
+            "type": "object"
+          },
+          "weapons": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Weapons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ship_hulls",
+          "drone_hulls",
+          "components",
+          "weapons",
+          "component_limits",
+          "weapon_limits"
+        ],
+        "title": "CatalogOut",
+        "type": "object"
+      },
       "CodeOut": {
         "properties": {
           "code": {
@@ -247,6 +456,389 @@
           "code"
         ],
         "title": "CodeOut",
+        "type": "object"
+      },
+      "DesignCheck": {
+        "properties": {
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DesignStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ok",
+          "errors",
+          "warnings",
+          "stats"
+        ],
+        "title": "DesignCheck",
+        "type": "object"
+      },
+      "DesignExportOut": {
+        "properties": {
+          "designs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Designs",
+            "type": "array"
+          },
+          "format": {
+            "const": "cosmica-designs",
+            "title": "Format",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "designs"
+        ],
+        "title": "DesignExportOut",
+        "type": "object"
+      },
+      "DesignImportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "designs": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "maxItems": 100,
+            "title": "Designs",
+            "type": "array"
+          },
+          "format": {
+            "const": "cosmica-designs",
+            "title": "Format",
+            "type": "string"
+          },
+          "version": {
+            "const": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "designs"
+        ],
+        "title": "DesignImportIn",
+        "type": "object"
+      },
+      "DesignImportOut": {
+        "properties": {
+          "imported": {
+            "items": {
+              "$ref": "#/components/schemas/DesignOut"
+            },
+            "title": "Imported",
+            "type": "array"
+          }
+        },
+        "required": [
+          "imported"
+        ],
+        "title": "DesignImportOut",
+        "type": "object"
+      },
+      "DesignIn": {
+        "additionalProperties": false,
+        "properties": {
+          "hull": {
+            "maxLength": 4,
+            "title": "Hull",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ship",
+              "drone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "quads": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuadSpec"
+            },
+            "propertyNames": {
+              "enum": [
+                "fore",
+                "aft",
+                "port",
+                "star"
+              ]
+            },
+            "title": "Quads",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "hull"
+        ],
+        "title": "DesignIn",
+        "type": "object"
+      },
+      "DesignOut": {
+        "properties": {
+          "battle_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battle Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "hull": {
+            "title": "Hull",
+            "type": "string"
+          },
+          "hull_abr": {
+            "title": "Hull Abr",
+            "type": "string"
+          },
+          "hull_name": {
+            "title": "Hull Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ship",
+              "drone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "quads": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuadSpec"
+            },
+            "title": "Quads",
+            "type": "object"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "stats": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DesignStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "boolean"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "hull",
+          "hull_name",
+          "hull_abr",
+          "stock",
+          "quads",
+          "battle_value",
+          "ok",
+          "errors",
+          "warnings"
+        ],
+        "title": "DesignOut",
+        "type": "object"
+      },
+      "DesignStats": {
+        "properties": {
+          "accel": {
+            "title": "Accel",
+            "type": "number"
+          },
+          "armor": {
+            "title": "Armor",
+            "type": "number"
+          },
+          "battery": {
+            "title": "Battery",
+            "type": "number"
+          },
+          "battle_value": {
+            "title": "Battle Value",
+            "type": "number"
+          },
+          "comps": {
+            "title": "Comps",
+            "type": "integer"
+          },
+          "cost": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Cost",
+            "type": "object"
+          },
+          "jamming": {
+            "title": "Jamming",
+            "type": "integer"
+          },
+          "marines": {
+            "title": "Marines",
+            "type": "integer"
+          },
+          "mass": {
+            "title": "Mass",
+            "type": "number"
+          },
+          "max_hp": {
+            "title": "Max Hp",
+            "type": "number"
+          },
+          "power": {
+            "title": "Power",
+            "type": "number"
+          },
+          "quads": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Quads",
+            "type": "object"
+          },
+          "radar": {
+            "title": "Radar",
+            "type": "integer"
+          },
+          "repair": {
+            "title": "Repair",
+            "type": "integer"
+          },
+          "rotation": {
+            "title": "Rotation",
+            "type": "number"
+          },
+          "shield": {
+            "title": "Shield",
+            "type": "number"
+          },
+          "weapon_power": {
+            "title": "Weapon Power",
+            "type": "number"
+          }
+        },
+        "required": [
+          "battle_value",
+          "cost",
+          "mass",
+          "accel",
+          "rotation",
+          "power",
+          "battery",
+          "weapon_power",
+          "radar",
+          "jamming",
+          "repair",
+          "marines",
+          "max_hp",
+          "comps",
+          "shield",
+          "armor",
+          "quads"
+        ],
+        "title": "DesignStats",
         "type": "object"
       },
       "ErrorBody": {
@@ -277,6 +869,142 @@
           "message"
         ],
         "title": "ErrorDetail",
+        "type": "object"
+      },
+      "FleetEntryIn": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "design_id": {
+            "description": "A library design id or stock:XXX.",
+            "maxLength": 40,
+            "title": "Design Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "design_id",
+          "count"
+        ],
+        "title": "FleetEntryIn",
+        "type": "object"
+      },
+      "FleetEntryOut": {
+        "properties": {
+          "battle_value": {
+            "title": "Battle Value",
+            "type": "number"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "design_id": {
+            "title": "Design Id",
+            "type": "string"
+          },
+          "hull_abr": {
+            "title": "Hull Abr",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stale": {
+            "description": "The library design has changed since the fleet was saved. Save the fleet again to use the new one.",
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "design_id",
+          "name",
+          "hull_abr",
+          "count",
+          "battle_value",
+          "stale"
+        ],
+        "title": "FleetEntryOut",
+        "type": "object"
+      },
+      "FleetIn": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FleetEntryIn"
+            },
+            "maxItems": 40,
+            "title": "Entries",
+            "type": "array"
+          },
+          "flagship": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A design id in the entries; one of its ships gets the flagship captain.",
+            "title": "Flagship"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "FleetIn",
+        "type": "object"
+      },
+      "FleetOut": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/FleetEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "flagship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagship"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "ships": {
+            "title": "Ships",
+            "type": "integer"
+          },
+          "total_value": {
+            "title": "Total Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entries",
+          "flagship",
+          "ready",
+          "total_value",
+          "ships"
+        ],
+        "title": "FleetOut",
         "type": "object"
       },
       "GameCreateIn": {
@@ -588,6 +1316,67 @@
         "title": "PasswordIn",
         "type": "object"
       },
+      "PlaceOut": {
+        "properties": {
+          "is_you": {
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "out_at": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tick the fleet ran out of ships, if it did.",
+            "title": "Out At"
+          },
+          "place": {
+            "title": "Place",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "ships_left": {
+            "title": "Ships Left",
+            "type": "integer"
+          },
+          "ships_start": {
+            "title": "Ships Start",
+            "type": "integer"
+          },
+          "value_left": {
+            "title": "Value Left",
+            "type": "number"
+          },
+          "value_start": {
+            "title": "Value Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "nickname",
+          "is_you",
+          "place",
+          "points",
+          "value_left",
+          "ships_left",
+          "value_start",
+          "ships_start",
+          "out_at"
+        ],
+        "title": "PlaceOut",
+        "type": "object"
+      },
       "PlayerOut": {
         "properties": {
           "account_id": {
@@ -629,6 +1418,30 @@
           "is_you"
         ],
         "title": "PlayerOut",
+        "type": "object"
+      },
+      "QuadSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "components": {
+            "description": "Component ids; hit in this order.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Components",
+            "type": "array"
+          },
+          "weapons": {
+            "items": {
+              "$ref": "#/components/schemas/WeaponSpec"
+            },
+            "maxItems": 12,
+            "title": "Weapons",
+            "type": "array"
+          }
+        },
+        "title": "QuadSpec",
         "type": "object"
       },
       "ReadyIn": {
@@ -683,6 +1496,147 @@
         "title": "RegisterIn",
         "type": "object"
       },
+      "RoundFleetOut": {
+        "properties": {
+          "designs": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Designs",
+            "type": "object"
+          },
+          "entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "flagship": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flagship"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname",
+          "flagship",
+          "entries",
+          "designs"
+        ],
+        "title": "RoundFleetOut",
+        "type": "object"
+      },
+      "RoundOut": {
+        "properties": {
+          "battle": {
+            "description": "False when no fight was needed (fewer than two fleets).",
+            "title": "Battle",
+            "type": "boolean"
+          },
+          "ended_by": {
+            "title": "Ended By",
+            "type": "string"
+          },
+          "fleets": {
+            "items": {
+              "$ref": "#/components/schemas/RoundFleetOut"
+            },
+            "title": "Fleets",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "rules_version": {
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "seed": {
+            "title": "Seed",
+            "type": "integer"
+          },
+          "ticks": {
+            "title": "Ticks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "round",
+          "seed",
+          "ticks",
+          "ended_by",
+          "battle",
+          "places",
+          "fleets",
+          "rules_version"
+        ],
+        "title": "RoundOut",
+        "type": "object"
+      },
+      "StandingOut": {
+        "properties": {
+          "firsts": {
+            "title": "Firsts",
+            "type": "integer"
+          },
+          "is_you": {
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "rounds": {
+            "title": "Rounds",
+            "type": "integer"
+          },
+          "value_left": {
+            "title": "Value Left",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rank",
+          "nickname",
+          "is_you",
+          "points",
+          "firsts",
+          "value_left",
+          "rounds"
+        ],
+        "title": "StandingOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -721,6 +1675,43 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WeaponSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "drone": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Drone launchers only: the drone design (a library id or stock:XXX).",
+            "title": "Drone"
+          },
+          "facing": {
+            "default": 0,
+            "description": "Degrees from straight ahead, clockwise.",
+            "exclusiveMaximum": 360.0,
+            "minimum": 0.0,
+            "title": "Facing",
+            "type": "number"
+          },
+          "type": {
+            "description": "Weapon id (weapondata.csv).",
+            "maxLength": 4,
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "WeaponSpec",
         "type": "object"
       }
     }
@@ -1880,6 +2871,87 @@
         ]
       }
     },
+    "/api/v1/arena/catalog": {
+      "get": {
+        "operationId": "catalog_api_v1_arena_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Hulls, components and weapons for the designer",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
     "/api/v1/auth/config": {
       "get": {
         "operationId": "auth_config_api_v1_auth_config_get",
@@ -2520,6 +3592,911 @@
         ]
       }
     },
+    "/api/v1/designs": {
+      "get": {
+        "operationId": "list_designs_api_v1_designs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DesignOut"
+                  },
+                  "title": "Response List Designs Api V1 Designs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "The stock designs and your library",
+        "tags": [
+          "arena"
+        ]
+      },
+      "post": {
+        "operationId": "create_design_api_v1_designs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Save a new design in your library",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/designs/check": {
+      "post": {
+        "operationId": "check_design_api_v1_designs_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Check a design and price it, without saving",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/designs/export": {
+      "get": {
+        "operationId": "export_designs_api_v1_designs_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignExportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Your designs as a file to keep or share",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/designs/import": {
+      "post": {
+        "operationId": "import_designs_api_v1_designs_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Add the designs in an exported file (all or none)",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/designs/{design_id}": {
+      "delete": {
+        "operationId": "delete_design_api_v1_designs__design_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Delete Design",
+        "tags": [
+          "arena"
+        ]
+      },
+      "get": {
+        "operationId": "get_design_api_v1_designs__design_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Get Design",
+        "tags": [
+          "arena"
+        ]
+      },
+      "put": {
+        "operationId": "update_design_api_v1_designs__design_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Update Design",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/designs/{design_id}/duplicate": {
+      "post": {
+        "operationId": "duplicate_design_api_v1_designs__design_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "design_id",
+            "required": true,
+            "schema": {
+              "title": "Design Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Duplicate Design",
+        "tags": [
+          "arena"
+        ]
+      }
+    },
     "/api/v1/games": {
       "get": {
         "operationId": "list_games_api_v1_games_get",
@@ -2704,6 +4681,439 @@
         "summary": "Get Game",
         "tags": [
           "games"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/arena": {
+      "get": {
+        "operationId": "arena_state_api_v1_games__game_id__arena_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "The Arena state for you: your fleet, who is ready, results",
+        "tags": [
+          "games",
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/arena/fleet": {
+      "put": {
+        "operationId": "save_fleet_api_v1_games__game_id__arena_fleet_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FleetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Save your fleet for this round",
+        "tags": [
+          "games",
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/arena/rounds/{round_number}": {
+      "get": {
+        "operationId": "arena_round_api_v1_games__game_id__arena_rounds__round_number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round_number",
+            "required": true,
+            "schema": {
+              "title": "Round Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "A fought round: places, points, and the fleets with their designs",
+        "tags": [
+          "games",
+          "arena"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/arena/rounds/{round_number}/recording": {
+      "get": {
+        "operationId": "arena_recording_api_v1_games__game_id__arena_rounds__round_number__recording_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round_number",
+            "required": true,
+            "schema": {
+              "title": "Round Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "The gzipped recording of a fought round, for the viewer",
+        "tags": [
+          "games",
+          "arena"
         ]
       }
     },

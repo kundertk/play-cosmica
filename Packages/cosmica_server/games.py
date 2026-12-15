@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from . import galaxies, security
+from .arena import ArenaService, normalize_settings
 from .db import backup_sqlite
 from .errors import ApiError, bad_request, conflict, forbidden, not_found
 from .models import Account, Game, GameCode, Membership, new_id, utcnow
@@ -39,6 +40,7 @@ class GameService:
         # factory(map_file, galaxy_name, humans) -> Galaxy. Tests replace it with a fast stand-in.
         self.factory = factory or (lambda m, n, h: galaxies.generate_galaxy(m, n, h, self.game_data_dir))
         self._maps = galaxies.list_maps(self.game_data_dir)
+        self.arena = ArenaService(self)
 
     # ---- start up -----------------------------------------------------------------------------------------------
     def startup(self):
@@ -52,6 +54,7 @@ class GameService:
             raise RuntimeError('battle engine: %s is missing; build it with: scripts/node run npm run build -w engine-cli' % command[1])
         galaxies.game_globals.battleEngineCommand = command
         galaxies.game_globals.battleRulesDir = str(data.resolve() / 'rules')
+        self.arena.startup()
         with self.db() as s:
             for game in s.scalars(select(Game).where(Game.state == 'starting')):
                 game.state = 'open'
@@ -144,15 +147,21 @@ class GameService:
 
     def view(self, game, account):
         """What `account` may see of a game. The code and the last error are for admins; nicknames only, no emails."""
-        galaxy = self._galaxies.get(game.id) if game.state == 'running' else None
-        if game.state == 'running' and galaxy is None:
+        galaxy = self._galaxies.get(game.id) if game.state == 'running' and game.kind == 'galaxy' else None
+        if game.state == 'running' and game.kind == 'galaxy' and galaxy is None:
             with self.lock:
                 galaxy = self._galaxy(game)
+        arena_ready = None
+        if game.kind == 'arena' and game.state == 'running':
+            with self.db() as s2:
+                arena_ready = self.arena.ready_map(s2, game)
         players = []
         mine = None
         for m in game.memberships:
             ready = None
-            if galaxy is not None and m.empire_id in galaxy.empires:
+            if arena_ready is not None:
+                ready = bool(arena_ready.get(m.account_id))
+            elif galaxy is not None and m.empire_id in galaxy.empires:
                 ready = galaxy.empires[m.empire_id].roundComplete == 1
             you = m.account_id == account.id
             if you:
@@ -188,6 +197,7 @@ class GameService:
             map_name = None
             if not 2 <= (max_players or 0) <= 8:
                 raise bad_request('invalid_players', 'An Arena game has 2 to 8 players.')
+            settings = normalize_settings(settings)
         with self.lock, self.db() as s:
             game_id = new_id()
             game = Game(id=game_id, name=name, kind=kind, map_name=map_name, max_players=max_players,
@@ -249,8 +259,15 @@ class GameService:
             game = self._get(s, game_id)
             if game.state != 'open':
                 raise conflict('game_started', 'The game has already started.')
-            if game.kind != 'galaxy':
-                raise ApiError(501, 'not_implemented', 'Arena games are not playable yet.')
+            if game.kind == 'arena':
+                self.arena.start(s, game)
+                for c in game.codes:
+                    if c.revoked_at is None:
+                        c.revoked_at = utcnow()
+                s.commit()
+                self.hub.publish({'type': 'game.started', 'game_id': game_id, 'round': 1},
+                                 {m.account_id for m in game.memberships})
+                return
             members = sorted(game.memberships, key=lambda m: m.joined_at)
             if not members:
                 raise conflict('no_players', 'A game needs at least one player to start.')
@@ -343,6 +360,16 @@ class GameService:
                 raise not_found('You are not in this game.')
             if game.state != 'running':
                 raise conflict('not_running', 'The game is not running.')
+            if game.kind == 'arena':
+                self.arena.set_ready(s, game, account, bool(ready))
+                audience = {m.account_id for m in game.memberships}
+                self.hub.publish({'type': 'player.ready', 'game_id': game_id, 'nickname': account.nickname, 'ready': bool(ready)},
+                                 audience)
+                s.commit()
+                if ready and self.arena.everyone_ready(s, game):
+                    self.end_round(game_id, 'everyone done')
+                    s.refresh(game)
+                return self.view(game, account)
             galaxy = self._galaxy(game)
             empire = galaxy.empires[member.empire_id]
             if empire.alive != 1:
@@ -369,6 +396,8 @@ class GameService:
             game = self._get(s, game_id)
             if game.state != 'running':
                 raise conflict('not_running', 'The game is not running.')
+            if game.kind == 'arena':
+                return self._end_arena_round(s, game, reason)
             galaxy = self._galaxy(game)
             path = self._galaxy_path(game_id)
             galaxies.save_galaxy(galaxy, path)
@@ -393,6 +422,35 @@ class GameService:
             self.hub.publish({'type': 'round.ended', 'game_id': game_id, 'round': game.current_round, 'reason': reason,
                               'round_ends_at': game.round_ends_at.isoformat()}, {m.account_id for m in game.memberships})
             return True
+
+    def _end_arena_round(self, s, game, reason):
+        audience = {m.account_id for m in game.memberships}
+        try:
+            fought, finished = self.arena.fight_round(s, game)
+        except Exception as e:
+            log.exception('arena round failed in game %s', game.id)
+            s.rollback()
+            game = self._get(s, game.id)
+            game.last_error = 'Round %d failed: %s' % (game.current_round, e)
+            game.round_ends_at = utcnow() + timedelta(minutes=game.round_length_minutes)
+            s.commit()
+            return False
+        s.commit()
+        self._backup_database(fought)
+        self.hub.publish({'type': 'round.ended', 'game_id': game.id, 'round': game.current_round, 'fought_round': fought,
+                          'reason': reason, 'finished': finished,
+                          'round_ends_at': game.round_ends_at.isoformat() if game.round_ends_at else None}, audience)
+        if finished:
+            self.hub.publish({'type': 'game.ended', 'game_id': game.id}, audience)
+        return True
+
+    def member_game(self, s, account, game_id):
+        """The game, and `account`'s membership of it. 404 for a game the account is not in."""
+        game = self._get(s, game_id)
+        member = next((m for m in game.memberships if m.account_id == account.id), None)
+        if member is None:
+            raise not_found('You are not in this game.')
+        return game, member
 
     def force_end_round(self, game_id):
         if not self.end_round(game_id, 'forced by an admin'):

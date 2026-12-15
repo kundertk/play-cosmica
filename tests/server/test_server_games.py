@@ -47,14 +47,18 @@ class TestCreateAndList:
         r = admin.post(API + '/admin/games', json=base)
         assert r.status_code == 400 and r.json()['error']['code'] == code
 
-    def test_arena_games_can_be_created_but_not_started_yet(self, server):
+    def test_arena_games_start_with_two_players(self, server):
         admin = server.admin()
         g = admin.post(API + '/admin/games', json={'name': 'Arena', 'kind': 'arena', 'max_players': 4, 'round_length_minutes': 5,
                                                   'settings': {'budget': 1000, 'rounds': 3}}).json()
         assert g['kind'] == 'arena' and g['settings']['budget'] == 1000 and g['max_players'] == 4
         register_player = server.player(g['code'], 1)
+        assert g['settings'] == {'budget': 1000, 'rounds': 3, 'captain_rank': 'Lieutenant', 'flagship_rank': 'Commander'}
         r = admin.post(API + '/admin/games/%s/start' % g['id'])
-        assert r.status_code == 501 and register_player is not None
+        assert r.status_code == 409 and r.json()['error']['code'] == 'no_players' and register_player is not None
+        server.player(g['code'], 2)
+        assert admin.post(API + '/admin/games/%s/start' % g['id']).status_code == 202
+        assert admin.get(API + '/games/%s' % g['id']).json()['state'] == 'running'
 
     def test_players_see_open_games_and_their_own_but_not_others_running_ones(self, server):
         admin = server.admin()

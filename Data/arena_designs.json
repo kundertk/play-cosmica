@@ -1,0 +1,2275 @@
+{
+ "version": 1,
+ "designs": [
+  {
+   "id": "stock:SCT",
+   "name": "Needle",
+   "kind": "ship",
+   "hull": "1",
+   "role": "warship",
+   "description": "A cheap scout with one plasma cannon: it harasses and screens.",
+   "quads": {
+    "fore": {
+     "components": [],
+     "weapons": [
+      {
+       "type": "9",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "9",
+      "27",
+      "30"
+     ],
+     "weapons": []
+    },
+    "port": {
+     "components": [
+      "3",
+      "9",
+      "27",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "6",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 20.4
+  },
+  {
+   "id": "stock:INT",
+   "name": "Dart",
+   "kind": "ship",
+   "hull": "2",
+   "role": "warship",
+   "description": "A fast interceptor: a plasma cannon ahead and a phasor gun on each side.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27"
+     ],
+     "weapons": [
+      {
+       "type": "9",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "port": {
+     "components": [
+      "3",
+      "27"
+     ],
+     "weapons": [
+      {
+       "type": "1",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "6",
+      "27"
+     ],
+     "weapons": [
+      {
+       "type": "1",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 26.1
+  },
+  {
+   "id": "stock:COR",
+   "name": "Lancer",
+   "kind": "ship",
+   "hull": "3",
+   "role": "warship",
+   "description": "A corvette with railguns that need ammunition but ignore reflective armor.",
+   "quads": {
+    "fore": {
+     "components": [],
+     "weapons": [
+      {
+       "type": "30",
+       "facing": 0
+      },
+      {
+       "type": "30",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "51"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "9",
+      "51",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 36.1
+  },
+  {
+   "id": "stock:HCO",
+   "name": "Hammer",
+   "kind": "ship",
+   "hull": "4",
+   "role": "warship",
+   "description": "A heavy corvette with a heavy plasma cannon ahead and anti-missile guns aft.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "9"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      },
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 45.8
+  },
+  {
+   "id": "stock:FRG",
+   "name": "Sentinel",
+   "kind": "ship",
+   "hull": "5",
+   "role": "warship",
+   "description": "A frigate with plasma cannons on both flanks and an anti-missile gun.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 53.9
+  },
+  {
+   "id": "stock:BFR",
+   "name": "Gauntlet",
+   "kind": "ship",
+   "hull": "6",
+   "role": "warship",
+   "description": "A battle frigate firing heavy rail guns forward and medium rail guns to the sides.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "52",
+      "27",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "53",
+      "27",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "31",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "52",
+      "27",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "31",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 62.5
+  },
+  {
+   "id": "stock:DST",
+   "name": "Corsair",
+   "kind": "ship",
+   "hull": "7",
+   "role": "warship",
+   "description": "A destroyer: heavy plasma cannons forward, medium cannons to the sides.",
+   "quads": {
+    "fore": {
+     "components": [],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      },
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 68.1
+  },
+  {
+   "id": "stock:CRU",
+   "name": "Bastion",
+   "kind": "ship",
+   "hull": "8",
+   "role": "warship",
+   "description": "A cruiser with heavy missile racks forward and plasma guns on the flanks.",
+   "quads": {
+    "fore": {
+     "components": [
+      "68",
+      "9"
+     ],
+     "weapons": [
+      {
+       "type": "42",
+       "facing": 0
+      },
+      {
+       "type": "42",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "63",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      },
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "63",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "63",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 127.9
+  },
+  {
+   "id": "stock:HCU",
+   "name": "Vanguard",
+   "kind": "ship",
+   "hull": "9",
+   "role": "warship",
+   "description": "A heavy cruiser with heavy rail guns on every side but aft.",
+   "quads": {
+    "fore": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "53"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 0
+      },
+      {
+       "type": "32",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "53",
+      "50",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "29",
+       "facing": 180
+      },
+      {
+       "type": "29",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "53",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "53",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 141.1
+  },
+  {
+   "id": "stock:BCU",
+   "name": "Warlord",
+   "kind": "ship",
+   "hull": "10",
+   "role": "warship",
+   "description": "A battle cruiser with heavy plasma cannons in every direction.",
+   "quads": {
+    "fore": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 156.9
+  },
+  {
+   "id": "stock:DRN",
+   "name": "Colossus",
+   "kind": "ship",
+   "hull": "11",
+   "role": "warship",
+   "description": "A dreadnought: heavy plasma torpedoes ahead, plasma cannons to the sides.",
+   "quads": {
+    "fore": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "42",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "21",
+       "facing": 0
+      },
+      {
+       "type": "21",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "42",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "12",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "42",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 270
+      },
+      {
+       "type": "11",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "42",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 90
+      },
+      {
+       "type": "11",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 223.2
+  },
+  {
+   "id": "stock:SDN",
+   "name": "Leviathan",
+   "kind": "ship",
+   "hull": "12",
+   "role": "warship",
+   "description": "A super dreadnought with heavy cannons ahead and astern, rail guns on the flanks.",
+   "quads": {
+    "fore": {
+     "components": [
+      "68",
+      "9",
+      "9",
+      "9",
+      "53",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "68",
+      "68",
+      "9",
+      "9",
+      "53",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "9",
+      "53",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 270
+      },
+      {
+       "type": "32",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "68",
+      "69",
+      "9",
+      "9",
+      "53",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 90
+      },
+      {
+       "type": "32",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 265.1
+  },
+  {
+   "id": "stock:ECA",
+   "name": "Hornet",
+   "kind": "ship",
+   "hull": "13",
+   "role": "carrier",
+   "description": "An escort carrier: two launchers of light plasma drones.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "9"
+     ],
+     "weapons": [
+      {
+       "type": "49",
+       "facing": 0,
+       "drone": "stock:LPD"
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 60.9
+  },
+  {
+   "id": "stock:HCA",
+   "name": "Wasp",
+   "kind": "ship",
+   "hull": "14",
+   "role": "carrier",
+   "description": "A heavy carrier with medium fusion drones and anti-missile guns.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "47",
+       "facing": 0,
+       "drone": "stock:MFD"
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "8",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "47",
+       "facing": 270,
+       "drone": "stock:MFD"
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "6",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "47",
+       "facing": 90,
+       "drone": "stock:MFD"
+      }
+     ]
+    }
+   },
+   "battle_value": 110.9
+  },
+  {
+   "id": "stock:BCA",
+   "name": "Hive",
+   "kind": "ship",
+   "hull": "15",
+   "role": "carrier",
+   "description": "A battle carrier with plasma drone launchers on every side.",
+   "quads": {
+    "fore": {
+     "components": [],
+     "weapons": [
+      {
+       "type": "50",
+       "facing": 0,
+       "drone": "stock:MPD"
+      },
+      {
+       "type": "50",
+       "facing": 0,
+       "drone": "stock:MPD"
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "12",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "27",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "51",
+       "facing": 270,
+       "drone": "stock:MPD"
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "27",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "51",
+       "facing": 90,
+       "drone": "stock:MPD"
+      }
+     ]
+    }
+   },
+   "battle_value": 183.3
+  },
+  {
+   "id": "stock:LAS",
+   "name": "Boarder",
+   "kind": "ship",
+   "hull": "16",
+   "role": "assault",
+   "description": "A light assault ship: marine pods, a phasor screen and speed.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "9",
+      "9",
+      "24",
+      "24",
+      "27",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "24",
+      "27",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 64.4
+  },
+  {
+   "id": "stock:HAS",
+   "name": "Raider",
+   "kind": "ship",
+   "hull": "17",
+   "role": "assault",
+   "description": "A heavy assault ship that carries a large force of marines.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "8",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "8",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 127.1
+  },
+  {
+   "id": "stock:BAS",
+   "name": "Kraken",
+   "kind": "ship",
+   "hull": "18",
+   "role": "assault",
+   "description": "A battle assault ship: many marines, shields and armor to get them there.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "24",
+      "27"
+     ],
+     "weapons": [
+      {
+       "type": "12",
+       "facing": 0
+      },
+      {
+       "type": "12",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "6",
+      "9",
+      "9",
+      "9",
+      "24",
+      "24",
+      "24",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": []
+    }
+   },
+   "battle_value": 207.5
+  },
+  {
+   "id": "stock:LWP",
+   "name": "Watchtower",
+   "kind": "ship",
+   "hull": "19",
+   "role": "platform",
+   "description": "A light weapons platform: slow, with cheap guns and armor.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 0
+      },
+      {
+       "type": "10",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "4",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 70.9
+  },
+  {
+   "id": "stock:HWP",
+   "name": "Stardock",
+   "kind": "ship",
+   "hull": "20",
+   "role": "platform",
+   "description": "A heavy weapons platform with heavy cannons in every direction.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "9",
+      "9",
+      "12",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "12",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 270
+      },
+      {
+       "type": "11",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 90
+      },
+      {
+       "type": "11",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 118.9
+  },
+  {
+   "id": "stock:BWP",
+   "name": "Citadel",
+   "kind": "ship",
+   "hull": "21",
+   "role": "platform",
+   "description": "A battle weapons platform: rail guns and plasma cannons with a deep battery.",
+   "quads": {
+    "fore": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "53",
+      "53",
+      "12",
+      "27",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 0
+      },
+      {
+       "type": "32",
+       "facing": 0
+      },
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "53",
+      "53",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      },
+      {
+       "type": "12",
+       "facing": 180
+      }
+     ]
+    },
+    "port": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "3",
+      "6",
+      "9",
+      "9",
+      "9",
+      "53",
+      "12",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 270
+      },
+      {
+       "type": "11",
+       "facing": 270
+      }
+     ]
+    },
+    "star": {
+     "components": [
+      "3",
+      "3",
+      "3",
+      "6",
+      "6",
+      "9",
+      "9",
+      "9",
+      "53",
+      "12",
+      "27",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33",
+      "33"
+     ],
+     "weapons": [
+      {
+       "type": "32",
+       "facing": 90
+      },
+      {
+       "type": "11",
+       "facing": 90
+      }
+     ]
+    }
+   },
+   "battle_value": 202.5
+  },
+  {
+   "id": "stock:LND",
+   "name": "Spark",
+   "kind": "drone",
+   "hull": "101",
+   "role": "drone",
+   "description": "A light nuclear drone with one light phasor gun.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "1",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 5.7
+  },
+  {
+   "id": "stock:MND",
+   "name": "Flare",
+   "kind": "drone",
+   "hull": "102",
+   "role": "drone",
+   "description": "A medium nuclear drone with one medium phasor gun.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "2",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 6.5
+  },
+  {
+   "id": "stock:HND",
+   "name": "Blaze",
+   "kind": "drone",
+   "hull": "103",
+   "role": "drone",
+   "description": "A heavy nuclear drone with one heavy phasor gun.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "3",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 7.3
+  },
+  {
+   "id": "stock:LFD",
+   "name": "Sting",
+   "kind": "drone",
+   "hull": "104",
+   "role": "drone",
+   "description": "A light fusion drone with one light fusion cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "5",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 7.9
+  },
+  {
+   "id": "stock:MFD",
+   "name": "Barb",
+   "kind": "drone",
+   "hull": "105",
+   "role": "drone",
+   "description": "A medium fusion drone with one medium fusion cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "6",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 8.8
+  },
+  {
+   "id": "stock:HFD",
+   "name": "Fang",
+   "kind": "drone",
+   "hull": "106",
+   "role": "drone",
+   "description": "A heavy fusion drone with one heavy fusion cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "7",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 9.7
+  },
+  {
+   "id": "stock:LPD",
+   "name": "Shard",
+   "kind": "drone",
+   "hull": "107",
+   "role": "drone",
+   "description": "A light plasma drone with one light plasma cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "9",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 10.0
+  },
+  {
+   "id": "stock:MPD",
+   "name": "Talon",
+   "kind": "drone",
+   "hull": "108",
+   "role": "drone",
+   "description": "A medium plasma drone with one medium plasma cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "10",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 10.9
+  },
+  {
+   "id": "stock:HPD",
+   "name": "Reaper",
+   "kind": "drone",
+   "hull": "109",
+   "role": "drone",
+   "description": "A heavy plasma drone with one heavy plasma cannon.",
+   "quads": {
+    "fore": {
+     "components": [
+      "9",
+      "9",
+      "27",
+      "30",
+      "30",
+      "30",
+      "30",
+      "30"
+     ],
+     "weapons": [
+      {
+       "type": "11",
+       "facing": 0
+      }
+     ]
+    },
+    "aft": {
+     "components": [],
+     "weapons": []
+    },
+    "port": {
+     "components": [],
+     "weapons": []
+    },
+    "star": {
+     "components": [],
+     "weapons": []
+    }
+   },
+   "battle_value": 12.5
+  }
+ ]
+}

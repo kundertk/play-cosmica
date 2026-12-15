@@ -139,3 +139,181 @@ class AdminStatus(BaseModel):
     games: dict[str, int]
     dev_mode: bool
     engine: str
+
+
+# ---- Arena: designs -----------------------------------------------------------------------------------------------
+class WeaponSpec(Body):
+    type: str = Field(max_length=4, description='Weapon id (weapondata.csv).')
+    facing: float = Field(default=0, ge=0, lt=360, description='Degrees from straight ahead, clockwise.')
+    drone: str | None = Field(default=None, max_length=40, description='Drone launchers only: the drone design (a library id or stock:XXX).')
+
+
+class QuadSpec(Body):
+    components: list[str] = Field(default_factory=list, max_length=60, description='Component ids; hit in this order.')
+    weapons: list[WeaponSpec] = Field(default_factory=list, max_length=12)
+
+
+class DesignIn(Body):
+    kind: Literal['ship', 'drone']
+    name: str = Field(min_length=1, max_length=40)
+    hull: str = Field(max_length=4)
+    quads: dict[Literal['fore', 'aft', 'port', 'star'], QuadSpec] = Field(default_factory=dict)
+
+
+class DesignStats(BaseModel):
+    battle_value: float
+    cost: dict[str, float]
+    mass: float
+    accel: float
+    rotation: float
+    power: float
+    battery: float
+    weapon_power: float
+    radar: int
+    jamming: int
+    repair: int
+    marines: int
+    max_hp: float
+    comps: int
+    shield: float
+    armor: float
+    quads: dict[str, dict[str, int]]
+
+
+class DesignCheck(BaseModel):
+    ok: bool
+    errors: list[str]
+    warnings: list[str]
+    stats: DesignStats | None
+
+
+class DesignOut(BaseModel):
+    id: str
+    name: str
+    kind: Literal['ship', 'drone']
+    hull: str
+    hull_name: str
+    hull_abr: str
+    stock: bool
+    role: str | None = None
+    description: str | None = None
+    quads: dict[str, QuadSpec]
+    battle_value: float | None
+    ok: bool
+    errors: list[str]
+    warnings: list[str]
+    stats: DesignStats | None = None
+
+
+class DesignImportIn(Body):
+    format: Literal['cosmica-designs']
+    version: Literal[1]
+    designs: list[dict] = Field(max_length=100)
+
+
+class DesignExportOut(BaseModel):
+    format: Literal['cosmica-designs']
+    version: int
+    designs: list[dict]
+
+
+class DesignImportOut(BaseModel):
+    imported: list[DesignOut]
+
+
+class CatalogOut(BaseModel):
+    ship_hulls: list[dict]
+    drone_hulls: list[dict]
+    components: list[dict]
+    weapons: list[dict]
+    component_limits: dict[str, list[str]]
+    weapon_limits: dict[str, list[str]]
+
+
+# ---- Arena: fleets and rounds ------------------------------------------------------------------------------------------
+class FleetEntryIn(Body):
+    design_id: str = Field(max_length=40, description='A library design id or stock:XXX.')
+    count: int = Field(ge=1, le=200)
+
+
+class FleetIn(Body):
+    entries: list[FleetEntryIn] = Field(max_length=40)
+    flagship: str | None = Field(default=None, max_length=40, description='A design id in the entries; one of its ships gets the flagship captain.')
+
+
+class FleetEntryOut(BaseModel):
+    design_id: str
+    name: str
+    hull_abr: str
+    count: int
+    battle_value: float
+    stale: bool = Field(description='The library design has changed since the fleet was saved. Save the fleet again to use the new one.')
+
+
+class FleetOut(BaseModel):
+    entries: list[FleetEntryOut]
+    flagship: str | None
+    ready: bool
+    total_value: float
+    ships: int
+
+
+class ArenaPlayerOut(BaseModel):
+    nickname: str
+    ready: bool
+    is_you: bool
+
+
+class PlaceOut(BaseModel):
+    nickname: str
+    is_you: bool
+    place: int
+    points: int
+    value_left: float
+    ships_left: int
+    value_start: float
+    ships_start: int
+    out_at: int | None = Field(description='Tick the fleet ran out of ships, if it did.')
+
+
+class RoundFleetOut(BaseModel):
+    nickname: str
+    flagship: str | None
+    entries: list[dict]
+    designs: dict[str, dict]
+
+
+class RoundOut(BaseModel):
+    round: int
+    seed: int
+    ticks: int
+    ended_by: str
+    battle: bool = Field(description='False when no fight was needed (fewer than two fleets).')
+    places: list[PlaceOut]
+    fleets: list[RoundFleetOut]
+    rules_version: str
+
+
+class StandingOut(BaseModel):
+    rank: int
+    nickname: str
+    is_you: bool
+    points: int
+    firsts: int
+    value_left: float
+    rounds: int
+
+
+class ArenaOut(BaseModel):
+    settings: dict
+    budget: float
+    rounds_total: int
+    round: int
+    state: Literal['open', 'starting', 'running', 'finished']
+    round_ends_at: datetime | None
+    players: list[ArenaPlayerOut]
+    my_fleet: FleetOut | None
+    last_fleet: list[FleetEntryIn] | None = Field(description='The fleet you fielded in the last round, to copy.')
+    rounds: list[RoundOut]
+    standings: list[StandingOut]
+    podium: list[StandingOut] | None = Field(description='First to third, when the game is finished.')

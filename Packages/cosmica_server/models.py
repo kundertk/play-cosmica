@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -106,3 +106,43 @@ class SetupCode(Base):
     code_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
     used_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+
+
+class Design(Base):
+    """A ship or drone design in a player's library (Arena). The stock designs are in Data/arena_designs.json, not here."""
+    __tablename__ = 'designs'
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    account_id: Mapped[str] = mapped_column(ForeignKey('accounts.id', ondelete='CASCADE'), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(5))                             # 'ship' or 'drone'
+    hull: Mapped[str] = mapped_column(String(4))
+    quads_json: Mapped[str] = mapped_column(Text)                            # {quad: {components, weapons}}
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class ArenaFleet(Base):
+    """A player's fleet for one round of an Arena game. `designs_json` is the game's own copy of every design the fleet uses,
+    taken when the fleet was saved, so later edits of the library change nothing."""
+    __tablename__ = 'arena_fleets'
+    game_id: Mapped[str] = mapped_column(ForeignKey('games.id', ondelete='CASCADE'), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey('accounts.id', ondelete='CASCADE'), primary_key=True)
+    round: Mapped[int] = mapped_column(Integer, primary_key=True)
+    entries_json: Mapped[str] = mapped_column(Text, default='[]')           # [{ref, count}]
+    flagship: Mapped[str | None] = mapped_column(String(60), nullable=True)  # a design ref used in the entries
+    designs_json: Mapped[str] = mapped_column(Text, default='{}')           # ref -> design copy
+    ready: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
+
+
+class ArenaRound(Base):
+    """The outcome of one fought round of an Arena game."""
+    __tablename__ = 'arena_rounds'
+    game_id: Mapped[str] = mapped_column(ForeignKey('games.id', ondelete='CASCADE'), primary_key=True)
+    round: Mapped[int] = mapped_column(Integer, primary_key=True)
+    seed: Mapped[int] = mapped_column(BigInteger)
+    ticks: Mapped[int] = mapped_column(Integer, default=0)
+    ended_by: Mapped[str] = mapped_column(String(20), default='')          # allEmpiresDone, maxTicks, or noBattle
+    rules_version: Mapped[str] = mapped_column(String(40), default='')
+    summary_json: Mapped[str] = mapped_column(Text)                          # places, points, the fleets and their designs
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, default=utcnow)
