@@ -284,7 +284,7 @@ Phase 1, battle viewer pilot (no server): **built, see "Phase 1 as built" below.
 - Controls, ship details panel, camera modes, touch input, and every effect of the old viewer (laser lines, damage text, smoke trails, explosions, target lines, mode and boarding text, selection ring). The owner wants all of them in the first version. Sound comes later.
 - The dev-only side by side page.
 - Exit: you are happy with the look, it is smooth on your iPhone, and the hash badge works.
-- Status: the iPhone check passed (the owner, over Wi-Fi to the dev server: "runs good enough", including the 500-ship stress test). Still open: the hash badge in Firefox and WebKit (it never appears there; Chromium matches exactly).
+- Status: the iPhone check passed (the owner, over Wi-Fi to the dev server: "runs good enough"). Still open: the hash badge in Firefox and WebKit (it never appears there; Chromium matches exactly).
 
 Phase 2, server skeleton
 - FastAPI app, SQLite, accounts and sessions, game list, join, admin create and start, WebSocket, the OpenAPI to TypeScript pipeline, Docker image and compose.
