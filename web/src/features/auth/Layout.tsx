@@ -19,6 +19,9 @@ export function Layout() {
               <NavLink to="/games" className={linkClass}>
                 Games
               </NavLink>
+              <NavLink to="/designs" className={linkClass}>
+                Designs
+              </NavLink>
               {account.is_admin && (
                 <NavLink to="/admin" className={linkClass}>
                   Admin

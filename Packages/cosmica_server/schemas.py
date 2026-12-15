@@ -276,11 +276,26 @@ class PlaceOut(BaseModel):
     out_at: int | None = Field(description='Tick the fleet ran out of ships, if it did.')
 
 
+class RoundFleetEntryOut(BaseModel):
+    ref: str
+    count: int
+
+
+class RoundDesignOut(BaseModel):
+    name: str
+    kind: Literal['ship', 'drone']
+    hull: str
+    quads: dict[str, QuadSpec]
+    bv: float
+    comps: int
+    max_hp: float
+
+
 class RoundFleetOut(BaseModel):
     nickname: str
     flagship: str | None
-    entries: list[dict]
-    designs: dict[str, dict]
+    entries: list[RoundFleetEntryOut]
+    designs: dict[str, RoundDesignOut]
 
 
 class RoundOut(BaseModel):

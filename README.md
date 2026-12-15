@@ -20,8 +20,10 @@ Keep this file up to date when setup steps, commands or the layout change.
   wrecks, the warp-in intro and a cockpit camera.
 - **Web server** (Phase 2, done): FastAPI with accounts (email, nickname, password), game codes, admin pages, a WebSocket
   for live updates, and the round loop (everyone done, or a deadline) that fights battles in the engine. It runs the
-  existing galaxy game; there are no game screens yet beyond the game list, status and admin pages.
-- **Next**: Phase 3, the Arena (a first playable mode). After that, the game screens in slices. See
+  existing galaxy game, with game list, status, and admin pages.
+- **Arena** (Phase 3): 2 to 8 players design ships, build fleets within a Battle Value limit, fight free-for-all rounds,
+  and watch replays. The design library includes 30 stock designs and supports JSON import and export.
+- **Next**: the galaxy game screens in slices. See
   `docs/plan-phase2-3.md` and `docs/web-architecture.md`, section 14.
 - The old Panda3D client and the PyQt launcher are not ported. `Client/` is kept for reference.
 
@@ -79,6 +81,15 @@ environment variables (see `Packages/cosmica_server/config.py` and the `server` 
 The session cookie is `Secure`, so outside development the server must sit behind HTTPS (Caddy, nginx, a tunnel). The
 data folder is `server-data/` (not `data/`: on a Mac, `data` and `Data` are the same folder). Back it up: accounts are in
 `accounts.sqlite3`, each game in `games/<id>/galaxy.pickle`; copies are made at every round end.
+
+## Playing Arena
+
+1. In **Admin**, create an **Arena** game. Set the player count, Battle Value limit, number of rounds, captain ranks, and round length.
+2. Share the game code. Existing players can join from the game page. Start the game once at least two players have joined.
+3. Use **Designs** to browse stock ships or build your own. In the game, add ships, choose a flagship, and select **Save and ready**.
+4. Once everyone is ready or the deadline passes, open the round results to inspect the fleets and watch the replay. The next round starts with a fresh budget. The game page shows the final standings after the last round.
+
+The browser test exercises a two-player, two-round game. Run it with `scripts/e2e-app test server-play-arena --project=desktop --project=phone`.
 
 ## Running the old game server
 

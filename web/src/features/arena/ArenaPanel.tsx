@@ -125,26 +125,28 @@ export function ArenaPanel({ game }: { game: Game }) {
 
 function FleetBuilder({ game, arena, reload }: { game: Game; arena: ArenaState; reload: () => Promise<void> }) {
   const library = useAsync(() => api.designs());
-  const saved: Draft = useMemo(
-    () => ({ entries: arena.my_fleet?.entries.map((e) => ({ design_id: e.design_id, count: e.count })) ?? [], flagship: arena.my_fleet?.flagship ?? null }),
-    [arena.my_fleet],
-  );
-  const [draft, setDraft] = useState<Draft>(saved);
-  const [adding, setAdding] = useState('');
+  const saved = JSON.stringify({
+    entries: arena.my_fleet?.entries.map((e) => ({ design_id: e.design_id, count: e.count })) ?? [],
+    flagship: arena.my_fleet?.flagship ?? null,
+  } satisfies Draft);
+  const [draft, setDraft] = useState<Draft>(() => JSON.parse(saved));
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // a fresh round, or the fleet changed on the server (another tab): start from what is saved
-  useEffect(() => setDraft(saved), [saved, arena.round]);
+  useEffect(() => setDraft(JSON.parse(saved)), [saved, arena.round]);
 
   const designs = useMemo(() => new Map((library.data ?? []).map((d) => [d.id, d])), [library.data]);
   const ships = (library.data ?? []).filter((d) => d.kind === 'ship' && d.ok);
   const locked = arena.my_fleet?.ready === true;
   const nameOf = (id: string) => designs.get(id)?.name ?? arena.my_fleet?.entries.find((e) => e.design_id === id)?.name ?? id;
   const valueOf = (id: string): number => designs.get(id)?.battle_value ?? arena.my_fleet?.entries.find((e) => e.design_id === id)?.battle_value ?? 0;
-  const total = draft.entries.reduce((n, e) => n + e.count * valueOf(e.design_id), 0);
+  const dirty = JSON.stringify(draft) !== saved;
+  const updatedTotal = Math.round(10 * draft.entries.reduce((n, e) => n + e.count * valueOf(e.design_id), 0)) / 10;
+  const total = dirty ? updatedTotal : arena.my_fleet?.total_value ?? 0;
+  const stale = arena.my_fleet?.entries.some((e) => e.stale) ?? false;
   const count = draft.entries.reduce((n, e) => n + e.count, 0);
   const over = total > arena.budget + 1e-9;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const invalidSize = count > 150 || draft.entries.length > 40;
 
   const setCount = (id: string, n: number) =>
     setDraft((d) => ({ ...d, entries: d.entries.map((e) => (e.design_id === id ? { ...e, count: Math.max(1, Math.min(200, n)) } : e)) }));
@@ -152,7 +154,6 @@ function FleetBuilder({ game, arena, reload }: { game: Game; arena: ArenaState; 
   const add = (id: string) => {
     if (!id) return;
     setDraft((d) => (d.entries.some((e) => e.design_id === id) ? { ...d, entries: d.entries.map((e) => (e.design_id === id ? { ...e, count: e.count + 1 } : e)) } : { ...d, entries: [...d.entries, { design_id: id, count: 1 }] }));
-    setAdding('');
   };
 
   async function run(action: () => Promise<unknown>) {
@@ -191,7 +192,7 @@ function FleetBuilder({ game, arena, reload }: { game: Game; arena: ArenaState; 
           {draft.entries.map((e) => (
             <li key={e.design_id} className="flex flex-wrap items-center gap-2 rounded-md border border-border px-2 py-1" data-testid="fleet-entry">
               <span className="min-w-32 flex-1">
-                {nameOf(e.design_id)} <span className="text-xs text-muted-foreground">{fmt(valueOf(e.design_id))} each</span>
+                {nameOf(e.design_id)} <span className="text-xs text-muted-foreground">{fmt((!dirty ? arena.my_fleet?.entries.find((s) => s.design_id === e.design_id)?.battle_value : undefined) ?? valueOf(e.design_id))} each</span>
                 {arena.my_fleet?.entries.find((s) => s.design_id === e.design_id)?.stale && !dirty && <span className="ml-1 text-xs text-amber-400" title="The library design changed since you saved this fleet. Save again to use the new version.">changed</span>}
               </span>
               <Button size="icon-xs" variant="outline" disabled={locked} aria-label={`Fewer ${nameOf(e.design_id)}`} onClick={() => setCount(e.design_id, e.count - 1)}>−</Button>
@@ -209,7 +210,7 @@ function FleetBuilder({ game, arena, reload }: { game: Game; arena: ArenaState; 
 
         {!locked && (
           <div className="flex flex-wrap gap-2">
-            <NativeSelect className="min-w-48 flex-1" aria-label="Design to add" value={adding} onChange={(e) => add(e.target.value)}>
+            <NativeSelect className="min-w-48 flex-1" aria-label="Design to add" value="" onChange={(e) => add(e.target.value)}>
               <option value="">Add a ship design…</option>
               <optgroup label="Your designs">
                 {ships.filter((d) => !d.stock).map((d) => <option key={d.id} value={d.id}>{d.name} ({fmt(d.battle_value ?? 0)})</option>)}
@@ -226,12 +227,13 @@ function FleetBuilder({ game, arena, reload }: { game: Game; arena: ArenaState; 
         )}
 
         {problem && <p role="alert" className="text-red-400">{problem}</p>}
+        {invalidSize && <p role="alert" className="text-red-400">A fleet can contain up to 150 ships and 40 designs.</p>}
         {over && <p role="alert" className="text-red-400">Over the limit by {fmt(total - arena.budget)}.</p>}
         <div className="flex flex-wrap gap-2">
           {!locked && (
             <>
-              <Button disabled={busy || !dirty || over || count === 0} onClick={() => void run(save)}>Save fleet</Button>
-              <Button variant="secondary" disabled={busy || over || count === 0} onClick={() => void run(async () => { if (dirty) await save(); await api.ready(game.id, true); })}>
+              <Button disabled={busy || (!dirty && !stale) || updatedTotal > arena.budget || invalidSize} onClick={() => void run(save)}>Save fleet</Button>
+              <Button variant="secondary" disabled={busy || over || invalidSize || count === 0} onClick={() => void run(async () => { if (dirty) await save(); await api.ready(game.id, true); })}>
                 {dirty ? 'Save and ready' : 'Ready'}
               </Button>
             </>

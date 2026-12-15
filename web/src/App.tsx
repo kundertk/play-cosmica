@@ -3,7 +3,10 @@ import { AdminPage } from '@/features/admin/AdminPage';
 import { AuthProvider, RequireAuth } from '@/features/auth/AuthContext';
 import { AccountPage, Home, LoginPage, RegisterPage } from '@/features/auth/AuthPages';
 import { Layout } from '@/features/auth/Layout';
-import { BattlePage } from '@/features/battles/BattlePage';
+import { DesignerPage } from '@/features/arena/DesignerPage';
+import { DesignsPage } from '@/features/arena/DesignsPage';
+import { RoundPage } from '@/features/arena/RoundPage';
+import { ArenaBattlePage, BattlePage } from '@/features/battles/BattlePage';
 import { ComparePage } from '@/features/battles/ComparePage';
 import { DemoList } from '@/features/battles/DemoList';
 import { GameList, GamePage } from '@/features/games/GamePages';
@@ -21,11 +24,18 @@ export function App() {
               <Route path="/account" element={<AccountPage />} />
               <Route path="/games" element={<GameList />} />
               <Route path="/games/:id" element={<GamePage />} />
+              <Route path="/designs" element={<DesignsPage />} />
+              <Route path="/designs/new/:kind" element={<DesignerPage />} />
+              <Route path="/designs/:id" element={<DesignerPage />} />
+              <Route path="/games/:id/rounds/:round" element={<RoundPage />} />
               <Route path="/admin" element={<AdminPage />} />
             </Route>
             <Route path="/demos" element={<DemoList />} />
           </Route>
           {/* the battle viewer takes the whole screen */}
+          <Route element={<RequireAuth />}>
+            <Route path="/games/:id/rounds/:round/battle" element={<ArenaBattlePage />} />
+          </Route>
           <Route path="/battle/:id" element={<BattlePage />} />
           {/* development tool: the recording next to a re-simulation in the browser */}
           <Route path="/dev/compare/:id" element={<ComparePage />} />

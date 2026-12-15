@@ -109,12 +109,12 @@ export function allowedWeapon(l: Lookup, fn: string, w: WeaponInfo): boolean {
 }
 
 export function slotsUsed(l: Lookup, q: QuadSpec): number {
-  return q.components.length + q.weapons.reduce((n, w) => n + (l.weapon(w.type)?.slots ?? 0), 0);
+  return (q.components?.length ?? 0) + (q.weapons ?? []).reduce((n, w) => n + (l.weapon(w.type)?.slots ?? 0), 0);
 }
 
 /** Counts of each component of a quadrant, for showing a design in a few words ("3 x Ultra Shield Generators"). */
 export function componentCounts(l: Lookup, q: QuadSpec): { id: string; name: string; count: number }[] {
   const counts = new Map<string, number>();
-  for (const id of q.components) counts.set(id, (counts.get(id) ?? 0) + 1);
+  for (const id of q.components ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
   return [...counts].map(([id, count]) => ({ id, name: (l.component(id)?.name as string | undefined) ?? id, count }));
 }

@@ -21,13 +21,13 @@ export function DesignSummary({ design, drones }: { design: DesignLike; drones?:
       <p>
         <strong>{design.name}</strong> · {hull?.name as string | undefined} {value != null && <>· Battle Value {value}</>}
       </p>
-      {QUADS.filter((q) => design.quads[q] && (design.quads[q]!.components.length > 0 || design.quads[q]!.weapons.length > 0)).map((q) => {
+      {QUADS.filter((q) => design.quads[q]?.components?.length || design.quads[q]?.weapons?.length).map((q) => {
         const spec = design.quads[q]!;
         return (
           <div key={q}>
             <p className="font-medium">{QUAD_LABEL[q]}</p>
             <ul className="ml-3 list-disc text-muted-foreground">
-              {spec.weapons.map((w, i) => (
+              {(spec.weapons ?? []).map((w, i) => (
                 <li key={i}>
                   {(lookup.weapon(w.type)?.name as string | undefined) ?? w.type}, facing {Math.round(w.facing)}°
                   {w.drone ? <> carrying {drones?.[w.drone]?.name ?? 'a drone'}</> : null}

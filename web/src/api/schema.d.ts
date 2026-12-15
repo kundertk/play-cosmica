@@ -1147,18 +1147,43 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** RoundDesignOut */
+        RoundDesignOut: {
+            /** Bv */
+            bv: number;
+            /** Comps */
+            comps: number;
+            /** Hull */
+            hull: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ship" | "drone";
+            /** Max Hp */
+            max_hp: number;
+            /** Name */
+            name: string;
+            /** Quads */
+            quads: {
+                [key: string]: components["schemas"]["QuadSpec"];
+            };
+        };
+        /** RoundFleetEntryOut */
+        RoundFleetEntryOut: {
+            /** Count */
+            count: number;
+            /** Ref */
+            ref: string;
+        };
         /** RoundFleetOut */
         RoundFleetOut: {
             /** Designs */
             designs: {
-                [key: string]: {
-                    [key: string]: unknown;
-                };
+                [key: string]: components["schemas"]["RoundDesignOut"];
             };
             /** Entries */
-            entries: {
-                [key: string]: unknown;
-            }[];
+            entries: components["schemas"]["RoundFleetEntryOut"][];
             /** Flagship */
             flagship: string | null;
             /** Nickname */

@@ -296,6 +296,8 @@ Phase 2, server, and Phase 3, Arena (the first playable mode): **see `docs/plan-
 
 Phase 2 status: **built** (December 2026, branch `phase-2`): `Packages/cosmica_server/` (FastAPI, SQLAlchemy 2.0 + Alembic, argon2id, server-side sessions, WebSocket, round loop, `GameService`), the web pages (sign in, register, account, games, game status, admin), `schema/openapi.json` with generated types in `web/src/api/schema.d.ts`, 107 server tests in `tests/server/` and two Playwright specs (`web/e2e/server-*.spec.ts`, run by `scripts/e2e-app`). Deviations from the plan are listed in `AGENTS.md`, section "Web server (Phase 2)". Not in Phase 2: galaxy game screens and orders (Phase 4 on), Arena rules (Phase 3), email, battle recordings stored per round.
 
+Phase 3 implementation lives in `Packages/cosmica_server/arena*.py` and `web/src/features/arena/`. The server snapshots each saved fleet so that edits to a player's personal library cannot alter a submitted fleet or finished replay. It stores the request, result, and compressed replay under the game's Arena round directory. The results page shows each round's scoring and read-only fleet designs, and the full-screen viewer reads the recording and its rules version from the server. Time-limited battles include a warp-out for surviving ships.
+
 Phase 4, the full galaxy game, in playable slices (each ends with something usable)
 1. Galaxy map and empire status, read only.
 2. Orders: end turn, move ships, industry.

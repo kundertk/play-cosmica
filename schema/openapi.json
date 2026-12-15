@@ -1496,20 +1496,86 @@
         "title": "RegisterIn",
         "type": "object"
       },
+      "RoundDesignOut": {
+        "properties": {
+          "bv": {
+            "title": "Bv",
+            "type": "number"
+          },
+          "comps": {
+            "title": "Comps",
+            "type": "integer"
+          },
+          "hull": {
+            "title": "Hull",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ship",
+              "drone"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_hp": {
+            "title": "Max Hp",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quads": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QuadSpec"
+            },
+            "title": "Quads",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "hull",
+          "quads",
+          "bv",
+          "comps",
+          "max_hp"
+        ],
+        "title": "RoundDesignOut",
+        "type": "object"
+      },
+      "RoundFleetEntryOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "count"
+        ],
+        "title": "RoundFleetEntryOut",
+        "type": "object"
+      },
       "RoundFleetOut": {
         "properties": {
           "designs": {
             "additionalProperties": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/RoundDesignOut"
             },
             "title": "Designs",
             "type": "object"
           },
           "entries": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/RoundFleetEntryOut"
             },
             "title": "Entries",
             "type": "array"

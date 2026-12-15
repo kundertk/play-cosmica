@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAsync } from '@/lib/useAsync';
 import { DesignSummary } from './DesignSummary';
@@ -16,6 +16,9 @@ export function RoundPage() {
   const data = useAsync(() => api.arenaRound(id, n), [id, n]);
   const arena = useAsync(() => api.arena(id), [id]);
   const [open, setOpen] = useState<string | null>(null);
+  useEffect(() => {
+    if (data.data && window.location.hash === '#fleets') document.getElementById('fleets')?.scrollIntoView();
+  }, [data.data]);
   if (data.error) return <p role="alert" className="text-sm text-red-400">{data.error}</p>;
   const r = data.data;
   if (!r) return <p className="text-sm text-muted-foreground">Loading…</p>;
@@ -54,14 +57,14 @@ export function RoundPage() {
             <p className="text-muted-foreground">Fewer than two fleets came, so there was no fight.</p>
           )}
           {r.battle && (
-            <Link to={`/games/${id}/rounds/${r.round}/battle`}>
-              <Button>Watch the battle</Button>
+            <Link className={buttonVariants()} to={`/games/${id}/rounds/${r.round}/battle`}>
+              Watch the battle
             </Link>
           )}
         </CardContent>
       </Card>
 
-      <Card size="sm">
+      <Card size="sm" id="fleets">
         <CardHeader><CardTitle>The fleets</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
           {r.fleets.length === 0 && <p className="text-muted-foreground">Nobody sent a fleet.</p>}
@@ -69,8 +72,8 @@ export function RoundPage() {
             <div key={f.nickname} data-testid="revealed-fleet">
               <p className="font-medium">{f.nickname}</p>
               <ul className="ml-1 space-y-1">
-                {(f.entries as { ref: string; count: number }[]).map((e) => {
-                  const design = f.designs[e.ref] as Parameters<typeof DesignSummary>[0]['design'] | undefined;
+                {f.entries.map((e) => {
+                  const design = f.designs[e.ref];
                   const key = `${f.nickname}/${e.ref}`;
                   return (
                     <li key={e.ref}>
@@ -78,7 +81,7 @@ export function RoundPage() {
                         {e.count} × {design?.name ?? e.ref}
                       </button>
                       {f.flagship === e.ref && <span className="ml-1 text-xs text-muted-foreground">flagship</span>}
-                      {open === key && design && <div className="mt-1"><DesignSummary design={design} drones={f.designs as Record<string, Parameters<typeof DesignSummary>[0]['design']>} /></div>}
+                      {open === key && design && <div className="mt-1"><DesignSummary design={design} drones={f.designs} /></div>}
                     </li>
                   );
                 })}

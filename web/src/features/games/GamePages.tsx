@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { errorText, untilText, useAsync, useNow } from '@/lib/useAsync';
+import { ArenaPanel } from '@/features/arena/ArenaPanel';
 import { useAccount, useAuth } from '@/features/auth/AuthContext';
 
 const STATE_LABEL: Record<Game['state'], string> = { open: 'Open', starting: 'Starting', running: 'Running', finished: 'Finished' };
@@ -95,6 +96,7 @@ export function GamePage() {
       setBusy(false);
     }
   }
+  const arenaActive = game.kind === 'arena' && (game.state === 'running' || game.state === 'finished');
   const me = game.players.find((p) => p.is_you);
 
   return (
@@ -103,51 +105,54 @@ export function GamePage() {
         <h1 className="truncate text-xl font-semibold">{game.name}</h1>
         <StateBadge state={game.state} />
       </div>
-      <Card>
-        <CardContent className="space-y-1 text-sm">
-          <p>{game.kind === 'galaxy' ? `Galaxy game on ${game.map?.replace('.map', '')}` : 'Arena game'}</p>
-          {game.state === 'open' && <p>Waiting for the admin to start the game. {game.player_count} of {game.max_players} places taken.</p>}
-          {game.state === 'starting' && <p>The galaxy is being generated. This can take a minute.</p>}
-          {game.state === 'running' && (
-            <>
-              <p data-testid="round">Round {game.round}</p>
-              <p data-testid="deadline">Round ends in {untilText(game.round_ends_at, now)}</p>
-              {game.my_empire_id && <p>Your empire: {game.my_empire_id}</p>}
-            </>
-          )}
-          {game.state === 'finished' && <p>This game has ended.</p>}
-          {game.last_error && <p className="text-red-400">{game.last_error}</p>}
-        </CardContent>
-      </Card>
+      {arenaActive ? <ArenaPanel key={game.id} game={game} /> : (
+        <>
+          <Card>
+            <CardContent className="space-y-1 text-sm">
+              <p>{game.kind === 'galaxy' ? `Galaxy game on ${game.map?.replace('.map', '')}` : 'Arena game'}</p>
+              {game.state === 'open' && <p>Waiting for the admin to start the game. {game.player_count} of {game.max_players} places taken.</p>}
+              {game.state === 'starting' && <p>The galaxy is being generated. This can take a minute.</p>}
+              {game.state === 'running' && (
+                <>
+                  <p data-testid="round">Round {game.round}</p>
+                  <p data-testid="deadline">Round ends in {untilText(game.round_ends_at, now)}</p>
+                  {game.my_empire_id && <p>Your empire: {game.my_empire_id}</p>}
+                </>
+              )}
+              {game.state === 'finished' && <p>This game has ended.</p>}
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Players</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="space-y-1 text-sm" data-testid="players">
-            {game.players.map((p) => (
-              <li key={p.nickname} className="flex items-center justify-between">
-                <span>{p.nickname}{p.is_you ? ' (you)' : ''}</span>
-                {p.ready !== null && <Badge variant={p.ready ? 'default' : 'secondary'}>{p.ready ? 'Turn done' : 'Playing'}</Badge>}
-              </li>
-            ))}
-            {game.players.length === 0 && <li className="text-muted-foreground">Nobody yet.</li>}
-          </ul>
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Players</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-1 text-sm" data-testid="players">
+                {game.players.map((p) => (
+                  <li key={p.nickname} className="flex items-center justify-between">
+                    <span>{p.nickname}{p.is_you ? ' (you)' : ''}</span>
+                    {p.ready !== null && <Badge variant={p.ready ? 'default' : 'secondary'}>{p.ready ? 'Turn done' : 'Playing'}</Badge>}
+                  </li>
+                ))}
+                {game.players.length === 0 && <li className="text-muted-foreground">Nobody yet.</li>}
+              </ul>
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       <div className="flex flex-wrap gap-2">
         {game.state === 'open' && !game.joined && <Button disabled={busy} onClick={() => void act(() => api.join(game.id))}>Join</Button>}
         {game.state === 'open' && game.joined && <Button variant="outline" disabled={busy} onClick={() => void act(() => api.leave(game.id))}>Leave</Button>}
-        {game.state === 'running' && me && (
+        {game.kind === 'galaxy' && game.state === 'running' && me && (
           <Button disabled={busy} onClick={() => void act(() => api.ready(game.id, !me.ready))}>
             {me.ready ? 'Take back my turn' : 'End my turn'}
           </Button>
         )}
         {account.is_admin && <Link to="/admin" className="self-center text-sm underline">Admin</Link>}
       </div>
-      {problem && <p role="alert" className="text-sm text-red-400">{problem}</p>}
+      {(problem || game.last_error) && <p role="alert" className="text-sm text-red-400">{problem || game.last_error}</p>}
     </div>
   );
 }

@@ -83,6 +83,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
       <TabsContent value="ships" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
         {selected !== null && <ShipDetails source={source} tick={view.tick} ship={selected} />}
         <ShipList source={source} tick={view.tick} selected={selected} onSelect={setSelected} />
+        {!battle.demo && <Link to={`${battle.back.to}#fleets`} className="text-sm underline">Fleet designs</Link>}
       </TabsContent>
       <TabsContent value="log" className="min-h-0 flex-1 overflow-y-auto p-2">
         <EventLog source={source} tick={view.tick} />
@@ -92,32 +93,34 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <Link to={battle.back.to} className="text-sm text-muted-foreground hover:text-foreground">
           {battle.back.label}
         </Link>
-        <h1 className="flex-1 truncate text-sm font-medium">{battle.title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{battle.title}</h1>
         <span className="hidden text-xs text-muted-foreground sm:inline">{source.recording.ships.length} ships</span>
-        <ToggleGroup
-          value={[cameraMode]}
-          onValueChange={(v) => v[0] !== undefined && setCameraMode(v[0] as CameraMode)}
-          aria-label="Camera"
-        >
-          <ToggleGroupItem value="free">Free</ToggleGroupItem>
-          <ToggleGroupItem value="top">Top</ToggleGroupItem>
-          <ToggleGroupItem value="follow" disabled={selected === null}>
-            Follow
-          </ToggleGroupItem>
-          <ToggleGroupItem value="cockpit" disabled={selected === null} title="From inside the selected ship, looking at its target">
-            Cockpit
-          </ToggleGroupItem>
-        </ToggleGroup>
-        {cameraMode === 'cockpit' && (
-          <Toggle pressed={options.cockpitLock ?? true} onPressedChange={(on) => setOptions({ ...options, cockpitLock: on })}
-            title="Keep looking at the target (drag to look around, it springs back); off: look where you drag">
-            Lock
-          </Toggle>
-        )}
+        <div className="order-last flex basis-full flex-wrap items-center gap-2 sm:order-none sm:basis-auto">
+          <ToggleGroup
+            value={[cameraMode]}
+            onValueChange={(v) => v[0] !== undefined && setCameraMode(v[0] as CameraMode)}
+            aria-label="Camera"
+          >
+            <ToggleGroupItem value="free">Free</ToggleGroupItem>
+            <ToggleGroupItem value="top">Top</ToggleGroupItem>
+            <ToggleGroupItem value="follow" disabled={selected === null}>
+              Follow
+            </ToggleGroupItem>
+            <ToggleGroupItem value="cockpit" disabled={selected === null} title="From inside the selected ship, looking at its target">
+              Cockpit
+            </ToggleGroupItem>
+          </ToggleGroup>
+          {cameraMode === 'cockpit' && (
+            <Toggle pressed={options.cockpitLock ?? true} onPressedChange={(on) => setOptions({ ...options, cockpitLock: on })}
+              title="Keep looking at the target (drag to look around, it springs back); off: look where you drag">
+              Lock
+            </Toggle>
+          )}
+        </div>
         <Sheet>
           <SheetTrigger render={<Button variant="outline" size="sm" className="md:hidden" />}>Ships</SheetTrigger>
           <SheetContent side="bottom" className="h-[65dvh]">
@@ -167,6 +170,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
             ))}
           </ToggleGroup>
           <ToggleGroup
+            className="flex-wrap"
             multiple
             value={SHOW.filter((k) => options[k])}
             onValueChange={(v) => setOptions({ ...options, ...Object.fromEntries(SHOW.map((k) => [k, v.includes(k)])) })}

@@ -37,6 +37,8 @@ function Problem({ text }: { text: string | null }) {
   return text ? <p role="alert" className="text-sm text-red-400">{text}</p> : null;
 }
 
+const CAPTAIN_RANKS = ['Rookie', 'Cadet', 'Ensign', 'Lieutenant', 'Captain', 'Commander', 'Admiral'];
+
 function Games() {
   const { onEvent } = useAuth();
   const games = useAsync(() => api.admin.games());
@@ -45,6 +47,10 @@ function Games() {
   const [kind, setKind] = useState<'galaxy' | 'arena'>('galaxy');
   const [map, setMap] = useState('2player-quickstart.map');
   const [players, setPlayers] = useState(4);
+  const [budget, setBudget] = useState(1000);
+  const [rounds, setRounds] = useState(3);
+  const [captainRank, setCaptainRank] = useState('Lieutenant');
+  const [flagshipRank, setFlagshipRank] = useState('Commander');
   const [minutes, setMinutes] = useState(1440);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => onEvent(() => void games.reload()), [onEvent, games.reload]);
@@ -53,7 +59,12 @@ function Games() {
     e.preventDefault();
     setError(null);
     try {
-      await api.admin.createGame({ name, kind, map: kind === 'galaxy' ? map : null, max_players: kind === 'arena' ? players : null, round_length_minutes: minutes });
+      await api.admin.createGame({
+        name, kind, round_length_minutes: minutes,
+        ...(kind === 'galaxy'
+          ? { map }
+          : { max_players: players, settings: { budget, rounds, captain_rank: captainRank, flagship_rank: flagshipRank } }),
+      });
       setName('');
       await games.reload();
     } catch (err) {
@@ -76,7 +87,7 @@ function Games() {
             <Field label="Kind" htmlFor="game-kind">
               <NativeSelect id="game-kind" value={kind} onChange={(e) => setKind(e.target.value as 'galaxy' | 'arena')}>
                 <option value="galaxy">Galaxy</option>
-                <option value="arena">Arena (not playable yet)</option>
+                <option value="arena">Arena</option>
               </NativeSelect>
             </Field>
             {kind === 'galaxy' ? (
@@ -88,9 +99,27 @@ function Games() {
                 </NativeSelect>
               </Field>
             ) : (
-              <Field label="Players" htmlFor="game-players">
-                <Input id="game-players" type="number" min={2} max={8} value={players} onChange={(e) => setPlayers(Number(e.target.value))} />
-              </Field>
+              <>
+                <Field label="Players" htmlFor="game-players">
+                  <Input id="game-players" type="number" min={2} max={8} value={players} onChange={(e) => setPlayers(Number(e.target.value))} />
+                </Field>
+                <Field label="Battle Value limit" htmlFor="game-budget">
+                  <Input id="game-budget" type="number" min={10} max={100000} step="0.1" value={budget} onChange={(e) => setBudget(Number(e.target.value))} />
+                </Field>
+                <Field label="Rounds" htmlFor="game-rounds">
+                  <Input id="game-rounds" type="number" min={1} max={30} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} />
+                </Field>
+                <Field label="Captain rank" htmlFor="game-captain">
+                  <NativeSelect id="game-captain" value={captainRank} onChange={(e) => setCaptainRank(e.target.value)}>
+                    {CAPTAIN_RANKS.map((rank) => <option key={rank}>{rank}</option>)}
+                  </NativeSelect>
+                </Field>
+                <Field label="Flagship rank" htmlFor="game-flagship">
+                  <NativeSelect id="game-flagship" value={flagshipRank} onChange={(e) => setFlagshipRank(e.target.value)}>
+                    {CAPTAIN_RANKS.map((rank) => <option key={rank}>{rank}</option>)}
+                  </NativeSelect>
+                </Field>
+              </>
             )}
             <Field label="Round length (minutes)" htmlFor="game-minutes" hint="1440 is one day.">
               <Input id="game-minutes" type="number" min={1} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} />
@@ -145,7 +174,7 @@ function GameRow({ game, reload }: { game: Game; reload: () => Promise<void> }) 
         )}
         <p className="text-muted-foreground">{game.players.map((p) => p.nickname).join(', ') || 'No players yet'}</p>
         <div className="flex flex-wrap gap-2">
-          {game.state === 'open' && <Button size="sm" disabled={game.player_count === 0} onClick={() => void act(() => api.admin.start(game.id))}>Start</Button>}
+          {game.state === 'open' && <Button size="sm" disabled={game.player_count < (game.kind === 'arena' ? 2 : 1)} onClick={() => void act(() => api.admin.start(game.id))}>Start</Button>}
           {game.state === 'open' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.newCode(game.id))}>New code</Button>}
           {game.state === 'running' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.forceRound(game.id), 'End the round now?')}>End round now</Button>}
           {(game.state === 'open' || game.state === 'running') && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.end(game.id), 'End this game?')}>End game</Button>}

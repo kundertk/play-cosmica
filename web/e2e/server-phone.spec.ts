@@ -28,7 +28,7 @@ test('the pages fit a phone screen', async ({ page }, info) => {
   await noSideways(page);
 
   await page.goto('/games');
-  await expect(page.getByRole('heading', { name: 'Games' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Games', exact: true })).toBeVisible();
   await noSideways(page);
   await page.screenshot({ path: 'e2e/shots/server-phone-games.png', fullPage: true });
 

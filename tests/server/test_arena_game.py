@@ -224,12 +224,18 @@ class TestRounds:
         assert request['options']['maxTicks'] == 15000 and request['options']['record'] is True and battle['systemOwner'] == '0'
         assert sorted(c['experience'] for c in battle['captains'].values()) == [100.0] * 5 + [10000.0]
         import math
-        radii = []
-        for empire in ('1', '2', '3'):
-            xs = [(s['x'], s['y']) for s in battle['ships'].values() if s['empireId'] == empire]
-            cx, cy = sum(x for x, _ in xs) / len(xs), sum(y for _, y in xs) / len(xs)
-            radii.append(math.hypot(cx, cy))
-        assert max(radii) - min(radii) < 12                                      # the fleets start about equally far from the middle
+        from cosmica_server.arena_fight import layout_fleets
+
+        ships_by_empire = {
+            empire: [ship_id for ship_id, ship in battle['ships'].items() if ship['empireId'] == empire]
+            for empire in ('1', '2', '3')
+        }
+        _, layout = layout_fleets(list(ships_by_empire), ships_by_empire, battle['seed'])
+        for empire, ship_ids in ships_by_empire.items():
+            start = layout[empire]
+            for ship_id in ship_ids:
+                ship = battle['ships'][ship_id]
+                assert math.dist((ship['x'], ship['y']), start['center']) <= start['radius'] + 0.001
 
     def test_the_deadline_fights_the_saved_fleets_and_a_player_with_none_places_last(self, server):
         admin, (p1, p2, p3), gid = started_arena(server, players=3, rounds=2)

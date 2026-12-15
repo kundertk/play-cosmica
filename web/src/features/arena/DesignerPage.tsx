@@ -10,12 +10,18 @@ import { errorText, useAsync } from '@/lib/useAsync';
 import { QUADS, QUAD_FACING, QUAD_LABEL, allowedComponent, allowedWeapon, componentGroup, componentNote, slotsUsed, useCatalog, weaponGroup } from './catalog';
 import type { ComponentInfo, HullInfo, Lookup, Quad, WeaponInfo } from './catalog';
 
-type Draft = DesignIn;
+type DraftQuad = Required<QuadSpec>;
+type Draft = DesignIn & { quads: Record<Quad, DraftQuad> };
 
 const emptyQuads = (): Draft['quads'] => ({ fore: { components: [], weapons: [] }, aft: { components: [], weapons: [] }, port: { components: [], weapons: [] }, star: { components: [], weapons: [] } });
 
 function fromDesign(d: DesignOut, rename?: string): Draft {
-  return { kind: d.kind, name: rename ?? d.name, hull: d.hull, quads: { ...emptyQuads(), ...structuredClone(d.quads) } as Draft['quads'] };
+  const quads = emptyQuads();
+  for (const q of QUADS) {
+    const spec = d.quads?.[q];
+    quads[q] = { components: spec?.components ?? [], weapons: spec?.weapons ?? [] };
+  }
+  return { kind: d.kind, name: rename ?? d.name, hull: d.hull, quads };
 }
 
 function grouped<T>(items: T[], group: (t: T) => string): [string, T[]][] {
@@ -80,7 +86,7 @@ export function DesignerPage() {
   const dronesAvailable = (library.data ?? []).filter((d) => d.kind === 'drone' && d.ok);
   const readOnly = stock;
 
-  const setQuadSpec = (next: QuadSpec) => setDraft({ ...draft, quads: { ...draft.quads, [quad]: next } });
+  const setQuadSpec = (next: DraftQuad) => setDraft({ ...draft, quads: { ...draft.quads, [quad]: next } });
   const change = (fnc: (d: Draft) => Draft) => {
     setMessage(null);
     setDraft(fnc(draft));
@@ -108,8 +114,16 @@ export function DesignerPage() {
 
   async function copyAndEdit() {
     if (!id) return;
-    const made = await api.duplicateDesign(id);
-    navigate(`/designs/${encodeURIComponent(made.id)}`);
+    setBusy(true);
+    setMessage(null);
+    try {
+      const made = await api.duplicateDesign(id);
+      navigate(`/designs/${encodeURIComponent(made.id)}`);
+    } catch (e) {
+      setMessage({ text: errorText(e), ok: false });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const stats = check?.stats;
@@ -123,7 +137,7 @@ export function DesignerPage() {
         <Card size="sm">
           <CardContent className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span>{loaded.data?.description} Stock designs cannot be changed.</span>
-            <Button size="sm" onClick={() => void copyAndEdit()}>Copy and edit</Button>
+            <Button size="sm" disabled={busy} onClick={() => void copyAndEdit()}>Copy and edit</Button>
           </CardContent>
         </Card>
       )}
@@ -194,14 +208,14 @@ export function DesignerPage() {
 interface QuadEditorProps {
   lookup: Lookup;
   quad: Quad;
-  spec: QuadSpec;
+  spec: DraftQuad;
   hull: HullInfo | undefined;
   fn: string;
   hullId: string;
   readOnly: boolean;
   drones: DesignOut[];
   drone: boolean;
-  onChange: (q: QuadSpec) => void;
+  onChange: (q: DraftQuad) => void;
 }
 
 function QuadEditor({ lookup, quad, spec, hull, fn, hullId, readOnly, drones, drone, onChange }: QuadEditorProps) {
