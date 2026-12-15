@@ -167,7 +167,7 @@ Plan: `docs/plan-phase2-3.md`. Built in `Packages/cosmica_server/` (FastAPI 0.16
 ## Arena (Phase 3)
 
 - `arena.py` owns the library, fleet snapshots, and round lifecycle. `arena_lab.py` validates designs against the game rules, `arena_fight.py` builds and scores the free-for-all, and migration `0002_arena` adds the Arena tables. The 30 stock designs live in `Data/arena_designs.json`.
-- A submitted fleet stores copies of the ships and drones it references. Opponents see readiness until results are available. Fought rounds store engine input, result, and recording under the game directory.
+- A submitted fleet stores copies of the ships and drones it references. Opponents see readiness until results are available. Fought rounds store engine input, result, and recording under the game directory. The round detail endpoint uses the stored input and result to annotate each ship in the 3D fleet lineup.
 - The web routes are `/designs`, `/games/:id`, `/games/:id/rounds/:round`, and the round's `/battle` subroute. Use `scripts/server test` and `scripts/e2e-app test server-play-arena --project=desktop --project=phone` to verify Arena.
 
 ## Web port: state

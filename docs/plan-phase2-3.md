@@ -2,12 +2,17 @@
 
 Agreed with the owner in December 2026, in one question-by-question interview. It replaces the Phase 2 and Phase 3 items in
 `docs/web-architecture.md` section 14. Where that document disagrees with this one, this one wins, and that document
-should be updated to match. Work happens on the `phase-2` branch.
+should be updated to match. The implementation is on `phase-3`.
+
+**Status, December 2026.** Phase 2 and the Phase 3 Arena implementation are complete. The 196 server tests and
+the desktop and emulated iPhone Arena tests passed. The browser test covers two accounts, two rounds, editing a design,
+submitting fleets, opening the 3D results and individual ship outcomes, rewinding a replay, and final standings. The
+two-person playtest on physical devices below is still open. Phase 4 remains the full galaxy UI, starting with the map.
 
 ## Order
 
 1. **Phase 2, server.** Accounts, game codes, admin pages, a WebSocket and the round loop. The loop is proven on the
-   existing full galaxy game, with battles in the Node engine. There are no game screens yet.
+   existing full galaxy game, with battles in the Node engine. The full galaxy game has a status page, with the map and orders planned for Phase 4.
 2. **Phase 3, Arena.** The first playable mode: design ships, buy a fleet within a budget, and fight a free-for-all over
    several rounds.
 3. **Phase 4 onwards.** The full galaxy game's screens, starting with the map in Three.js.
@@ -20,13 +25,13 @@ management, the engine and the viewer end to end.
 ### Decisions
 
 **Program and data**
-- The new server is a separate program, a FastAPI app on uvicorn, with its own data folder `data/`.
+- The new server is a separate program, a FastAPI app on uvicorn, with its own data folder `server-data/`.
 - The old Twisted server (`Server/main.py`, `Database/`) stays untouched until the web API covers it, and is then
   retired.
 - The two servers never serve the same game, and old games are not moved over.
 
 **Code**
-- `Packages/cosmica_server/`: the app, `GameService`, the database layer and migrations, and later the Arena rules.
+- `Packages/cosmica_server/`: the app, `GameService`, the database layer and migrations, and the Arena rules.
 - `Packages/anw/` keeps the game rules. It changes only where the server needs a hook.
 - Tests go in `tests/server/`.
 - Pages go in the existing `web/` app as new routes.
@@ -50,7 +55,7 @@ management, the engine and the viewer end to end.
 - Passwords are hashed with argon2id, need at least 10 characters, and have no composition rules.
 
 **Registration**
-- The setting `REGISTRATION` is one of:
+- The setting `COSMICA_REGISTRATION` is one of:
   - `invite` (the default);
   - `open` (anyone can register);
   - `closed` (only admins create accounts).
@@ -76,7 +81,7 @@ management, the engine and the viewer end to end.
 - Every game endpoint uses the empire taken from the session, never one from the request.
 
 **Admin pages** (web pages under `/admin`)
-- Create games: the kind, a map or player count, the round length and deadline, and for the Arena the budget, captain
+- Create games: the kind, a map or player count, the round length, and for the Arena the budget, captain
   ranks and number of rounds.
 - Start, end and delete games, and force a round end.
 - See game codes and make new ones.
@@ -93,21 +98,21 @@ management, the engine and the viewer end to end.
   - At start the galaxy is generated, and empty slots become AI empires.
 
 **Rounds**
-- One mechanism for both kinds: a round ends when every human is done, or at the stored deadline (`roundEndsAt`, UTC),
+- One mechanism for both kinds: a round ends when every human is done, or at the stored deadline (`round_ends_at`, UTC),
   whichever comes first.
 - A check runs every minute.
 - The admin can force a round end.
-- Battles are fought in the Node engine (`engineio.run_battles`).
-- The round code moves out of `anwserver.py` into `GameService`. It runs under the single game lock, in a worker thread.
-- Remove the old accounts service calls (`_notifyAccountsServer`).
+- Galaxy battles use `engineio.run_battles`. Arena runs one recorded battle with `engineio.run_engine`.
+- `GameService` coordinates rounds under its lock. The FastAPI server uses its own accounts and game list.
 
 **WebSocket**
 - `/ws` is authenticated with the session cookie when it opens.
-- Events in Phase 2:
+- Live events:
   - `game.started`;
   - `round.ended` (for the Arena: the fight is ready to watch);
   - `round.deadline` (a warning before the deadline);
-  - `player.ready`.
+  - `player.ready`, `player.joined`, and `player.left`;
+  - `game.ended`.
 
 **Development**
 - The Vite dev server (port 5173) passes `/api` and `/ws` through to uvicorn (port 8000), so the iPhone keeps using one
@@ -117,7 +122,7 @@ management, the engine and the viewer end to end.
   to start with it outside development mode.
 - In production the Python server serves the built web files itself.
 
-### Work, in order
+### Implemented work
 
 1. **Skeleton.**
    - `Packages/cosmica_server/` with the FastAPI app, configuration from the environment, `/healthz` and structured logs.
@@ -138,12 +143,12 @@ management, the engine and the viewer end to end.
    - Admin create, start, end, delete and force end round.
    - Admin game codes, accounts and promotion.
 5. **`GameService` and rounds.**
-   - Load and save galaxies under `data/games/<id>/`.
+   - Load and save galaxies under `server-data/games/<id>/`.
    - The single lock and worker threads.
    - Galaxy generation at start, with AI for empty slots.
    - `roundEndsAt`, the per-minute check, "everyone done" ending the round, battles in the Node engine, and a backup at
      each round end.
-6. **WebSocket.** The four events, authentication when the connection opens, and pages that update themselves.
+6. **WebSocket.** Game, readiness, and round events, authentication when the connection opens, and pages that update themselves.
 7. **Web pages.**
    - Register (game code or setup code), sign in and account.
    - The game list and game status page.
@@ -157,13 +162,13 @@ management, the engine and the viewer end to end.
    - Round tests: everyone done, deadline, force end, a battle fought.
 9. **Docs.** README (commands, setup), `AGENTS.md`, and section 14 of `docs/web-architecture.md`.
 
-### Exit
+### Verification
 
 - A fresh server prints a setup code, and you become admin with it in the browser.
 - You create a full galaxy game, share its code, and a second person registers with it and lands in the game.
 - You start the game. Empty slots become AI, and rounds end when both players are done or at the deadline. Battles are
   fought in the Node engine, and the status page updates by itself.
-- All of this works on the iPhone through the dev server.
+- The server-backed desktop flow and emulated iPhone layout tests passed.
 
 ## Phase 3: Arena
 
@@ -186,13 +191,14 @@ management, the engine and the viewer end to end.
 - JSON export and import of designs, one or the whole library:
   - The file has its own version number.
   - Every imported design goes through the validator, and bad files are rejected with the reason.
-  - This is the last item of the phase, and moves to a follow-up if it grows.
+  - The design library supports JSON import and export for one design or the whole library.
 
 **Budget**
-- A single **Battle Value** total (`ShipDesign.getMyBattleValue`: credits, with alloys, energy and arrays converted at
-  city production rates).
-- The default cap is 1,000, set by the admin per game. For scale, a super dreadnought is about 324, a battle cruiser 166,
-  a heavy carrier 131, a destroyer 68, a heavy corvette 31 to 55, and the stock Stardock (heavy weapons platform) 118.9 with its current loadout.
+- The default cap is 1,000 Battle Value, configurable per game. The fitted price covers the hull, installed
+  components, and weapons. The game computes it from credits, alloys, energy, and arrays using city production rates.
+- The measured stock platform prices are 70.9 for Watchtower, 118.9 for Stardock, and 202.5 for Citadel. Their mass
+  and speed match between the Python design lab and the TypeScript engine. Their stock builds carry 10, 9, and
+  14 Ultra StarShip Engines respectively. Platform mobility remains a balance question.
 
 **Ships**
 - Every hull is allowed except the marine transport.
@@ -211,8 +217,8 @@ management, the engine and the viewer end to end.
 2. Players join, and the admin starts the game.
 3. Each round, every player submits a fleet: designs and counts within the cap, plus the flagship. They can change it
    until they press **Ready**.
-4. A round ends when everyone is ready, or at the deadline (24 hours by default, as short as 5 minutes for a live
-   evening).
+4. A round ends when everyone is ready or the deadline passes. The default is 24 hours, with a supported range of
+   1 minute to 14 days.
 5. Fleets are hidden until the fight. A player who submits nothing has no ships and places last.
 6. After each fight the next round starts at once.
 
@@ -241,20 +247,26 @@ management, the engine and the viewer end to end.
 - The final standings give the game's 1st, 2nd and 3rd.
 
 **After a fight**
-- Opponents' designs can be opened from the replay, read-only, with no copy button for now.
+- Round results show fleet standings and a lineup with a rendered 3D portrait for each submitted design. Each design
+  shows its starting ship count and a breakdown of outcomes.
+- Open a design to inspect the read-only loadout and each ship’s final status. Survivors show remaining hull integrity.
+  Captured survivors name their final owner. A fleet that had no opponent is marked as having had no fight.
+- The lineup uses the submitted snapshots and reads outcomes from the round’s stored request and result. The replay
+  links back to the fleet designs.
 
-### Work, in order
+### Implemented work
 
 1. **Stock designs.**
    - Write the 30 full-tech designs as a data file, validated by a test.
-   - Add an Arena galaxy setup that gives every empire the full tech tree, without needing a map.
+   - Use a full-tech design lab and start Arena without generating a galaxy map.
 2. **Library.**
    - The designs table, per account and stock.
    - Endpoints to list, create, duplicate, edit and delete, with server-side validation and the Battle Value of each
      design.
 3. **Designer screen.**
-   - Choose a hull, then fill components and weapons per side (quadrant), with weapon facings and the drone design for
-     launchers.
+   - Choose a hull and drag components into the quadrant buckets around its 3D preview. On touchscreens, select a
+     quadrant and tap a component. The selected quadrant also has controls for weapon mounts, facings, and launcher drones.
+   - **Copy and edit** opens the new personal design directly, and **Your designs** provides an edit link.
    - Show the Battle Value and the validator's messages live.
    - Works on a phone.
 4. **Fleet screen.**
@@ -268,7 +280,7 @@ management, the engine and the viewer end to end.
 6. **Results.**
    - A round results page with places and points, and the replay in the existing viewer.
    - The warp-out at the time limit.
-   - Opponents' designs read-only.
+   - 3D fleet lineups, read-only design snapshots, and ship-by-ship outcomes.
    - Final standings.
 7. **Admin.** The Arena options in the create-game form.
 8. **Tests.**
@@ -277,10 +289,10 @@ management, the engine and the viewer end to end.
    - Scoring and tie-breaks.
    - Fleets hidden before the fight, the cap enforced on the server, snapshot copies of designs, and validation of
      imports.
-9. **Export and import** of designs as JSON, if small.
+9. **Export and import** of designs as JSON.
 10. **Docs.** README, `AGENTS.md` and `docs/web-architecture.md`.
 
-### Exit
+### Remaining acceptance playtest
 
 - You and at least one other person play an Arena game of several rounds on desktop and iPhone.
 - Each round you design ships, submit a fleet within the budget, watch the free-for-all, and adapt.
