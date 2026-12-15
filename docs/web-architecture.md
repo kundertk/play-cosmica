@@ -300,7 +300,7 @@ Phase 3 implementation lives in `Packages/cosmica_server/arena*.py` and `web/src
 
 Phase 4, the full galaxy game, in playable slices (each ends with something usable)
 1. Galaxy map and empire status, read only.
-2. Orders: end turn, move ships, industry.
+2. Orders: end turn, move ships, industry. See [planet management UI notes](planet-management-notes.md) for the surface and construction mockup ideas.
 3. Mail.
 4. Research and ship design.
 5. Trade, market and diplomacy.
