@@ -1,9 +1,6 @@
 # Web architecture plan
 
-Status: **plan, not built.** It records the decisions made in the planning discussion, and marks
-every point that was proposed but not yet discussed with the owner. Nothing here is implemented
-yet, apart from the battle engine, its command and the Python side of the engine interface
-(see `docs/battle-interface.md` and `AGENTS.md`).
+Status: architecture and historical decisions. The server, Arena, battle viewer and portions of the frontend have since been implemented. See the phase status below and `docs/plan-phase2-3.md`. The actionable plan for the full galaxy game is [Galaxy game implementation roadmap](galaxy-implementation-roadmap.md).
 
 Words used: **game** is one playthrough of a map with its empires (the old code calls it a
 galaxy). **Round** is one turn for all empires. **Recording** is the stored replay of one battle.
@@ -298,7 +295,7 @@ Phase 2 status: **built** (December 2026, branch `phase-2`): `Packages/cosmica_s
 
 Phase 3 implementation lives in `Packages/cosmica_server/arena*.py` and `web/src/features/arena/`. The server snapshots each saved fleet so that edits to a player's personal library cannot alter a submitted fleet or finished replay. It stores the request, result, and compressed replay under the game's Arena round directory. The results page shows scoring, 3D fleet lineups, and ship-by-ship outcomes from the saved request and result. The designer uses a 3D hull preview and quadrant buckets for component placement. The full-screen viewer reads the recording and its rules version from the server. Time-limited battles include a warp-out for surviving ships.
 
-Phase 4, the full galaxy game, in playable slices (each ends with something usable)
+Phase 4, the full galaxy game, in playable slices. The detailed implementation plan and current screen-reuse requirements are in [Galaxy game implementation roadmap](galaxy-implementation-roadmap.md). The original outline follows.
 1. Galaxy map and empire status, read only.
 2. Orders: end turn, move ships, industry. See [planet management UI notes](planet-management-notes.md) for the surface and construction mockup ideas.
 3. Mail.
