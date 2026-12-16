@@ -1,0 +1,82 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '@/api/client';
+import type { ProductionOrder } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { errorText, useAsync } from '@/lib/useAsync';
+import { useAuth } from '@/features/auth/AuthContext';
+
+const operations: ProductionOrder['operation'][] = ['Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment'];
+
+export function ProductionPage({ demo = false }: { demo?: boolean }) {
+  const { id = '' } = useParams();
+  const { onEvent } = useAuth();
+  const production = useAsync(() => demo ? api.demoProduction() : api.production(id), [demo, id]);
+  const galaxy = useAsync(() => demo ? api.demoMap() : api.galaxyMap(id), [demo, id]);
+  const units = useAsync(() => demo ? api.demoUnits() : api.galaxyUnits(id), [demo, id]);
+  const [systemId, setSystemId] = useState('');
+  const [operation, setOperation] = useState<ProductionOrder['operation']>('Add Ship');
+  const [selectedId, setSelectedId] = useState('');
+  const [designId, setDesignId] = useState('');
+  const [amount, setAmount] = useState('1');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [notice, setNotice] = useState('');
+  const pendingRequest = useRef<{ signature: string; id: string } | null>(null);
+  const systems = galaxy.data?.systems.filter((system) => system.owner_id === galaxy.data?.empire_id) ?? [];
+  const selectedSystem = systemId || systems[0]?.id || '';
+  const designs = production.data?.ship_designs.filter((design) => design.researched) ?? [];
+  const regiments = production.data?.regiments.filter((regiment) => regiment.researched) ?? [];
+  const availableUnits = units.data?.filter((unit) => unit.from_system === selectedSystem && unit.to_system === selectedSystem &&
+    unit.kind === (operation.endsWith('Starship') ? 'ship' : 'regiment')) ?? [];
+  const choices = operation === 'Add Ship' ? designs : operation === 'Add Regiment' ? regiments : availableUnits;
+  const choice = choices.some((item) => item.id === selectedId) ? selectedId : choices[0]?.id ?? '';
+  const upgradeDesign = designs.some((item) => item.id === designId) ? designId : designs[0]?.id ?? '';
+
+  useEffect(() => {
+    if (!demo) return onEvent((event) => { if (event.game_id === id) { void production.reload(); void units.reload(); } });
+    const timer = window.setInterval(() => { void production.reload(); void units.reload(); }, 10000);
+    return () => window.clearInterval(timer);
+  }, [demo, id, onEvent, production.reload, units.reload]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setProblem(''); setNotice('');
+    const value = operation.startsWith('Add ') ? `${amount}-${choice}` : operation === 'Upgrade Starship' ? `${choice}-${upgradeDesign}` : choice;
+    const values = { system_id: selectedSystem, operation, value };
+    const signature = JSON.stringify(values);
+    if (pendingRequest.current?.signature !== signature) pendingRequest.current = { signature, id: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('') };
+    try {
+      const body = { ...values, request_id: pendingRequest.current.id };
+      if (demo) await api.demoProductionOrder(body); else await api.productionOrder(id, body);
+      pendingRequest.current = null;
+      await Promise.all([production.reload(), units.reload(), galaxy.reload()]);
+      setNotice('Production order queued.');
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  }
+  async function cancel(orderId: string) {
+    setBusy(true); setProblem(''); setNotice('');
+    try {
+      if (demo) await api.demoCancelProduction(orderId); else await api.cancelProduction(id, orderId);
+      await Promise.all([production.reload(), units.reload(), galaxy.reload()]);
+      setNotice('Production order cancelled.');
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  }
+  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Shipyard and military production</h1>
+    {demo && <p className="text-sm text-muted-foreground">Shared demo production · orders affect everyone.</p>}
+    {(problem || production.error || galaxy.error || units.error) && <p role="alert">{problem || production.error || galaxy.error || units.error}</p>}{notice && <p role="status">{notice}</p>}
+    {production.data && galaxy.data && units.data && <div className="grid gap-4 lg:grid-cols-2"><section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-semibold">Queue production</h2>
+      <form className="space-y-3" onSubmit={(event) => void submit(event)}>
+        <Field label="Planet" htmlFor="production-system"><NativeSelect id="production-system" value={selectedSystem} onChange={(event) => { setSystemId(event.target.value); setSelectedId(''); }}>{systems.map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></Field>
+        <Field label="Operation" htmlFor="production-operation"><NativeSelect id="production-operation" value={operation} onChange={(event) => { setOperation(event.target.value as ProductionOrder['operation']); setSelectedId(''); }}>{operations.map((item) => <option key={item}>{item}</option>)}</NativeSelect></Field>
+        <Field label={operation === 'Add Ship' ? 'Ship design' : operation === 'Add Regiment' ? 'Regiment type' : 'Unit'} htmlFor="production-choice"><NativeSelect id="production-choice" value={choice} onChange={(event) => setSelectedId(event.target.value)}>{choices.length === 0 && <option value="">No available choices</option>}{choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect></Field>
+        {operation.startsWith('Add ') && <Field label="Quantity" htmlFor="production-amount"><Input id="production-amount" type="number" min="1" max="10000" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>}
+        {operation === 'Upgrade Starship' && <Field label="Upgrade design" htmlFor="production-design"><NativeSelect id="production-design" value={upgradeDesign} onChange={(event) => setDesignId(event.target.value)}>{designs.map((design) => <option key={design.id} value={design.id}>{design.name}</option>)}</NativeSelect></Field>}
+        <Button type="submit" disabled={busy || !selectedSystem || !choice || (operation === 'Upgrade Starship' && !upgradeDesign)}>Queue order</Button>
+      </form>
+    </section><section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-semibold">Production orders</h2>
+      {production.data.orders.length === 0 && <p className="text-sm text-muted-foreground">No production orders.</p>}
+      {production.data.orders.map((order) => <div key={order.id} className="flex items-center justify-between gap-2 text-sm"><span>{systems.find((system) => system.id === order.system_id)?.name ?? order.system_id} · {order.operation} · {order.value}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => void cancel(order.id)}>Cancel</Button></div>)}
+    </section></div>}
+  </div>;
+}

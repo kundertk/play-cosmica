@@ -381,3 +381,90 @@ def test_in_game_messages_are_private_and_retries_do_not_duplicate(server):
     assert first.post(path, json={**body, 'message': 'Different'}).status_code == 409
     incoming = second.get(path).json()
     assert sum('Hello from the fleet' in message['body'] for message in incoming) == 1
+
+
+def test_demo_regiment_production_reserves_cancels_and_completes(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    regiment = galaxy.regimentdata['1']
+    galaxy.empires['1'].techTree[regiment.techReq].complete = 1
+    galaxy.empires['1'].CR = 1000000
+    system.AL = system.EC = system.IA = 100000
+    system.availMIC = 1000
+    system.usedMIC = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    before = visitor.get(API + '/demo/map').json()
+    body = {'request_id': 'regiment-order', 'system_id': system.id, 'operation': 'Add Regiment', 'value': '1-1'}
+    result = visitor.post(API + '/demo/production/orders', json=body)
+    assert result.status_code == 200, result.text
+    assert len(result.json()['orders']) == 1
+    assert visitor.post(API + '/demo/production/orders', json=body).json() == result.json()
+    assert visitor.post(API + '/demo/production/orders', json={**body, 'value': '2-1'}).status_code == 409
+    order_id = result.json()['orders'][0]['id']
+    assert visitor.delete(API + '/demo/production/orders/' + order_id).status_code == 200
+    assert next(row for row in visitor.get(API + '/demo/map').json()['systems'] if row['id'] == system.id)['resources'] == next(row for row in before['systems'] if row['id'] == system.id)['resources']
+    assert visitor.post(API + '/demo/production/orders', json={**body, 'request_id': 'regiment-order-2'}).status_code == 200
+    units_before = visitor.get(API + '/demo/units').json()
+    assert visitor.post(API + '/demo/end-round').status_code == 200
+    assert len(visitor.get(API + '/demo/units').json()) == len(units_before) + 1
+
+
+def test_demo_ship_production_enforces_technology_and_completes(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    empire = galaxy.empires['1']
+    design = next(iter(empire.shipDesigns.values()))
+    for tech in empire.techTree.values():
+        tech.complete = 1
+    empire.techTree[design.myShipHull.techReq].complete = 0
+    empire.CR = 100000000
+    system.AL = system.EC = system.IA = 10000000
+    system.availSYC = 100000
+    system.usedSYC = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    body = {'request_id': 'ship-order', 'system_id': system.id, 'operation': 'Add Ship', 'value': '1-' + design.id}
+    assert visitor.post(API + '/demo/production/orders', json=body).status_code == 400
+    galaxy.empires['1'].techTree[design.myShipHull.techReq].complete = 1
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    result = visitor.post(API + '/demo/production/orders', json=body)
+    assert result.status_code == 200, result.text
+    before = visitor.get(API + '/demo/units').json()
+    assert visitor.post(API + '/demo/end-round').status_code == 200
+    assert len(visitor.get(API + '/demo/units').json()) == len(before) + 1
+
+
+def test_demo_regiment_restoration_blocks_movement_until_cancelled(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1'
+                  and any(galaxy.systems[id].myEmpireID == '1' for id in item.connectedSystems))
+    target = next(id for id in system.connectedSystems if galaxy.systems[id].myEmpireID == '1')
+    regiment = galaxy.setNewRegiment('1', system.id, '1')
+    regiment.strength = 50
+    regiment.restoreCost = [100, 10, 10, 10]
+    galaxy.empires['1'].CR = 100000
+    system.AL = system.EC = system.IA = 10000
+    system.availMIC = 1000
+    system.usedMIC = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    before = visitor.get(API + '/demo/map').json()
+    body = {'request_id': 'restore', 'system_id': system.id, 'operation': 'Restore Regiment', 'value': regiment.id}
+    result = visitor.post(API + '/demo/production/orders', json=body)
+    assert result.status_code == 200, result.text
+    assert visitor.post(API + '/demo/production/orders', json={**body, 'request_id': 'duplicate'}).status_code == 409
+    move = {'kind': 'regiment', 'unit_ids': [regiment.id], 'destination': target}
+    assert visitor.put(API + '/demo/units/movement', json=move).status_code == 409
+    assert visitor.delete(API + '/demo/production/orders/' + result.json()['orders'][0]['id']).status_code == 200
+    assert next(row for row in visitor.get(API + '/demo/map').json()['systems'] if row['id'] == system.id)['resources'] == next(row for row in before['systems'] if row['id'] == system.id)['resources']
+    assert visitor.put(API + '/demo/units/movement', json=move).status_code == 200

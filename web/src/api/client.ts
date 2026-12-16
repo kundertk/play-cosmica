@@ -11,6 +11,8 @@ export type GalaxyMessageIn = Schemas['GalaxyMessageIn'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
 export type TradeRoute = Schemas['TradeRouteIn'];
+export type Production = Schemas['ProductionOut'];
+export type ProductionOrder = Schemas['ProductionOrderIn'];
 export type Command = Schemas['CommandOut'];
 export type Diplomacy = Schemas['DiplomacyOut'];
 export type Market = Schemas['MarketOut'];
@@ -82,6 +84,12 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoProduction: () => get<Production>('/demo/production'),
+  demoProductionOrder: (body: ProductionOrder) => post<Production>('/demo/production/orders', body),
+  demoCancelProduction: (id: string) => request<Production>('DELETE', `/demo/production/orders/${encodeURIComponent(id)}`),
+  production: (gameId: string) => get<Production>(`/games/${encodeURIComponent(gameId)}/production`),
+  productionOrder: (gameId: string, body: ProductionOrder) => post<Production>(`/games/${encodeURIComponent(gameId)}/production/orders`, body),
+  cancelProduction: (gameId: string, id: string) => request<Production>('DELETE', `/games/${encodeURIComponent(gameId)}/production/orders/${encodeURIComponent(id)}`),
   demoCommand: () => get<Command>('/demo/command'),
   demoAssign: (ship_id: string, captain_id: string) => request<Command>('PUT', '/demo/command/assignment', { ship_id, captain_id }),
   demoCaptainName: (captainId: string, name: string) => request<Command>('PUT', `/demo/command/captains/${encodeURIComponent(captainId)}/name`, { name }),

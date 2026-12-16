@@ -188,6 +188,134 @@ class GameService:
                 'industry_options': options, 'trade_routes': routes}
 
     @staticmethod
+    def _production_view(galaxy, empire_id):
+        empire = galaxy.empires[empire_id]
+        designs = [{'id': design.id, 'name': design.name, 'researched': bool(design.hasAllTech)}
+                   for design in empire.shipDesigns.values() if not design.obsolete]
+        regiments = [{'id': unit.id, 'name': unit.name,
+                      'researched': bool(empire.techTree[unit.techReq].complete)}
+                     for unit in galaxy.regimentdata.values()]
+        operations = {'Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment'}
+        orders = [{'id': order.id, 'system_id': order.system, 'operation': order.type, 'value': order.value}
+                  for order in empire.industryOrders.values()
+                  if order.round == galaxy.currentRound and order.type in operations]
+        return {'ship_designs': designs, 'regiments': regiments, 'orders': orders}
+
+    @staticmethod
+    def _change_production(galaxy, empire_id, body, cancel_id):
+        empire = galaxy.empires[empire_id]
+        operations = {'Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment'}
+        if cancel_id is not None:
+            order = empire.industryOrders.get(cancel_id)
+            if order is None:
+                return
+            if order.round != galaxy.currentRound or order.type not in operations:
+                raise not_found('Production order is unavailable.')
+            system = galaxy.systems.get(order.system)
+            if system is None or system.myEmpireID != empire_id:
+                raise not_found('Production order is unavailable.')
+            if hasattr(order, 'web_reserved'):
+                reserved = order.web_reserved
+                result = system.payResources(*[-value for value in reserved['resources']])
+                if result != 1:
+                    raise bad_request('production_error', str(result))
+                system.usedSYC -= reserved['shipyard']
+                system.usedMIC -= reserved['military']
+                del empire.industryOrders[order.id]
+            else:
+                result = empire.cancelIndustryOrder(order.id)
+                if result != 1:
+                    raise bad_request('production_error', str(result))
+            return
+        system = galaxy.systems.get(body['system_id'])
+        if system is None or system.myEmpireID != empire_id:
+            raise not_found('System is not available to your empire.')
+        if not hasattr(galaxy, 'web_production_requests'):
+            galaxy.web_production_requests = {}
+        request_key = '%s:%s' % (empire_id, body['request_id'])
+        if request_key in galaxy.web_production_requests:
+            if galaxy.web_production_requests[request_key] != body:
+                raise conflict('request_id_reused', 'This request ID was already used for a different order.')
+            return
+        operation, value = body['operation'], body['value']
+        if operation in ('Add Ship', 'Add Regiment'):
+            parts = value.split('-')
+            if len(parts) != 2 or not parts[0].isdigit() or not 1 <= int(parts[0]) <= 10000:
+                raise bad_request('invalid_production', 'Enter a positive quantity and a valid design or regiment.')
+            if operation == 'Add Ship':
+                design = empire.shipDesigns.get(parts[1])
+                if design is None or design.obsolete:
+                    raise not_found('Ship design is unavailable.')
+                for drone in empire.droneDesigns.values():
+                    drone.setMyStatus()
+                design.setMyStatus()
+                if not design.hasAllTech:
+                    raise bad_request('invalid_production', 'The ship design requires unresearched technology.')
+            else:
+                regiment = galaxy.regimentdata.get(parts[1])
+                if regiment is None or not empire.techTree[regiment.techReq].complete:
+                    raise bad_request('invalid_production', 'The regiment requires unresearched technology.')
+        else:
+            unit_id = value.split('-')[0]
+            collection = galaxy.ships if operation in ('Repair Starship', 'Upgrade Starship') else galaxy.regiments
+            unit = collection.get(unit_id)
+            if unit is None or unit.empireID != empire_id or unit.fromSystem != system.id or unit.toSystem != system.id:
+                raise not_found('Unit is not available at this system.')
+            if any(order.round == galaxy.currentRound and order.type in operations - {'Add Ship', 'Add Regiment'}
+                   and order.value.split('-')[0] == unit_id and
+                   ((order.type.endswith('Starship')) == (operation.endswith('Starship')))
+                   for order in empire.industryOrders.values()):
+                raise conflict('duplicate_order', 'This unit already has a production order.')
+            if operation == 'Upgrade Starship':
+                parts = value.split('-')
+                design = empire.shipDesigns.get(parts[1]) if len(parts) == 2 else None
+                if design is None or design.obsolete:
+                    raise not_found('Ship design is unavailable.')
+                for drone in empire.droneDesigns.values():
+                    drone.setMyStatus()
+                design.setMyStatus()
+                if not design.hasAllTech:
+                    raise bad_request('invalid_production', 'The ship design requires unresearched technology.')
+        before = (empire.CR, system.AL, system.EC, system.IA, system.usedSYC, system.usedMIC)
+        old_ids = set(empire.industryOrders)
+        result = empire.genIndustryOrder({'type': operation, 'value': value, 'system': system.id, 'round': galaxy.currentRound})
+        if result != 1:
+            raise bad_request('invalid_production', str(result))
+        order_id = next(iter(set(empire.industryOrders) - old_ids))
+        after = (empire.CR, system.AL, system.EC, system.IA, system.usedSYC, system.usedMIC)
+        empire.industryOrders[order_id].web_reserved = {'resources': [before[i] - after[i] for i in range(4)],
+                                                        'shipyard': after[4] - before[4], 'military': after[5] - before[5]}
+        galaxy.web_production_requests[request_key] = dict(body)
+
+    def production(self, account, game_id, body=None, cancel_id=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if body is None and cancel_id is None:
+                return self._production_view(original, member.empire_id)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._change_production(galaxy, member.empire_id, body, cancel_id)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._production_view(galaxy, member.empire_id)
+
+    def demo_production(self, body=None, cancel_id=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if body is not None or cancel_id is not None:
+                self._change_production(galaxy, '1', body, cancel_id)
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._production_view(galaxy, '1')
+
+    @staticmethod
     def _command_view(galaxy, empire_id):
         captains = [{'id': captain.id, 'name': captain.name, 'rank': captain.rank,
                      'experience': captain.experience, 'ship_id': captain.myShipID}
@@ -540,6 +668,12 @@ class GameService:
         else:
             if destination not in galaxy.systems:
                 raise not_found('No such destination.')
+            maintenance = {'ship': {'Repair Starship', 'Upgrade Starship'},
+                           'regiment': {'Restore Regiment', 'Upgrade Regiment'}}[kind]
+            if any(order.round == galaxy.currentRound and order.type in maintenance
+                   and order.value.split('-')[0] in unit_ids
+                   for order in galaxy.empires[empire_id].industryOrders.values()):
+                raise conflict('production_pending', 'Cancel the unit production order before moving it.')
             if any(unit.fromSystem == destination for unit in units):
                 raise bad_request('invalid_movement', 'Choose a destination other than the starting system.')
             if all(unit.toSystem == destination for unit in units):

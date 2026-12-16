@@ -187,6 +187,18 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/production', response_model=S.ProductionOut)
+    def demo_production():
+        return games.demo_production()
+
+    @demo.post('/production/orders', response_model=S.ProductionOut)
+    def demo_production_order(body: S.ProductionOrderIn):
+        return games.demo_production(body=body.model_dump())
+
+    @demo.delete('/production/orders/{order_id}', response_model=S.ProductionOut)
+    def demo_cancel_production(order_id: str):
+        return games.demo_production(cancel_id=order_id)
+
     @demo.get('/command', response_model=S.CommandOut)
     def demo_command():
         return games.demo_command()
@@ -291,6 +303,18 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/production', response_model=S.ProductionOut)
+    def production(game_id: str, account=Depends(current_account)):
+        return games.production(account, game_id)
+
+    @gr.post('/{game_id}/production/orders', response_model=S.ProductionOut)
+    def production_order(game_id: str, body: S.ProductionOrderIn, account=Depends(current_account)):
+        return games.production(account, game_id, body=body.model_dump())
+
+    @gr.delete('/{game_id}/production/orders/{order_id}', response_model=S.ProductionOut)
+    def cancel_production(game_id: str, order_id: str, account=Depends(current_account)):
+        return games.production(account, game_id, cancel_id=order_id)
 
     @gr.get('/{game_id}/command', response_model=S.CommandOut)
     def command(game_id: str, account=Depends(current_account)):

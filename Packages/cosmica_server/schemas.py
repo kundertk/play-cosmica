@@ -146,6 +146,32 @@ class CityAllocationIn(Body):
     intelligent_arrays: int = Field(ge=0)
 
 
+class ProductionOptionOut(BaseModel):
+    id: str
+    name: str
+    researched: bool
+
+
+class ProductionOrderOut(BaseModel):
+    id: str
+    system_id: str
+    operation: str
+    value: str
+
+
+class ProductionOut(BaseModel):
+    ship_designs: list[ProductionOptionOut]
+    regiments: list[ProductionOptionOut]
+    orders: list[ProductionOrderOut]
+
+
+class ProductionOrderIn(Body):
+    request_id: str = Field(min_length=1, max_length=80)
+    system_id: str = Field(min_length=1, max_length=40)
+    operation: Literal['Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment']
+    value: str = Field(min_length=1, max_length=100)
+
+
 class CaptainOut(BaseModel):
     id: str
     name: str
