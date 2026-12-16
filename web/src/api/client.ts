@@ -9,6 +9,7 @@ export type Research = Schemas['ResearchOut'];
 export type GalaxyMessage = Schemas['GalaxyMessageOut'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
+export type TradeRoute = Schemas['TradeRouteIn'];
 export type Account = Schemas['AccountOut'];
 export type AdminAccount = Schemas['AdminAccountOut'];
 export type AuthConfig = Schemas['AuthConfig'];
@@ -76,6 +77,10 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoTrade: (body: TradeRoute) => request<GalaxyMap>('PUT', '/demo/trade', body),
+  demoCancelTrade: (id: string) => request<GalaxyMap>('DELETE', `/demo/trade/${encodeURIComponent(id)}`),
+  setTrade: (gameId: string, body: TradeRoute) => request<GalaxyMap>('PUT', `/games/${encodeURIComponent(gameId)}/trade`, body),
+  cancelTrade: (gameId: string, id: string) => request<GalaxyMap>('DELETE', `/games/${encodeURIComponent(gameId)}/trade/${encodeURIComponent(id)}`),
   demoUnits: () => get<GalaxyUnit[]>('/demo/units'),
   demoMoveUnits: (body: UnitMovement) => request<GalaxyUnit[]>('PUT', '/demo/units/movement', body),
   galaxyUnits: (gameId: string) => get<GalaxyUnit[]>(`/games/${encodeURIComponent(gameId)}/units`),

@@ -4,7 +4,7 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', email: 'pilot@example.com', is_admin: false, created_at: '2026-01-01T00:00:00Z' } }));
   await page.route('**/api/v1/games/demo/map', (route) => route.fulfill({ json: {
-    empire_id: '1', round: 4, industry_options: [{ id: '1', name: 'Basic Alloy Factory', researched: true, cost_credits: 1000, cost_alloy: 100, cost_energy_crystals: 0, cost_intelligent_arrays: 0, cities: 1 }], systems: [
+    empire_id: '1', round: 4, industry_options: [{ id: '1', name: 'Basic Alloy Factory', researched: true, cost_credits: 1000, cost_alloy: 100, cost_energy_crystals: 0, cost_intelligent_arrays: 0, cities: 1 }], trade_routes: [], systems: [
       { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: { alloy: 20, energy_crystals: 5, intelligent_arrays: 3 }, production: { alloy: 2, energy_crystals: 1, intelligent_arrays: 0 }, industry: {}, city_allocation: [10, 0, 0], pending_industry: {} },
       { id: '2', name: 'Farpoint', x: 2, y: 2, owner_id: '2', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
     ],

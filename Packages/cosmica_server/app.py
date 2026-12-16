@@ -187,6 +187,14 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.put('/trade', response_model=S.GalaxyMapOut)
+    def demo_trade(body: S.TradeRouteIn):
+        return games.demo_trade(route=body.model_dump())
+
+    @demo.delete('/trade/{route_id}', response_model=S.GalaxyMapOut)
+    def demo_cancel_trade(route_id: str):
+        return games.demo_trade(cancel_id=route_id)
+
     @demo.put('/systems/{system_id}/industry/{industry_id}', response_model=S.GalaxyMapOut)
     def demo_industry(system_id: str, industry_id: str, body: S.IndustryAllocationIn):
         return games.demo_set_industry(system_id, industry_id, body.amount)
@@ -239,6 +247,14 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.put('/{game_id}/trade', response_model=S.GalaxyMapOut)
+    def set_trade(game_id: str, body: S.TradeRouteIn, account=Depends(current_account)):
+        return games.trade(account, game_id, route=body.model_dump())
+
+    @gr.delete('/{game_id}/trade/{route_id}', response_model=S.GalaxyMapOut)
+    def cancel_trade(game_id: str, route_id: str, account=Depends(current_account)):
+        return games.trade(account, game_id, cancel_id=route_id)
 
     @gr.put('/{game_id}/systems/{system_id}/industry/{industry_id}', response_model=S.GalaxyMapOut)
     def set_industry(game_id: str, system_id: str, industry_id: str, body: S.IndustryAllocationIn, account=Depends(current_account)):

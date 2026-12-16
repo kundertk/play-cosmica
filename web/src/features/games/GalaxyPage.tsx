@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import type { GalaxyMap, CityAllocation } from '@/api/client';
+import type { GalaxyMap, CityAllocation, TradeRoute } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/input';
+import { errorText } from '@/lib/useAsync';
 import { Search } from 'lucide-react';
 import { PlanetScene } from '@/features/planets/PlanetScene';
 import { IndustryPanel } from './IndustryPanel';
@@ -18,10 +20,18 @@ import '@/features/planets/planet.css';
 
 const CENTER = [50, 50] as const;
 
-export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, gameId, demo = false }: { galaxy: GalaxyMap; onCityAllocation?: (systemId: string, allocation: CityAllocation) => Promise<void>; onIndustry?: (systemId: string, industryId: string, amount: number) => Promise<void>; gameId?: string; demo?: boolean }) {
+export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onTrade, onCancelTrade, gameId, demo = false }: { galaxy: GalaxyMap; onCityAllocation?: (systemId: string, allocation: CityAllocation) => Promise<void>; onIndustry?: (systemId: string, industryId: string, amount: number) => Promise<void>; onTrade?: (route: TradeRoute) => Promise<void>; onCancelTrade?: (id: string) => Promise<void>; gameId?: string; demo?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [planetOpen, setPlanetOpen] = useState(false);
   const [facility, setFacility] = useState<Industry | null>(null);
+  const [tradeSource, setTradeSource] = useState<string | null>(null);
+  const [tradePicking, setTradePicking] = useState(false);
+  const [tradeResource, setTradeResource] = useState<'alloy' | 'energy_crystals' | 'intelligent_arrays'>('alloy');
+  const [tradeAmount, setTradeAmount] = useState('100');
+  const [tradeSchedule, setTradeSchedule] = useState<'recurring' | 'one-time' | 'production'>('recurring');
+  const [tradeProblem, setTradeProblem] = useState('');
+  const [tradeBusy, setTradeBusy] = useState(false);
+  const [routeId, setRouteId] = useState<string | null>(null);
   const selected = galaxy.systems.find((system) => system.id === selectedId);
   const initialCenter = useRef<readonly [number, number] | null>(null);
   const [returnCenter, setReturnCenter] = useState<readonly [number, number] | null>(null);
@@ -48,6 +58,20 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, gameId, de
     const home = galaxy.systems.filter((system) => system.owner_id === galaxy.empire_id)
       .reduce<GalaxyMap['systems'][number] | null>((largest, system) => !largest || system.cities > largest.cities ? system : largest, null);
     initialCenter.current = points.find((point) => point.id === home?.id)?.map ?? CENTER;
+  }
+
+  async function selectSystem(id: string) {
+    if (tradeBusy) return;
+    if (!tradePicking || !tradeSource || !onTrade) { setSelectedId(id); setRouteId(null); return; }
+    if (id === tradeSource) { setTradeProblem('Choose a different destination.'); return; }
+    setTradeBusy(true); setTradeProblem('');
+    try {
+      await onTrade({ from_system: tradeSource, to_system: id, kind: tradeSchedule === 'production' ? 'GEN' : 'REG', one_time: tradeSchedule === 'one-time',
+        alloy: tradeResource === 'alloy' && tradeSchedule !== 'production' ? Number(tradeAmount) : 0,
+        energy_crystals: tradeResource === 'energy_crystals' && tradeSchedule !== 'production' ? Number(tradeAmount) : 0,
+        intelligent_arrays: tradeResource === 'intelligent_arrays' && tradeSchedule !== 'production' ? Number(tradeAmount) : 0 });
+      setTradePicking(false); setTradeSource(null);
+    } catch (error) { setTradeProblem(errorText(error)); } finally { setTradeBusy(false); }
   }
 
   if (planetOpen && selected) {
@@ -91,18 +115,34 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, gameId, de
     <div className="planet-map" aria-label="Galaxy map">
       <GalaxyViewport center={returnCenter ?? initialCenter.current} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent}>
         <div className="planet-map-grid" /><MapConnections points={points} connections={connections} />
-        {galaxy.systems.map((system, index) => <button key={system.id} type="button" className="planet-map-node" aria-pressed={selected?.id === system.id} onClick={() => setSelectedId(system.id)} style={{ left: `${points[index]!.map[0]}%`, top: `${points[index]!.map[1]}%` }}>
+        <div className="planet-map-trade-layer">{galaxy.trade_routes.map((route) => {
+          const from = points.find((point) => point.id === route.from_system);
+          const to = points.find((point) => point.id === route.to_system);
+          if (!from || !to) return null;
+          const dx = to.map[0] - from.map[0], dy = to.map[1] - from.map[1];
+          return <button type="button" key={route.id} className="planet-map-route" aria-label={`Trade route from ${galaxy.systems.find((system) => system.id === route.from_system)?.name} to ${galaxy.systems.find((system) => system.id === route.to_system)?.name}`} onClick={() => { setRouteId(route.id); setTradeSource(null); setTradePicking(false); }} style={{ left: `${from.map[0] + dx * 0.4}%`, top: `${from.map[1] + dy * 0.4}%` }}><span aria-hidden="true" className={`planet-map-route-arrow planet-map-route-arrow-${route.one_time ? 'arrays' : 'alloys'}`} style={{ transform: `rotate(atan2(${dy}cqh, ${dx}cqw))` }} /></button>;
+        })}</div>
+        {galaxy.systems.map((system, index) => <button key={system.id} type="button" className="planet-map-node" aria-pressed={selected?.id === system.id} onClick={() => void selectSystem(system.id)} style={{ left: `${points[index]!.map[0]}%`, top: `${points[index]!.map[1]}%` }}>
           <span className="planet-map-world"><span className="planet-map-globe" style={{ backgroundColor: system.owner_id === galaxy.empire_id ? '#52745b' : '#697f9c', color: '#b4cbeb' }} /></span>
           <strong>{system.name}</strong><small>{system.cities} cities · {system.owner_id === galaxy.empire_id ? 'Your empire' : `Empire ${system.owner_id}`}</small>
           {system.resources && <span className="planet-map-resources"><span>AL {system.resources.alloy} <em>+{system.production?.alloy ?? 0}</em></span><span>EC {system.resources.energy_crystals} <em>+{system.production?.energy_crystals ?? 0}</em></span><span>IA {system.resources.intelligent_arrays} <em>+{system.production?.intelligent_arrays ?? 0}</em></span></span>}
         </button>)}
-        {selected && (() => {
+        {selected && !tradeSource && (() => {
           const point = points.find((item) => item.id === selected.id);
           return point && <button type="button" className="planet-map-view-button" aria-label="View planet" title={`View ${selected.name}`} style={{ left: `${point.map[0]}%`, top: `${point.map[1]}%` }} onClick={() => setPlanetOpen(true)}><Search aria-hidden="true" size={18} /></button>;
         })()}
       </GalaxyViewport>
+      {tradeSource && <aside className="planet-map-actions" aria-label="Create trade route"><strong>Trade from {galaxy.systems.find((system) => system.id === tradeSource)?.name}</strong>
+        {tradePicking ? <p>Choose a destination on the map.</p> : <form onSubmit={(event) => { event.preventDefault(); setTradePicking(true); setTradeProblem(''); }}>
+          <label>Schedule<NativeSelect value={tradeSchedule} onChange={(event) => setTradeSchedule(event.target.value as typeof tradeSchedule)}><option value="recurring">Every turn</option><option value="one-time">One time</option><option value="production">All production</option></NativeSelect></label>
+          {tradeSchedule !== 'production' && <><label>Resource<NativeSelect value={tradeResource} onChange={(event) => setTradeResource(event.target.value as typeof tradeResource)}><option value="alloy">Alloy</option><option value="energy_crystals">Energy Crystals</option><option value="intelligent_arrays">Intelligent Arrays</option></NativeSelect></label><label>Amount<Input type="number" min="1" step="1" required value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} /></label></>}
+          <Button type="submit" size="sm">Select destination</Button>
+        </form>}
+        <Button size="sm" variant="ghost" disabled={tradeBusy} onClick={() => { setTradeSource(null); setTradePicking(false); setTradeProblem(''); }}>Cancel</Button>{tradeProblem && <p role="alert">{tradeProblem}</p>}
+      </aside>}
+      {routeId && (() => { const route = galaxy.trade_routes.find((item) => item.id === routeId); return route && <aside className="planet-map-route-detail" aria-label="Trade route details"><strong>{galaxy.systems.find((system) => system.id === route.from_system)?.name} → {galaxy.systems.find((system) => system.id === route.to_system)?.name}</strong><span>{route.kind === 'GEN' ? 'All production' : `${route.alloy} Alloy · ${route.energy_crystals} Crystals · ${route.intelligent_arrays} Arrays`} · {route.one_time ? 'One time' : 'Every turn'}</span>{route.can_cancel && onCancelTrade && <Button size="sm" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(route.id).then(() => setRouteId(null), (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel route</Button>}{tradeProblem && <p role="alert">{tradeProblem}</p>}</aside>; })()}
     </div>
-    {selected && <section className="rounded-lg border border-border p-4" aria-label="Selected system"><h2 className="font-semibold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.cities} cities · Empire {selected.owner_id}</p>{selected.resources ? <p className="text-sm">Alloy {selected.resources.alloy} · Energy Crystals {selected.resources.energy_crystals} · Intelligent Arrays {selected.resources.intelligent_arrays}</p> : <p className="text-sm text-muted-foreground">Detailed resources are unavailable.</p>}</section>}
+    {selected && <section className="rounded-lg border border-border p-4" aria-label="Selected system">{selected.owner_id === galaxy.empire_id && onTrade && <Button size="sm" onClick={() => { setTradeSource(selected.id); setTradePicking(false); setTradeProblem(''); setRouteId(null); }}>Trade</Button>}<h2 className="font-semibold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.cities} cities · Empire {selected.owner_id}</p>{selected.resources ? <p className="text-sm">Alloy {selected.resources.alloy} · Energy Crystals {selected.resources.energy_crystals} · Intelligent Arrays {selected.resources.intelligent_arrays}</p> : <p className="text-sm text-muted-foreground">Detailed resources are unavailable.</p>}</section>}
   </div>;
 }
 
@@ -111,5 +151,5 @@ export function GalaxyPage() {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => api.galaxyMap(id), [id]);
   useEffect(() => onEvent((event) => { if (event.game_id === id) void reload(); }), [onEvent, id, reload]);
-  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onIndustry={async (systemId, industryId, amount) => { await api.setIndustry(id, systemId, industryId, amount); await reload(); }} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
+  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onTrade={async (route) => { await api.setTrade(id, route); await reload(); }} onCancelTrade={async (routeId) => { await api.cancelTrade(id, routeId); await reload(); }} onIndustry={async (systemId, industryId, amount) => { await api.setIndustry(id, systemId, industryId, amount); await reload(); }} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
 }

@@ -202,3 +202,48 @@ def test_demo_industry_queue_replacement_refund_and_round(server):
     after = next(item for item in advanced.json()['systems'] if item['id'] == system.id)
     assert after['industry']['1'] == before['industry']['1'] + 1
     assert after['pending_industry'] == {}
+
+
+def test_demo_trade_creation_replacement_and_cancel(server):
+    from cosmica_server import galaxies
+
+    visitor, other = server.browser(), server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    source = next(system for system in galaxy.systems.values() if system.myEmpireID == '1'
+                  and any(galaxy.systems[id].myEmpireID == '1' for id in system.connectedSystems))
+    target = next(galaxy.systems[id] for id in source.connectedSystems if galaxy.systems[id].myEmpireID == '1')
+    source.AL = 100
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    initial = visitor.get(API + '/demo/map').json()
+    body = {'from_system': source.id, 'to_system': target.id, 'kind': 'REG', 'one_time': True,
+            'alloy': 10, 'energy_crystals': 0, 'intelligent_arrays': 0}
+    created = visitor.put(API + '/demo/trade', json=body)
+    assert created.status_code == 200, created.text
+    route_id = '%s-%s-REG' % (source.id, target.id)
+    assert any(route['id'] == route_id for route in created.json()['trade_routes'])
+    assert other.get(API + '/demo/map').json() == created.json()
+    assert visitor.put(API + '/demo/trade', json=body).json() == created.json()
+    assert visitor.put(API + '/demo/trade', json={**body, 'alloy': 10000}).status_code == 400
+    assert visitor.get(API + '/demo/map').json() == created.json()
+    assert other.delete(API + '/demo/trade/' + route_id).status_code == 200
+    assert other.delete(API + '/demo/trade/' + route_id).status_code == 200
+    assert next(row for row in visitor.get(API + '/demo/map').json()['systems'] if row['id'] == source.id)['resources'] == next(row for row in initial['systems'] if row['id'] == source.id)['resources']
+
+
+def test_live_trade_requires_membership_and_owned_source(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    map_path = API + '/games/%s/map' % game['id']
+    galaxy = player.get(map_path).json()
+    own = next(system for system in galaxy['systems'] if system['owner_id'] == galaxy['empire_id'])
+    foreign = next(system for system in galaxy['systems'] if system['owner_id'] != galaxy['empire_id'])
+    body = {'from_system': foreign['id'], 'to_system': own['id'], 'kind': 'REG', 'one_time': True,
+            'alloy': 1, 'energy_crystals': 0, 'intelligent_arrays': 0}
+    path = API + '/games/%s/trade' % game['id']
+    assert server.browser().put(path, json=body).status_code == 401
+    assert admin.put(path, json=body).status_code == 404
+    assert player.put(path, json=body).status_code == 404
+    assert player.get(map_path).json() == galaxy

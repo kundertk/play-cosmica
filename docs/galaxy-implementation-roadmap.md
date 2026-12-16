@@ -62,6 +62,8 @@ Progress: the shared research tree now accepts live empire progress and orders t
 
 ### 4. Economy, diplomacy and unit management
 
+Progress: real trade routes are exposed on the galaxy map and can be created and cancelled in the shared demo and signed-in games. The map flow selects a source, trade settings and destination; it also displays and cancels visible routes. Server changes use existing route validation, a copy of the galaxy for atomic replacement, source ownership checks and idempotent retries. A focused real-server test passed for shared demo creation, failed replacement, retry, cancellation and refunds. Desktop and phone browser tests passed against a mocked API. The server/API regression checks and desktop and phone browser checks passed. Still to do: planet-panel trade, live multiplayer permission and round-resolution checks, and all market, diplomacy and captain work below.
+
 - [ ] Connect trade routes to actual rules and state. From the galaxy map, select a source, choose Trade, set resource, amount and schedule, then select a destination. Allow route inspection and cancellation from its arrow and from the planet panel. Support route types and restrictions in the existing game rules.
 - [ ] Add market prices, buy and sell orders, cancellation, results and price/volume history. Show local resources and the consequences of orders.
 - [ ] Connect empire intelligence, diplomacy changes, credit transfers and their pending orders. Apply visibility and eligibility rules on the server.

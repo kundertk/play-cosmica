@@ -179,7 +179,66 @@ class GameService:
                     'cost_credits': industry.costCR, 'cost_alloy': industry.costAL,
                     'cost_energy_crystals': industry.costEC, 'cost_intelligent_arrays': industry.costIA,
                     'cities': industry.cities} for industry in galaxy.industrydata.values()]
-        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems, 'industry_options': options}
+        routes = [{'id': route['id'], 'from_system': route['fromSystem'], 'to_system': route['toSystem'],
+                   'kind': route['type'], 'one_time': bool(route['oneTime']), 'alloy': route['AL'],
+                   'energy_crystals': route['EC'], 'intelligent_arrays': route['IA'],
+                   'can_cancel': galaxy.systems[route['fromSystem']].myEmpireID == empire_id}
+                  for route in galaxy.getMyTradeRouteInfo(empire_id).values()]
+        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems,
+                'industry_options': options, 'trade_routes': routes}
+
+    @staticmethod
+    def _change_trade(galaxy, empire_id, route, cancel_id):
+        if cancel_id is not None:
+            existing = galaxy.tradeRoutes.get(cancel_id)
+            if existing is None:
+                return
+            if galaxy.systems[existing.fromSystem].myEmpireID != empire_id:
+                raise not_found('Trade route is unavailable.')
+            result = galaxy.cancelTradeRoute(cancel_id, galaxy.currentRound)
+        else:
+            source = galaxy.systems.get(route['from_system'])
+            destination = galaxy.systems.get(route['to_system'])
+            if source is None or destination is None or source.myEmpireID != empire_id:
+                raise not_found('Trade source or destination is unavailable.')
+            if source.id == destination.id:
+                raise bad_request('invalid_trade', 'Choose a different destination.')
+            route_id = '%s-%s-%s' % (source.id, destination.id, route['kind'])
+            existing = galaxy.tradeRoutes.get(route_id)
+            if existing and (existing.oneTime, existing.AL, existing.EC, existing.IA) == (
+                    int(route['one_time']), route['alloy'], route['energy_crystals'], route['intelligent_arrays']):
+                return
+            data = {'fromSystem': source.id, 'toSystem': destination.id, 'type': route['kind'],
+                    'oneTime': int(route['one_time']), 'AL': route['alloy'],
+                    'EC': route['energy_crystals'], 'IA': route['intelligent_arrays']}
+            result = galaxy.genTradeRoute(data)
+        if result != 1:
+            raise bad_request('invalid_trade', str(result))
+
+    def trade(self, account, game_id, route=None, cancel_id=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._change_trade(galaxy, member.empire_id, route, cancel_id)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._map_view(galaxy, member.empire_id)
+
+    def demo_trade(self, route=None, cancel_id=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            self._change_trade(galaxy, '1', route, cancel_id)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._map_view(galaxy, '1')
 
     @staticmethod
     def _set_industry(galaxy, empire_id, system_id, industry_id, amount):

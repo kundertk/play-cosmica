@@ -186,6 +186,28 @@ class ResearchAllocationIn(Body):
     points: int = Field(ge=0)
 
 
+class GalaxyTradeRouteOut(BaseModel):
+    id: str
+    from_system: str
+    to_system: str
+    kind: Literal['REG', 'GEN']
+    one_time: bool
+    alloy: float
+    energy_crystals: float
+    intelligent_arrays: float
+    can_cancel: bool
+
+
+class TradeRouteIn(Body):
+    from_system: str
+    to_system: str
+    kind: Literal['REG', 'GEN'] = 'REG'
+    one_time: bool = False
+    alloy: float = Field(ge=0, allow_inf_nan=False)
+    energy_crystals: float = Field(ge=0, allow_inf_nan=False)
+    intelligent_arrays: float = Field(ge=0, allow_inf_nan=False)
+
+
 class IndustryOptionOut(BaseModel):
     id: str
     name: str
@@ -202,6 +224,7 @@ class IndustryAllocationIn(Body):
 
 
 class GalaxyMapOut(BaseModel):
+    trade_routes: list[GalaxyTradeRouteOut]
     industry_options: list[IndustryOptionOut]
     empire_id: str
     round: int
