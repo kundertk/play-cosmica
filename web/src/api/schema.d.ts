@@ -1973,6 +1973,8 @@ export interface components {
         };
         /** GalaxyUnitOut */
         GalaxyUnitOut: {
+            /** Experience */
+            experience: number | null;
             /** From System */
             from_system: string;
             /** Id */
@@ -1984,8 +1986,14 @@ export interface components {
             kind: "ship" | "regiment";
             /** Name */
             name: string;
+            /** Rank */
+            rank: string | null;
+            /** Strength */
+            strength: number;
             /** To System */
             to_system: string;
+            /** Unit Type */
+            unit_type: string;
         };
         /** GameCreateIn */
         GameCreateIn: {

@@ -26,14 +26,15 @@ export function CommandPage({ demo = false }: { demo?: boolean }) {
   const { onEvent } = useAuth();
   const command = useAsync(() => demo ? api.demoCommand() : api.command(id), [demo, id]);
   const galaxy = useAsync(() => demo ? api.demoMap() : api.galaxyMap(id), [demo, id]);
+  const units = useAsync(() => demo ? api.demoUnits() : api.galaxyUnits(id), [demo, id]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
   useEffect(() => {
-    if (!demo) return onEvent((event) => { if (event.game_id === id) void command.reload(); });
-    const timer = window.setInterval(() => void command.reload(), 10000);
+    if (!demo) return onEvent((event) => { if (event.game_id === id) { void command.reload(); void units.reload(); } });
+    const timer = window.setInterval(() => { void command.reload(); void units.reload(); }, 10000);
     return () => window.clearInterval(timer);
-  }, [demo, id, onEvent, command.reload]);
+  }, [demo, id, onEvent, command.reload, units.reload]);
   async function act(action: () => Promise<Command>) {
     setBusy(true); setProblem(''); setNotice('');
     try { await action(); await command.reload(); setNotice('Command updated.'); }
@@ -42,10 +43,14 @@ export function CommandPage({ demo = false }: { demo?: boolean }) {
   const systems = [...new Set(command.data?.ships.map((ship) => ship.system_id) ?? [])];
   return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Ships and captains</h1>
     {demo && <p className="text-sm text-muted-foreground">Shared demo fleet · changes apply to everyone.</p>}
-    {(problem || command.error || galaxy.error) && <p role="alert">{problem || command.error || galaxy.error}</p>}{notice && <p role="status">{notice}</p>}
+    {(problem || command.error || galaxy.error || units.error) && <p role="alert">{problem || command.error || galaxy.error || units.error}</p>}{notice && <p role="status">{notice}</p>}
     {command.data && galaxy.data && <>{command.data.ships.length === 0 && <p>No ships available.</p>}
       {systems.map((systemId) => <section key={systemId} className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{galaxy.data!.systems.find((system) => system.id === systemId)?.name ?? systemId}</h2><Button size="sm" variant="outline" disabled={busy} onClick={() => void act(() => demo ? api.demoSortCaptains(systemId) : api.sortCaptains(id, systemId))}>Sort captains</Button></div>
         <div className="grid gap-3 md:grid-cols-2">{command.data!.ships.filter((ship) => ship.system_id === systemId).map((ship) => <ShipCard key={ship.id} ship={ship} captains={command.data!.captains} systemName={ship.destination_id === ship.system_id ? 'Stationed' : `Moving to ${galaxy.data!.systems.find((system) => system.id === ship.destination_id)?.name ?? ship.destination_id}`} busy={busy} assign={(captainId) => void act(() => demo ? api.demoAssign(ship.id, captainId) : api.assignCaptain(id, ship.id, captainId))} rename={(captainId, name) => void act(() => demo ? api.demoCaptainName(captainId, name) : api.captainName(id, captainId, name))} />)}</div>
-      </section>)}</>}
+      </section>)}
+      <section className="space-y-3"><h2 className="font-semibold">Regiments</h2>
+        {units.data?.filter((unit) => unit.kind === 'regiment').length === 0 && <p className="text-sm text-muted-foreground">No regiments available.</p>}
+        <div className="grid gap-3 md:grid-cols-2">{units.data?.filter((unit) => unit.kind === 'regiment').map((unit) => <article key={unit.id} className="rounded-lg border border-border p-4 text-sm"><h3 className="font-semibold">{unit.name}</h3><p>{unit.unit_type} · {unit.strength}% strength</p><p>{unit.rank} · {unit.experience} glory</p><p className="text-muted-foreground">{galaxy.data!.systems.find((system) => system.id === unit.from_system)?.name ?? unit.from_system}{unit.to_system !== unit.from_system && ` → ${galaxy.data!.systems.find((system) => system.id === unit.to_system)?.name ?? unit.to_system}`}</p></article>)}</div>
+      </section></>}
   </div>;
 }

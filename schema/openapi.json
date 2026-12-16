@@ -1600,6 +1600,17 @@
       },
       "GalaxyUnitOut": {
         "properties": {
+          "experience": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience"
+          },
           "from_system": {
             "title": "From System",
             "type": "string"
@@ -1620,8 +1631,27 @@
             "title": "Name",
             "type": "string"
           },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "strength": {
+            "title": "Strength",
+            "type": "number"
+          },
           "to_system": {
             "title": "To System",
+            "type": "string"
+          },
+          "unit_type": {
+            "title": "Unit Type",
             "type": "string"
           }
         },
@@ -1630,7 +1660,11 @@
           "name",
           "kind",
           "from_system",
-          "to_system"
+          "to_system",
+          "unit_type",
+          "strength",
+          "rank",
+          "experience"
         ],
         "title": "GalaxyUnitOut",
         "type": "object"

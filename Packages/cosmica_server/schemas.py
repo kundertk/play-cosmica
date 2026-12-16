@@ -215,6 +215,10 @@ class GalaxyUnitOut(BaseModel):
     kind: Literal['ship', 'regiment']
     from_system: str
     to_system: str
+    unit_type: str
+    strength: float
+    rank: str | None
+    experience: float | None
 
 
 class UnitMovementIn(Body):

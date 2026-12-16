@@ -647,7 +647,11 @@ class GameService:
         units = []
         for kind, collection in (('ship', galaxy.ships), ('regiment', galaxy.regiments)):
             units.extend({'id': unit.id, 'name': unit.name, 'kind': kind,
-                          'from_system': unit.fromSystem, 'to_system': unit.toSystem}
+                          'from_system': unit.fromSystem, 'to_system': unit.toSystem,
+                          'unit_type': unit.myDesign.name if kind == 'ship' else unit.myRegimentData.name,
+                          'strength': unit.strength,
+                          'rank': unit.myCaptain.rank if kind == 'ship' else unit.rank,
+                          'experience': unit.myCaptain.experience if kind == 'ship' else unit.glory}
                          for unit in collection.values() if unit.empireID == empire_id)
         return units
 
