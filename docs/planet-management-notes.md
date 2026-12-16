@@ -40,3 +40,5 @@ The game has 14 industry families with Basic, Advanced, and Intelligent tiers. P
 ## Open questions
 
 - For the mockup, each connected map node opens one planet view. If the game later supports multiple managed planets per system, decide how that changes map navigation.
+
+- In the galaxy demo, select a source planet and choose Trade, then set the resource, amount and schedule and select a destination on the map. Select a route arrow to inspect or cancel it. Routes are sample state for the current visit.

@@ -45,18 +45,48 @@ function total(counts: Counts) {
 
 const CENTER_OF_GALAXY = [50, 50] as const;
 
-function GalaxyMap({ onSelect, turn, returning, center, built, queues, showRoutes, onToggleRoutes }: {
+type TradeRoute = { id: string; from: number; to: number; cargo: string; amount: number; schedule: string };
+
+
+function GalaxyMap({ onSelect, turn, returning, center, built, queues, stockpiles, routes, addRoute, cancelRoute, showRoutes, onToggleRoutes }: {
   onSelect: (index: number) => void;
   turn: number;
   returning: boolean;
   center: readonly [number, number];
   built: Counts[];
   queues: Counts[];
+  stockpiles: number[][];
+  routes: TradeRoute[];
+  addRoute: (route: Omit<TradeRoute, 'id'>) => void;
+  cancelRoute: (id: string) => void;
   showRoutes: boolean;
   onToggleRoutes: () => void;
 }) {
-  const [selectedRoute, setSelectedRoute] = useState<typeof TRADE_ROUTES[number]['id'] | null>(null);
-  const routeDetail = showRoutes ? TRADE_ROUTES.find((route) => route.id === selectedRoute) : undefined;
+  const [selectedRoute, setSelectedRoute] = useState<string | null>(null);
+  const [source, setSource] = useState<number | null>(null);
+  const [tradeStep, setTradeStep] = useState<'details' | 'destination' | null>(null);
+  const [cargo, setCargo] = useState('Alloy');
+  const [amount, setAmount] = useState('100');
+  const [schedule, setSchedule] = useState('Every turn');
+  const [notice, setNotice] = useState('');
+  const routeDetail = showRoutes ? routes.find((route) => route.id === selectedRoute) : undefined;
+
+  function selectPlanet(index: number) {
+    if (tradeStep === 'destination' && source !== null) {
+      if (index === source) {
+        setNotice('Choose a different destination.');
+        return;
+      }
+      addRoute({ from: source, to: index, cargo, amount: Number(amount), schedule });
+      setNotice(`Route created from ${PLANETS[source]!.name} to ${PLANETS[index]!.name}.`);
+      setTradeStep(null);
+      return;
+    }
+    setSource(index);
+    setSelectedRoute(null);
+    setNotice('');
+  }
+
   return (
     <section aria-label="Galaxy map" className={`planet-map ${returning ? 'planet-zoom-out' : 'planet-arrive'}`}>
       <div className="planet-map-title">
@@ -70,7 +100,7 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, showRoute
         <MapConnections />
         {showRoutes && (
           <div className="planet-map-trade-layer">
-            {TRADE_ROUTES.map((route) => {
+            {routes.map((route) => {
               const from = PLANETS[route.from]!;
               const to = PLANETS[route.to]!;
               const dx = to.map[0] - from.map[0];
@@ -81,8 +111,8 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, showRoute
                   title={`${route.amount} ${route.cargo} · ${route.schedule}`}
                   aria-label={`Trade route from ${from.name} to ${to.name}: ${route.cargo}`}
                   aria-pressed={selectedRoute === route.id}
-                  onClick={() => setSelectedRoute((current) => current === route.id ? null : route.id)}>
-                  <span aria-hidden="true" className={`planet-map-route-arrow planet-map-route-arrow-${route.id}`}
+                  onClick={() => { setSelectedRoute((current) => current === route.id ? null : route.id); setSource(null); setNotice(''); setTradeStep(null); }}>
+                  <span aria-hidden="true" className={`planet-map-route-arrow planet-map-route-arrow-${route.schedule === 'Every turn' ? 'alloys' : 'arrays'}`}
                     style={{ transform: `rotate(atan2(${dy}cqh, ${dx}cqw))` }} />
                 </button>
               );
@@ -95,7 +125,7 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, showRoute
           const description = industryIds.filter((id) => completed[id] || queued[id]).map((id) =>
             `${INDUSTRIES[id].name}: ${completed[id] ?? 0} operational, ${queued[id] ?? 0} queued`).join('. ');
           return (
-            <button type="button" key={planet.id} onClick={() => onSelect(index)} className="planet-map-node"
+            <button type="button" key={planet.id} onClick={() => selectPlanet(index)} className="planet-map-node" aria-pressed={source === index}
               aria-description={[description, index === FLEET.planet ? `${FLEET.ships} ships in orbit` : ''].filter(Boolean).join('. ') || undefined}
               style={{ left: `${planet.map[0]}%`, top: `${planet.map[1]}%` }}>
               <span className="planet-map-world">
@@ -105,19 +135,55 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, showRoute
               </span>
               <strong>{planet.name}</strong>
               <small>{planet.biome}</small>
+              <span className="planet-map-resources" aria-label="Stored resources and production per turn">
+                {DEMO_RESOURCES.map((resource, resourceIndex) => {
+                  const production = (completed[resource.industry] ?? 0) * resource.perFacility;
+                  return <span key={resource.industry} title={`${resource.label}: ${stockpiles[index]![resourceIndex]} stored, ${production} per turn`}>
+                    <b>{resource.short}</b> {stockpiles[index]![resourceIndex]} <em>+{production}</em>
+                  </span>;
+                })}
+              </span>
             </button>
           );
         })}
       </GalaxyViewport>
+      {(source !== null || notice) && (
+        <aside className="planet-map-actions" aria-label="Map actions">
+          {source !== null && tradeStep === null && <>
+            <strong>{PLANETS[source]!.name}</strong>
+            <div className="planet-map-actions-buttons">
+              <Button size="sm" onClick={() => onSelect(source)}>View planet</Button>
+              <Button size="sm" variant="outline" onClick={() => { setTradeStep('details'); setNotice(''); }}>Trade</Button>
+              <Button size="sm" variant="ghost" onClick={() => { setSource(null); setNotice(''); }}>Close</Button>
+            </div>
+          </>}
+          {source !== null && tradeStep === 'details' && <form onSubmit={(event) => { event.preventDefault(); setTradeStep('destination'); setNotice('Select a destination on the map.'); }}>
+            <strong>Trade from {PLANETS[source]!.name}</strong>
+            <label>Resource<select value={cargo} onChange={(event) => setCargo(event.target.value)}>{DEMO_RESOURCES.map((resource) => <option key={resource.short}>{resource.label}</option>)}</select></label>
+            <label>Amount<input type="number" min="1" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} /></label>
+            <label>Schedule<select value={schedule} onChange={(event) => setSchedule(event.target.value)}><option>Every turn</option><option>One time</option></select></label>
+            <div className="planet-map-actions-buttons"><Button type="submit" size="sm">Select destination</Button><Button type="button" size="sm" variant="ghost" onClick={() => setTradeStep(null)}>Cancel</Button></div>
+          </form>}
+          {tradeStep === 'destination' && <><strong>Choose destination</strong><p>{amount} {cargo} · {schedule} from {PLANETS[source!]!.name}</p><Button size="sm" variant="ghost" onClick={() => { setTradeStep('details'); setNotice(''); }}>Back</Button></>}
+          <p role="status">{notice}</p>
+        </aside>
+      )}
       {routeDetail && (
         <div className="planet-map-route-detail" aria-live="polite">
           <strong>{PLANETS[routeDetail.from]!.name} → {PLANETS[routeDetail.to]!.name}</strong>
           <span>{routeDetail.amount} {routeDetail.cargo} · {routeDetail.schedule}</span>
+          <Button size="sm" variant="outline" onClick={() => { cancelRoute(routeDetail.id); setSelectedRoute(null); setNotice('Trade route cancelled.'); }}>Cancel route</Button>
         </div>
       )}
     </section>
   );
 }
+
+const DEMO_RESOURCES = [
+  { label: 'Alloy', short: 'AL', industry: 'alloy', perFacility: 20 },
+  { label: 'Energy Crystals', short: 'EC', industry: 'mine', perFacility: 15 },
+  { label: 'Intelligent Arrays', short: 'IA', industry: 'synthetic', perFacility: 10 },
+] as const;
 
 export function PlanetDemo() {
   const [turn, setTurn] = useState(1);
@@ -129,6 +195,8 @@ export function PlanetDemo() {
   const [choice, setChoice] = useState<Industry>('alloy');
   const [built, setBuilt] = useState(() => PLANETS.map((planet) => planet.built));
   const [queues, setQueues] = useState(() => PLANETS.map((planet) => planet.queued));
+  const [routes, setRoutes] = useState<TradeRoute[]>(() => TRADE_ROUTES.map((route) => ({ ...route })));
+  const [stockpiles, setStockpiles] = useState<number[][]>([[0, 0, 0], [240, 95, 20], [110, 60, 180]]);
   const [completed, setCompleted] = useState(0);
   const panel = useRef<HTMLElement>(null);
   const planet = active === null ? null : PLANETS[active]!;
@@ -157,6 +225,10 @@ export function PlanetDemo() {
   }
 
   function advanceTurn() {
+    setStockpiles((previous) => previous.map((stock, index) => stock.map((amount, resourceIndex) => {
+      const resource = DEMO_RESOURCES[resourceIndex]!;
+      return amount + (built[index]?.[resource.industry] ?? 0) * resource.perFacility;
+    })));
     setBuilt((previous) => previous.map((industry, index) => {
       const next = { ...industry };
       for (const id of industryIds) {
@@ -171,7 +243,9 @@ export function PlanetDemo() {
   }
 
   if (active === null || planet === null) return (
-    <GalaxyMap onSelect={visit} turn={turn} returning={transition === 'zoom-out'} center={mapCenter} built={built} queues={queues}
+    <GalaxyMap onSelect={visit} turn={turn} returning={transition === 'zoom-out'} center={mapCenter} built={built} queues={queues} stockpiles={stockpiles} routes={routes}
+      addRoute={(route) => { setRoutes((current) => [...current, { ...route, id: `demo-${current.length}` }]); setShowRoutes(true); }}
+      cancelRoute={(id) => setRoutes((current) => current.filter((route) => route.id !== id))}
       showRoutes={showRoutes} onToggleRoutes={() => setShowRoutes((current) => !current)} />
   );
 
@@ -219,6 +293,21 @@ export function PlanetDemo() {
               </div>
             </section>
           ) : (
+            <>
+            <section className="planet-panel-section" aria-label="Resources">
+              <h3>Resources</h3>
+              <table className="planet-resources">
+                <thead><tr><th>Resource</th><th>Stored</th><th>Per turn</th></tr></thead>
+                <tbody>{DEMO_RESOURCES.map((resource, index) => (
+                  <tr key={resource.industry}>
+                    <th scope="row">{resource.label}</th>
+                    <td>{stockpiles[active]![index]}</td>
+                    <td>+{(count[resource.industry] ?? 0) * resource.perFacility}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+              <p>Sample production values</p>
+            </section>
             <section className="planet-panel-section" aria-label="Development">
               <h3>Development</h3>
               {total(count) === 0 ? <p>Pristine surface</p> : (
@@ -231,6 +320,7 @@ export function PlanetDemo() {
                 </ul>
               )}
             </section>
+            </>
           )}
           <section className="planet-panel-section" aria-label="Build industry">
             <label htmlFor="planet-demo-build">Build industry</label>

@@ -11,6 +11,7 @@ import { ComparePage } from '@/features/battles/ComparePage';
 import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
 import { PlanetDemo } from '@/features/planets/PlanetDemo';
+import { MockupPage } from '@/features/mockups/MockupGame';
 import { MockupLayout } from '@/features/mockups/MockupLayout';
 import { GameList, GamePage } from '@/features/games/GamePages';
 
@@ -40,6 +41,9 @@ export function App() {
             <Route path="/mockups/planet" element={<PlanetDemo />} />
             <Route path="/mockups/battles" element={<DemoList />} />
             <Route path="/mockups/simulator" element={<SimulatorPage />} />
+            {['movement', 'shipyard', 'military', 'designs', 'research', 'trade', 'market', 'market-history', 'diplomacy', 'captains', 'orders', 'mail', 'history', 'settings', 'lobby'].map((page) => (
+              <Route key={page} path={`/mockups/${page}`} element={<MockupPage page={page} />} />
+            ))}
           </Route>
           <Route path="/planet" element={<Navigate to="/mockups/planet" replace />} />
           <Route path="/demos" element={<Navigate to="/mockups/battles" replace />} />
