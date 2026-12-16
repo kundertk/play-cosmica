@@ -187,6 +187,22 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/command', response_model=S.CommandOut)
+    def demo_command():
+        return games.demo_command()
+
+    @demo.put('/command/assignment', response_model=S.CommandOut)
+    def demo_assignment(body: S.CaptainAssignmentIn):
+        return games.demo_command('assign', body.model_dump())
+
+    @demo.put('/command/captains/{captain_id}/name', response_model=S.CommandOut)
+    def demo_captain_name(captain_id: str, body: S.CaptainNameIn):
+        return games.demo_command('name', {'captain_id': captain_id, 'name': body.name})
+
+    @demo.put('/command/sort', response_model=S.CommandOut)
+    def demo_sort_captains(body: S.CaptainSortIn):
+        return games.demo_command('sort', body.model_dump())
+
     @demo.get('/diplomacy', response_model=S.DiplomacyOut)
     def demo_diplomacy():
         return games.demo_diplomacy()
@@ -271,6 +287,22 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/command', response_model=S.CommandOut)
+    def command(game_id: str, account=Depends(current_account)):
+        return games.command(account, game_id)
+
+    @gr.put('/{game_id}/command/assignment', response_model=S.CommandOut)
+    def assignment(game_id: str, body: S.CaptainAssignmentIn, account=Depends(current_account)):
+        return games.command(account, game_id, 'assign', body.model_dump())
+
+    @gr.put('/{game_id}/command/captains/{captain_id}/name', response_model=S.CommandOut)
+    def captain_name(game_id: str, captain_id: str, body: S.CaptainNameIn, account=Depends(current_account)):
+        return games.command(account, game_id, 'name', {'captain_id': captain_id, 'name': body.name})
+
+    @gr.put('/{game_id}/command/sort', response_model=S.CommandOut)
+    def sort_captains(game_id: str, body: S.CaptainSortIn, account=Depends(current_account)):
+        return games.command(account, game_id, 'sort', body.model_dump())
 
     @gr.get('/{game_id}/diplomacy', response_model=S.DiplomacyOut)
     def diplomacy(game_id: str, account=Depends(current_account)):

@@ -10,6 +10,7 @@ export type GalaxyMessage = Schemas['GalaxyMessageOut'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
 export type TradeRoute = Schemas['TradeRouteIn'];
+export type Command = Schemas['CommandOut'];
 export type Diplomacy = Schemas['DiplomacyOut'];
 export type Market = Schemas['MarketOut'];
 export type MarketOrder = Schemas['MarketOrderIn'];
@@ -80,6 +81,14 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoCommand: () => get<Command>('/demo/command'),
+  demoAssign: (ship_id: string, captain_id: string) => request<Command>('PUT', '/demo/command/assignment', { ship_id, captain_id }),
+  demoCaptainName: (captainId: string, name: string) => request<Command>('PUT', `/demo/command/captains/${encodeURIComponent(captainId)}/name`, { name }),
+  demoSortCaptains: (system_id: string) => request<Command>('PUT', '/demo/command/sort', { system_id }),
+  command: (gameId: string) => get<Command>(`/games/${encodeURIComponent(gameId)}/command`),
+  assignCaptain: (gameId: string, ship_id: string, captain_id: string) => request<Command>('PUT', `/games/${encodeURIComponent(gameId)}/command/assignment`, { ship_id, captain_id }),
+  captainName: (gameId: string, captainId: string, name: string) => request<Command>('PUT', `/games/${encodeURIComponent(gameId)}/command/captains/${encodeURIComponent(captainId)}/name`, { name }),
+  sortCaptains: (gameId: string, system_id: string) => request<Command>('PUT', `/games/${encodeURIComponent(gameId)}/command/sort`, { system_id }),
   demoDiplomacy: () => get<Diplomacy>('/demo/diplomacy'),
   demoIntent: (empireId: string, intent: 'increase' | 'decrease') => request<Diplomacy>('PUT', `/demo/diplomacy/${encodeURIComponent(empireId)}/intent`, { intent }),
   demoCredits: (empireId: string, amount: number) => request<Diplomacy>('PUT', `/demo/diplomacy/${encodeURIComponent(empireId)}/credits`, { amount }),

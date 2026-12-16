@@ -325,3 +325,39 @@ def test_live_diplomacy_requires_membership(server):
     target = next(empire for empire in state.json()['empires'] if empire['alive'])
     assert admin.put(path + '/' + target['id'] + '/credits', json={'amount': 1}).status_code == 404
     assert player.put(path + '/1/intent', json={'intent': 'decrease'}).status_code == 404
+
+
+def test_demo_captain_assignment_is_idempotent_and_private(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    design = next(iter(galaxy.empires['1'].shipDesigns))
+    assert not isinstance(system.addShip(2, '1', design, addCadet=0), str)
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    state = visitor.get(API + '/demo/command')
+    assert state.status_code == 200, state.text
+    first, second = state.json()['ships'][:2]
+    assignment = {'ship_id': first['id'], 'captain_id': second['captain_id']}
+    result = visitor.put(API + '/demo/command/assignment', json=assignment)
+    assert result.status_code == 200, result.text
+    assert next(ship for ship in result.json()['ships'] if ship['id'] == first['id'])['captain_id'] == second['captain_id']
+    assert visitor.put(API + '/demo/command/assignment', json=assignment).json() == result.json()
+    captain_id = assignment['captain_id']
+    assert visitor.put(API + '/demo/command/captains/' + captain_id + '/name', json={'name': 'Nova'}).status_code == 200
+    assert visitor.put(API + '/demo/command/assignment', json={'ship_id': first['id'], 'captain_id': 'missing'}).status_code == 404
+    assert visitor.put(API + '/demo/command/sort', json={'system_id': system.id}).status_code == 200
+
+
+def test_live_command_is_limited_to_members(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    path = API + '/games/%s/command' % game['id']
+    assert server.browser().get(path).status_code == 401
+    assert admin.get(path).status_code == 404
+    assert player.get(path).status_code == 200
+    assert player.put(path + '/assignment', json={'ship_id': 'missing', 'captain_id': 'missing'}).status_code == 404

@@ -188,6 +188,80 @@ class GameService:
                 'industry_options': options, 'trade_routes': routes}
 
     @staticmethod
+    def _command_view(galaxy, empire_id):
+        captains = [{'id': captain.id, 'name': captain.name, 'rank': captain.rank,
+                     'experience': captain.experience, 'ship_id': captain.myShipID}
+                    for captain in galaxy.captains.values() if captain.empireID == empire_id]
+        ships = [{'id': ship.id, 'name': ship.name, 'design': ship.myDesign.name,
+                  'system_id': ship.fromSystem, 'destination_id': ship.toSystem, 'captain_id': ship.captainID,
+                  'structure': ship.currentISP, 'max_structure': ship.myShipHull.maxISP}
+                 for ship in galaxy.ships.values() if ship.empireID == empire_id]
+        return {'captains': captains, 'ships': ships}
+
+    @staticmethod
+    def _change_command(galaxy, empire_id, action, body):
+        if action == 'assign':
+            ship = galaxy.ships.get(body['ship_id'])
+            captain = galaxy.captains.get(body['captain_id'])
+            if ship is None or captain is None or ship.empireID != empire_id or captain.empireID != empire_id:
+                raise not_found('Ship or captain is unavailable.')
+            if ship.captainID == captain.id:
+                return
+            other = galaxy.ships.get(captain.myShipID)
+            if other is None or other.empireID != empire_id or other.captainID != captain.id:
+                raise bad_request('invalid_assignment', 'The selected captain is not assigned to an available ship.')
+            result = galaxy.swapCaptains(empire_id, ship.id, other.id)
+        elif action == 'name':
+            captain = galaxy.captains.get(body['captain_id'])
+            if captain is None or captain.empireID != empire_id:
+                raise not_found('Captain is unavailable.')
+            name = body['name'].strip()
+            if not name:
+                raise bad_request('invalid_name', 'Enter a captain name.')
+            result = galaxy.setCaptainName(empire_id, captain.id, name)
+        else:
+            system = galaxy.systems.get(body['system_id'])
+            if system is None:
+                raise not_found('System is unavailable.')
+            ships = [ship for ship in galaxy.ships.values() if ship.empireID == empire_id
+                     and ship.fromSystem == system.id and ship.toSystem == system.id]
+            captains = sorted((ship.myCaptain for ship in ships), key=lambda captain: (captain.experience, captain.id))
+            ships.sort(key=lambda ship: (ship.myDesign.getMyBattleValue(), ship.id))
+            for ship, captain in zip(ships, captains):
+                ship.setMyCaptain(captain)
+            return
+        if result != 1:
+            raise bad_request('invalid_command', str(result))
+
+    def command(self, account, game_id, action=None, body=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if action is None:
+                return self._command_view(original, member.empire_id)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._change_command(galaxy, member.empire_id, action, body)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._command_view(galaxy, member.empire_id)
+
+    def demo_command(self, action=None, body=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if action is not None:
+                self._change_command(galaxy, '1', action, body)
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._command_view(galaxy, '1')
+
+    @staticmethod
     def _diplomacy_view(galaxy, empire_id):
         empire = galaxy.empires[empire_id]
         empires = []

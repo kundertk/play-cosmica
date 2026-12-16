@@ -146,6 +146,43 @@ class CityAllocationIn(Body):
     intelligent_arrays: int = Field(ge=0)
 
 
+class CaptainOut(BaseModel):
+    id: str
+    name: str
+    rank: str
+    experience: float
+    ship_id: str
+
+
+class CommandShipOut(BaseModel):
+    id: str
+    name: str
+    design: str
+    system_id: str
+    destination_id: str
+    captain_id: str
+    structure: float
+    max_structure: float
+
+
+class CommandOut(BaseModel):
+    captains: list[CaptainOut]
+    ships: list[CommandShipOut]
+
+
+class CaptainAssignmentIn(Body):
+    ship_id: str = Field(min_length=1, max_length=40)
+    captain_id: str = Field(min_length=1, max_length=40)
+
+
+class CaptainNameIn(Body):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class CaptainSortIn(Body):
+    system_id: str = Field(min_length=1, max_length=40)
+
+
 class GalaxyUnitOut(BaseModel):
     id: str
     name: str
