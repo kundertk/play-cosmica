@@ -12,6 +12,9 @@
   border-radius: 1rem;
   background: radial-gradient(ellipse at 50% 38%, #192a49, #080f1e 75%);
 }
+.game-galaxy, .game-planet { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: .5rem; }
+.game-galaxy-map { flex: 1; min-height: 320px; }
+.game-planet .planet-workspace { flex: 1; }
 .planet-map-title { position: absolute; z-index: 2; padding: 1.5rem; pointer-events: none; }
 .planet-map-title h1, .planet-caption h1 {
   margin: 0;

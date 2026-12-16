@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
 
@@ -8,10 +8,12 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function Layout({ wide = false, children }: { wide?: boolean; children?: ReactNode }) {
   const { account, signOut } = useAuth();
+  const { pathname } = useLocation();
+  const game = pathname === '/game-demo' || pathname.startsWith('/game-demo/') || /^\/games\/[^/]+\//.test(pathname);
   return (
-    <div className="min-h-dvh">
+    <div className={game ? 'flex min-h-dvh flex-col' : 'min-h-dvh'}>
       <header className="border-b border-border pt-[env(safe-area-inset-top)]">
-        <nav className="mx-auto flex max-w-3xl flex-wrap items-center gap-1 px-4 py-2" aria-label="Main">
+        <nav className={`mx-auto flex flex-wrap items-center gap-1 px-4 py-2 ${game ? 'w-full' : 'max-w-3xl'}`} aria-label="Main">
           <Link to="/" className="mr-2 font-semibold">
             Cosmica
           </Link>
@@ -53,7 +55,7 @@ export function Layout({ wide = false, children }: { wide?: boolean; children?: 
           )}
         </nav>
       </header>
-      <main className={`mx-auto space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${wide ? 'max-w-7xl' : 'max-w-3xl'}`}>
+      <main className={game ? 'flex w-full min-w-0 flex-1 flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4' : `mx-auto space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${wide ? 'max-w-7xl' : 'max-w-3xl'}`}>
         {children ?? <Outlet />}
       </main>
     </div>

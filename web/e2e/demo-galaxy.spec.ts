@@ -11,6 +11,13 @@ test('open the shared game demo and advance or reset it', async ({ page }) => {
   });
   await page.goto('/game-demo');
   await expect(page.getByRole('heading', { name: 'Shared game demo' })).toBeVisible();
+  const map = page.getByRole('region', { name: 'Pannable galaxy map' });
+  const bounds = await map.boundingBox();
+  const viewport = page.viewportSize();
+  expect(bounds).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  expect(bounds!.width).toBeGreaterThan(viewport!.width - 40);
+  expect(bounds!.y + bounds!.height).toBeGreaterThan(viewport!.height - 40);
   await expect(page.getByText('Round 4 · Empire 1')).toBeVisible();
   await page.getByRole('button', { name: 'End demo turn' }).click();
   await expect(page.getByText('Round 5 · Empire 1')).toBeVisible();

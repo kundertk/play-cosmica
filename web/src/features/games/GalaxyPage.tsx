@@ -92,7 +92,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onTrade, o
       const system = galaxy.systems.find((candidate) => candidate.id === id);
       return system ? [system] : [];
     });
-    return <div className="planet-demo space-y-3"><div className="planet-toolbar"><Button variant="outline" size="sm" onClick={() => { setReturnCenter(points.find((point) => point.id === selected.id)?.map ?? initialCenter.current); setPlanetOpen(false); setFacility(null); }}>Galaxy map</Button><span>Round {galaxy.round}</span></div>
+    return <div className="planet-demo game-planet"><div className="planet-toolbar"><Button variant="outline" size="sm" onClick={() => { setReturnCenter(points.find((point) => point.id === selected.id)?.map ?? initialCenter.current); setPlanetOpen(false); setFacility(null); }}>Galaxy map</Button><span>Round {galaxy.round}</span></div>
       <div className="planet-workspace"><section className="planet-viewport" aria-label={`${selected.name} horizon`}>
         <PlanetScene planet={planet} built={built} queued={queued} selected={facility} onSelect={setFacility} />
         <div className="planet-caption"><h1>{selected.name}</h1></div>
@@ -110,9 +110,9 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onTrade, o
       </aside></div></div>;
   }
 
-  return <div className="space-y-4">
+  return <div className="game-galaxy">
     <div><h1 className="text-xl font-semibold">Galaxy map</h1><p className="text-sm text-muted-foreground">Round {galaxy.round} · Empire {galaxy.empire_id}</p></div>
-    <div className="planet-map" aria-label="Galaxy map">
+    <div className="planet-map game-galaxy-map" aria-label="Galaxy map">
       <GalaxyViewport center={returnCenter ?? initialCenter.current} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent}>
         <div className="planet-map-grid" /><MapConnections points={points} connections={connections} />
         <div className="planet-map-trade-layer">{galaxy.trade_routes.map((route) => {
@@ -151,5 +151,5 @@ export function GalaxyPage() {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => api.galaxyMap(id), [id]);
   useEffect(() => onEvent((event) => { if (event.game_id === id) void reload(); }), [onEvent, id, reload]);
-  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/orders`}>Orders</Link><Link className="text-sm underline" to={`/games/${id}/production`}>Shipyard and military</Link><Link className="text-sm underline" to={`/games/${id}/command`}>Ships and captains</Link><Link className="text-sm underline" to={`/games/${id}/diplomacy`}>Diplomacy</Link><Link className="text-sm underline" to={`/games/${id}/market`}>Market</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onTrade={async (route) => { await api.setTrade(id, route); await reload(); }} onCancelTrade={async (routeId) => { await api.cancelTrade(id, routeId); await reload(); }} onIndustry={async (systemId, industryId, amount) => { await api.setIndustry(id, systemId, industryId, amount); await reload(); }} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
+  return <div className="flex min-h-0 flex-1 flex-col gap-2"><div className="flex flex-wrap gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/orders`}>Orders</Link><Link className="text-sm underline" to={`/games/${id}/production`}>Shipyard and military</Link><Link className="text-sm underline" to={`/games/${id}/command`}>Ships and captains</Link><Link className="text-sm underline" to={`/games/${id}/diplomacy`}>Diplomacy</Link><Link className="text-sm underline" to={`/games/${id}/market`}>Market</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onTrade={async (route) => { await api.setTrade(id, route); await reload(); }} onCancelTrade={async (routeId) => { await api.cancelTrade(id, routeId); await reload(); }} onIndustry={async (systemId, industryId, amount) => { await api.setIndustry(id, systemId, industryId, amount); await reload(); }} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
 }
