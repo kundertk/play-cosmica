@@ -247,6 +247,10 @@ def create_app(settings=None, factory=None):
     def demo_move_units(body: S.UnitMovementIn):
         return games.demo_units(body.model_dump())
 
+    @demo.post('/mail', response_model=list[S.GalaxyMessageOut])
+    def demo_send_message(body: S.GalaxyMessageIn):
+        return games.demo_send_message(body.model_dump())
+
     @demo.get('/mail', response_model=list[S.GalaxyMessageOut], summary='Shared demo reports')
     def demo_mail():
         return games.demo_mail()
@@ -347,6 +351,10 @@ def create_app(settings=None, factory=None):
     @gr.put('/{game_id}/units/movement', response_model=list[S.GalaxyUnitOut])
     def move_units(game_id: str, body: S.UnitMovementIn, account=Depends(current_account)):
         return games.units(account, game_id, body.model_dump())
+
+    @gr.post('/{game_id}/mail', response_model=list[S.GalaxyMessageOut])
+    def send_message(game_id: str, body: S.GalaxyMessageIn, account=Depends(current_account)):
+        return games.send_message(account, game_id, body.model_dump())
 
     @gr.get('/{game_id}/mail', response_model=list[S.GalaxyMessageOut], summary='Your in-game reports')
     def galaxy_mail(game_id: str, account=Depends(current_account)):

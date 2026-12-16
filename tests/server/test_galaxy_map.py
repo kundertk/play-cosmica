@@ -361,3 +361,23 @@ def test_live_command_is_limited_to_members(server):
     assert admin.get(path).status_code == 404
     assert player.get(path).status_code == 200
     assert player.put(path + '/assignment', json={'ship_id': 'missing', 'captain_id': 'missing'}).status_code == 404
+
+
+def test_in_game_messages_are_private_and_retries_do_not_duplicate(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    first = server.player(game['code'], 1)
+    second = server.player(game['code'], 2)
+    server.start(admin, game['id'])
+    first_state = first.get(API + '/games/%s/map' % game['id']).json()
+    second_state = second.get(API + '/games/%s/map' % game['id']).json()
+    path = API + '/games/%s/mail' % game['id']
+    body = {'request_id': 'message-1', 'to_empire_id': second_state['empire_id'], 'message': 'Hello from the fleet'}
+    assert admin.post(path, json=body).status_code == 404
+    assert first.post(path, json={**body, 'to_empire_id': first_state['empire_id']}).status_code == 404
+    result = first.post(path, json=body)
+    assert result.status_code == 200, result.text
+    assert first.post(path, json=body).json() == result.json()
+    assert first.post(path, json={**body, 'message': 'Different'}).status_code == 409
+    incoming = second.get(path).json()
+    assert sum('Hello from the fleet' in message['body'] for message in incoming) == 1

@@ -197,6 +197,12 @@ class UnitMovementIn(Body):
     destination: str | None = Field(default=None, max_length=40, description='Omit to cancel movement.')
 
 
+class GalaxyMessageIn(Body):
+    request_id: str = Field(min_length=1, max_length=80)
+    to_empire_id: str = Field(min_length=1, max_length=40)
+    message: str = Field(min_length=1, max_length=4000)
+
+
 class GalaxyMessageOut(BaseModel):
     id: str
     round: int

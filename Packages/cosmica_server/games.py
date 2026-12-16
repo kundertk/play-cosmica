@@ -594,6 +594,54 @@ class GameService:
                              'body': [str(line) for line in body]})
         return sorted(messages, key=lambda message: (message['round'], int(message['id'])), reverse=True)
 
+    @staticmethod
+    def _send_message(galaxy, empire_id, message):
+        target_id = message['to_empire_id']
+        sender = galaxy.empires[empire_id]
+        target = galaxy.empires.get(target_id)
+        text = message['message'].strip()
+        if target is None or target_id in ('0', empire_id) or not target.alive:
+            raise not_found('Empire is unavailable.')
+        if not text:
+            raise bad_request('invalid_message', 'Enter a message.')
+        if not hasattr(galaxy, 'web_message_requests'):
+            galaxy.web_message_requests = {}
+        key = '%s:%s' % (empire_id, message['request_id'])
+        if key in galaxy.web_message_requests:
+            if galaxy.web_message_requests[key] != message:
+                raise conflict('request_id_reused', 'This request ID was already used for a different message.')
+            return
+        for recipient, subject in ((target, 'PERSONAL MESSAGE FROM: %s' % sender.name),
+                                   (sender, 'MESSAGE TO: %s' % target.name)):
+            result = recipient.genMail({'fromEmpire': empire_id, 'round': galaxy.currentRound,
+                                        'messageType': 'general', 'subject': subject, 'body': [text]})
+            if result != 1:
+                raise bad_request('message_failed', str(result))
+        galaxy.web_message_requests[key] = dict(message)
+
+    def send_message(self, account, game_id, message):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._send_message(galaxy, member.empire_id, message)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._mail_view(galaxy, member.empire_id)
+
+    def demo_send_message(self, message):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            self._send_message(galaxy, '1', message)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._mail_view(galaxy, '1')
+
     def mail(self, account, game_id):
         with self.lock, self.db() as s:
             game = self._get(s, game_id)
