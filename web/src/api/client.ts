@@ -10,6 +10,7 @@ export type GalaxyMessage = Schemas['GalaxyMessageOut'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
 export type TradeRoute = Schemas['TradeRouteIn'];
+export type Diplomacy = Schemas['DiplomacyOut'];
 export type Market = Schemas['MarketOut'];
 export type MarketOrder = Schemas['MarketOrderIn'];
 export type Account = Schemas['AccountOut'];
@@ -79,6 +80,12 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoDiplomacy: () => get<Diplomacy>('/demo/diplomacy'),
+  demoIntent: (empireId: string, intent: 'increase' | 'decrease') => request<Diplomacy>('PUT', `/demo/diplomacy/${encodeURIComponent(empireId)}/intent`, { intent }),
+  demoCredits: (empireId: string, amount: number) => request<Diplomacy>('PUT', `/demo/diplomacy/${encodeURIComponent(empireId)}/credits`, { amount }),
+  diplomacy: (gameId: string) => get<Diplomacy>(`/games/${encodeURIComponent(gameId)}/diplomacy`),
+  diplomacyIntent: (gameId: string, empireId: string, intent: 'increase' | 'decrease') => request<Diplomacy>('PUT', `/games/${encodeURIComponent(gameId)}/diplomacy/${encodeURIComponent(empireId)}/intent`, { intent }),
+  diplomacyCredits: (gameId: string, empireId: string, amount: number) => request<Diplomacy>('PUT', `/games/${encodeURIComponent(gameId)}/diplomacy/${encodeURIComponent(empireId)}/credits`, { amount }),
   demoMarket: () => get<Market>('/demo/market'),
   demoMarketOrder: (body: MarketOrder) => post<Market>('/demo/market/orders', body),
   demoCancelMarket: (id: string) => request<Market>('DELETE', `/demo/market/orders/${encodeURIComponent(id)}`),

@@ -186,6 +186,29 @@ class ResearchAllocationIn(Body):
     points: int = Field(ge=0)
 
 
+class DiplomacyEmpireOut(BaseModel):
+    id: str
+    name: str
+    alive: bool
+    relation: str
+    intent: str
+    their_intent: str
+    credits_pending: float
+
+
+class DiplomacyOut(BaseModel):
+    credits: float
+    empires: list[DiplomacyEmpireOut]
+
+
+class DiplomacyIntentIn(Body):
+    intent: Literal['increase', 'decrease']
+
+
+class CreditTransferIn(Body):
+    amount: int = Field(ge=0, le=1000000000)
+
+
 class MarketOrderIn(Body):
     request_id: str = Field(min_length=1, max_length=80)
     system_id: str = Field(min_length=1, max_length=40)

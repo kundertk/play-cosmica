@@ -187,6 +187,18 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/diplomacy', response_model=S.DiplomacyOut)
+    def demo_diplomacy():
+        return games.demo_diplomacy()
+
+    @demo.put('/diplomacy/{empire_id}/intent', response_model=S.DiplomacyOut)
+    def demo_diplomacy_intent(empire_id: str, body: S.DiplomacyIntentIn):
+        return games.demo_diplomacy(target_id=empire_id, intent=body.intent)
+
+    @demo.put('/diplomacy/{empire_id}/credits', response_model=S.DiplomacyOut)
+    def demo_credits(empire_id: str, body: S.CreditTransferIn):
+        return games.demo_diplomacy(target_id=empire_id, amount=body.amount)
+
     @demo.get('/market', response_model=S.MarketOut)
     def demo_market():
         return games.demo_market()
@@ -259,6 +271,18 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/diplomacy', response_model=S.DiplomacyOut)
+    def diplomacy(game_id: str, account=Depends(current_account)):
+        return games.diplomacy(account, game_id)
+
+    @gr.put('/{game_id}/diplomacy/{empire_id}/intent', response_model=S.DiplomacyOut)
+    def diplomacy_intent(game_id: str, empire_id: str, body: S.DiplomacyIntentIn, account=Depends(current_account)):
+        return games.diplomacy(account, game_id, target_id=empire_id, intent=body.intent)
+
+    @gr.put('/{game_id}/diplomacy/{empire_id}/credits', response_model=S.DiplomacyOut)
+    def send_credits(game_id: str, empire_id: str, body: S.CreditTransferIn, account=Depends(current_account)):
+        return games.diplomacy(account, game_id, target_id=empire_id, amount=body.amount)
 
     @gr.get('/{game_id}/market', response_model=S.MarketOut)
     def market(game_id: str, account=Depends(current_account)):

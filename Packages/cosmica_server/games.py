@@ -188,6 +188,68 @@ class GameService:
                 'industry_options': options, 'trade_routes': routes}
 
     @staticmethod
+    def _diplomacy_view(galaxy, empire_id):
+        empire = galaxy.empires[empire_id]
+        empires = []
+        for other_id, other in galaxy.empires.items():
+            if other_id in ('0', empire_id):
+                continue
+            relation = empire.diplomacy[other_id]
+            empires.append({'id': other_id, 'name': other.name, 'alive': bool(other.alive),
+                            'relation': galaxies.game_globals.diplomacy[relation.diplomacyID]['name'],
+                            'intent': relation.myIntent, 'their_intent': relation.empireIntent,
+                            'credits_pending': empire.creditsInLieu.get(other_id, 0)})
+        return {'credits': empire.CR, 'empires': empires}
+
+    @staticmethod
+    def _change_diplomacy(galaxy, empire_id, target_id, intent, amount):
+        target = galaxy.empires.get(target_id)
+        if target is None or target_id in ('0', empire_id) or not target.alive:
+            raise not_found('Empire is unavailable.')
+        empire = galaxy.empires[empire_id]
+        if intent is not None:
+            result = empire.increaseDiplomacy(target_id) if intent == 'increase' else empire.decreaseDiplomacy(target_id)
+        else:
+            previous = empire.creditsInLieu.get(target_id, 0)
+            if previous == amount:
+                return
+            if previous:
+                result = empire.cancelCreditsInLieu(target_id)
+                if result != 1:
+                    raise bad_request('invalid_transfer', str(result))
+            result = empire.sendCreditsInLieu(target_id, amount) if amount else 1
+        if result != 1:
+            raise bad_request('invalid_diplomacy', str(result))
+
+    def diplomacy(self, account, game_id, target_id=None, intent=None, amount=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if target_id is None:
+                return self._diplomacy_view(original, member.empire_id)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._change_diplomacy(galaxy, member.empire_id, target_id, intent, amount)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._diplomacy_view(galaxy, member.empire_id)
+
+    def demo_diplomacy(self, target_id=None, intent=None, amount=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if target_id is not None:
+                self._change_diplomacy(galaxy, '1', target_id, intent, amount)
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._diplomacy_view(galaxy, '1')
+
+    @staticmethod
     def _market_view(galaxy, empire_id):
         orders = []
         for order in galaxy.marketOrders.values():

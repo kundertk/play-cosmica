@@ -290,3 +290,38 @@ def test_live_market_rejects_other_empires_and_guests(server):
     assert admin.get(path).status_code == 404
     assert player.post(path + '/orders', json=body).status_code == 404
     assert player.get(path).status_code == 200
+
+
+def test_demo_diplomacy_and_credit_total_are_shared_and_reversible(server):
+    first, second = server.browser(), server.browser()
+    start = first.get(API + '/demo/diplomacy')
+    assert start.status_code == 200
+    initial = start.json()
+    target = next(empire for empire in initial['empires'] if empire['alive'])
+    base = API + '/demo/diplomacy/' + target['id']
+    assert first.put(base + '/intent', json={'intent': 'increase'}).status_code == 200
+    assert next(empire for empire in second.get(API + '/demo/diplomacy').json()['empires'] if empire['id'] == target['id'])['intent'] == 'increase'
+    assert first.put(base + '/credits', json={'amount': -1}).status_code == 422
+    assert first.put(base + '/credits', json={'amount': 10}).status_code == 200
+    replacement = second.put(base + '/credits', json={'amount': 5})
+    assert replacement.status_code == 200
+    assert replacement.json()['credits'] == initial['credits'] - 5
+    assert next(empire for empire in replacement.json()['empires'] if empire['id'] == target['id'])['credits_pending'] == 5
+    assert second.put(base + '/credits', json={'amount': 0}).json()['credits'] == initial['credits']
+    assert first.put(API + '/demo/diplomacy/1/credits', json={'amount': 1}).status_code == 404
+    assert first.put(base + '/credits', json={'amount': 1000000000}).status_code == 400
+
+
+def test_live_diplomacy_requires_membership(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    path = API + '/games/%s/diplomacy' % game['id']
+    assert server.browser().get(path).status_code == 401
+    assert admin.get(path).status_code == 404
+    state = player.get(path)
+    assert state.status_code == 200
+    target = next(empire for empire in state.json()['empires'] if empire['alive'])
+    assert admin.put(path + '/' + target['id'] + '/credits', json={'amount': 1}).status_code == 404
+    assert player.put(path + '/1/intent', json={'intent': 'decrease'}).status_code == 404
