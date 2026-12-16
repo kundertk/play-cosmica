@@ -1,7 +1,6 @@
 import { rankFor } from '@cosmica/engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Layout } from '@/features/auth/Layout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
@@ -128,7 +127,7 @@ export function SimulatorPage() {
   if (battle) return <BattleScreen battle={battle} onBack={() => setBattle(null)} />;
 
   return (
-    <Layout>
+    <>
       <h1 className="text-xl font-semibold">Battle simulator</h1>
       <p className="text-sm text-muted-foreground">
         Run a free-for-all with random fleets or a stock hull of your choice.
@@ -253,6 +252,6 @@ export function SimulatorPage() {
           </form>
         </CardContent>
       </Card>
-    </Layout>
+    </>
   );
 }

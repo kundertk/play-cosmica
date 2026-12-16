@@ -30,14 +30,8 @@ export function Layout({ wide = false, children }: { wide?: boolean; children?: 
               )}
             </>
           )}
-          <NavLink to="/demos" className={linkClass}>
-            Battles
-          </NavLink>
-          <NavLink to="/simulator" className={linkClass}>
-            Simulator
-          </NavLink>
-          <NavLink to="/planet" className={linkClass}>
-            Planet
+          <NavLink to="/mockups" className={linkClass}>
+            Mockups
           </NavLink>
           <span className="flex-1" />
           {account ? (

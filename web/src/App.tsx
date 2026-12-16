@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminPage } from '@/features/admin/AdminPage';
 import { AuthProvider, RequireAuth } from '@/features/auth/AuthContext';
 import { AccountPage, Home, LoginPage, RegisterPage } from '@/features/auth/AuthPages';
@@ -11,6 +11,7 @@ import { ComparePage } from '@/features/battles/ComparePage';
 import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
 import { PlanetDemo } from '@/features/planets/PlanetDemo';
+import { MockupLayout } from '@/features/mockups/MockupLayout';
 import { GameList, GamePage } from '@/features/games/GamePages';
 
 export function App() {
@@ -32,16 +33,21 @@ export function App() {
               <Route path="/games/:id/rounds/:round" element={<RoundPage />} />
               <Route path="/admin" element={<AdminPage />} />
             </Route>
-            <Route path="/demos" element={<DemoList />} />
+
           </Route>
-          <Route element={<Layout wide />}>
-            <Route path="/planet" element={<PlanetDemo />} />
+          <Route element={<MockupLayout />}>
+            <Route path="/mockups" element={<Navigate to="/mockups/planet" replace />} />
+            <Route path="/mockups/planet" element={<PlanetDemo />} />
+            <Route path="/mockups/battles" element={<DemoList />} />
+            <Route path="/mockups/simulator" element={<SimulatorPage />} />
           </Route>
+          <Route path="/planet" element={<Navigate to="/mockups/planet" replace />} />
+          <Route path="/demos" element={<Navigate to="/mockups/battles" replace />} />
           {/* the battle viewer takes the whole screen */}
           <Route element={<RequireAuth />}>
             <Route path="/games/:id/rounds/:round/battle" element={<ArenaBattlePage />} />
           </Route>
-          <Route path="/simulator" element={<SimulatorPage />} />
+          <Route path="/simulator" element={<Navigate to="/mockups/simulator" replace />} />
           <Route path="/battle/:id" element={<BattlePage />} />
           {/* development tool: the recording next to a re-simulation in the browser */}
           <Route path="/dev/compare/:id" element={<ComparePage />} />

@@ -111,7 +111,7 @@ simulation runs in the browser and opens the regular battle viewer. Choose a pil
 
 ## Planet demo
 
-Open **Planet** in the top navigation to explore three connected demo planets. Select a planet to see its generated horizon,
+Open **Mockups** in the top navigation and select **Galaxy and planet** to explore three connected demo planets. Select a planet to see its generated horizon,
 use the corner arrows to visit its neighbors, and select **Galaxy map** to zoom out. Add industry in the side panel and
 select **Advance demo turn** to complete construction. The demo uses sample data that resets on reload.
 
