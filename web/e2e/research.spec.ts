@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test';
+
+test('explore the research tree and allocate research', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.goto('/mockups/research');
+  const tree = page.getByRole('region', { name: 'Technology tree' });
+  await expect(tree.getByRole('button', { name: 'Nuclear Age of Technology Completed' })).toBeVisible();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(page.getByText('110%', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset zoom' }).click();
+  const details = page.getByRole('complementary', { name: 'Technology details' });
+  await expect(details.getByRole('heading', { name: 'Industry' })).toBeVisible();
+  await details.getByLabel('Research points', { exact: true }).fill('30');
+  await details.getByRole('button', { name: 'Set allocation' }).click();
+  await expect(details.getByRole('status')).toHaveText('Research allocation updated.');
+  await expect(tree.getByRole('button', { name: 'Industry In progress' })).toContainText('20 / 100 points');
+  await expect(tree.getByRole('button', { name: 'Industry In progress' })).toContainText('+30 ordered · 50% success');
+  await details.getByLabel('Research points', { exact: true }).fill('15');
+  await details.getByRole('button', { name: '+10', exact: true }).click();
+  await expect(details.getByLabel('Research points', { exact: true })).toHaveValue('25');
+  await details.getByRole('button', { name: 'Set allocation' }).click();
+  await expect(tree.getByRole('button', { name: 'Industry In progress' })).toContainText('+25 ordered · 45% success');
+  await tree.getByRole('button', { name: 'Alloy Factories Locked', exact: true }).click();
+  await expect(details).toContainText('Industry');
+  await expect(details.getByRole('button', { name: 'Set allocation' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Turn and orders' }).click();
+  await expect(page.getByText('Research: Industry · 25 points')).toBeVisible();
+  await page.getByRole('link', { name: 'Research', exact: true }).click();
+  await expect(tree.getByRole('button', { name: 'Industry In progress' })).toContainText('45% success');
+  await expect(details.getByLabel('Research points', { exact: true })).toHaveValue('25');
+  await page.getByRole('link', { name: 'Turn and orders' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('link', { name: 'Research', exact: true }).click();
+  await expect(tree.getByRole('button', { name: 'Industry In progress' })).not.toContainText('ordered');
+});

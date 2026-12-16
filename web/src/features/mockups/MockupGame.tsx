@@ -4,13 +4,14 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ResearchTree } from './ResearchTree';
 
-type Order = { id: number; description: string };
+type Order = { id: number; description: string; research?: { technologyId: string; points: number } };
 type DemoState = {
   turn: number;
   orders: Order[];
   messages: string[];
-  addOrder: (description: string) => void;
+  addOrder: (description: string, research?: Order['research']) => void;
   cancelOrder: (id: number) => void;
   advance: () => void;
 };
@@ -20,8 +21,12 @@ export function MockupProvider({ children }: { children: ReactNode }) {
   const [turn, setTurn] = useState(12);
   const [orders, setOrders] = useState<Order[]>([]);
   const [messages, setMessages] = useState(['Turn 12 report: Vesper completed a crystal mine.', 'Welcome, Commander. Your fleet awaits orders at Halcyon.']);
-  function addOrder(description: string) {
-    setOrders((current) => [...current, { id: Date.now() + Math.random(), description }]);
+  function addOrder(description: string, research?: Order['research']) {
+    setOrders((current) => {
+      const otherOrders = research ? current.filter((order) => order.research?.technologyId !== research.technologyId) : current;
+      if (research?.points === 0) return otherOrders;
+      return [...otherOrders, { id: Date.now() + Math.random(), description, research }];
+    });
   }
   function advance() {
     setMessages((current) => [`Turn ${turn + 1} report: ${orders.length} demo orders processed.`, ...current]);
@@ -43,7 +48,6 @@ const options = {
   movement: { title: 'Fleet and regiment movement', description: 'Choose a force and destination to queue a warp order.', fields: [['Force', [...ships, '1st Marine Regiment', '2nd Marine Regiment']], ['Destination', planets]], action: 'Queue movement' },
   shipyard: { title: 'Shipyard', description: 'Build ships or schedule work on the fleet at a shipyard.', fields: [['Planet', planets], ['Work', ['Build Cruiser', 'Build Frigate', 'Build Scout', 'Repair Resolute', 'Upgrade Vigilant']]], action: 'Queue shipyard work' },
   military: { title: 'Military industry', description: 'Recruit and maintain regiments on your planets.', fields: [['Planet', planets], ['Work', ['Recruit marines', 'Restore 1st Marines', 'Upgrade 2nd Marines']]], action: 'Queue military work' },
-  research: { title: 'Research', description: 'Assign research to technologies available to your empire.', fields: [['Technology', ['Improved Shields', 'Advanced Weapons', 'Warp Drive', 'Industrial Production']], ['Research points', ['10', '25', '50', '100']]], action: 'Allocate research' },
   trade: { title: 'Trade routes', description: 'Send resources between connected planets.', fields: [['From', planets], ['To', [...planets].reverse()], ['Cargo', ['Alloy', 'Energy Crystals', 'Intelligent Arrays']], ['Schedule', ['Every turn', 'One time']]], action: 'Create route' },
   market: { title: 'Galactic market', description: 'Place a resource order for a planet. Prices shown are sample values.', fields: [['Planet', planets], ['Order', ['Buy', 'Sell']], ['Resource', ['Alloy', 'Energy Crystals', 'Intelligent Arrays']], ['Amount', ['25', '50', '100']]], action: 'Place order' },
   diplomacy: { title: 'Diplomacy', description: 'Review your relations and queue an action with another empire.', fields: [['Empire', ['Orion League · Neutral', 'Sable Dominion · Hostile', 'Aurora Compact · Friendly']], ['Action', ['Improve relations', 'Reduce relations', 'Send 100 credits']]], action: 'Queue action' },
@@ -72,9 +76,10 @@ function OrderForm({ page }: { page: FormPage }) {
 }
 
 export function MockupPage({ page }: { page: string }) {
-  const { turn, messages, advance, addOrder } = useDemo();
+  const { turn, messages, advance, addOrder, orders } = useDemo();
   const [subject, setSubject] = useState('');
   const [notice, setNotice] = useState('');
+  if (page === 'research') return <ResearchTree addOrder={addOrder} orders={orders} />;
   if (page in options) return <OrderForm key={page} page={page as FormPage} />;
   if (page === 'orders') return <div className="space-y-4"><Panel title={`Round ${turn}`}><p className="text-sm text-muted-foreground">Review your orders before ending the turn.</p><Button onClick={advance}>End demo turn</Button></Panel><PendingOrders /></div>;
   if (page === 'mail') return <div className="grid gap-4 lg:grid-cols-2"><Panel title="Messages">{messages.map((message, index) => <p key={index} className="border-b border-border pb-3 text-sm">{message}</p>)}</Panel><Panel title="Send a message"><Field label="Message" htmlFor="demo-message"><Input id="demo-message" value={subject} onChange={(event) => setSubject(event.target.value)} /></Field><Button disabled={!subject.trim()} onClick={() => { addOrder(`Message: ${subject}`); setSubject(''); setNotice('Message queued.'); }}>Queue message</Button><p role="status">{notice}</p></Panel></div>;
