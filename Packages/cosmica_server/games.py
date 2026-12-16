@@ -163,8 +163,108 @@ class GameService:
                 'resources': resources('') if 'AL' in data else None,
                 'production': resources('prod') if 'prodAL' in data else None,
                 'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
+                'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
             })
         return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems}
+
+    @staticmethod
+    def _research_view(galaxy, empire_id):
+        empire = galaxy.empires[empire_id]
+        orders = empire.getMyOrdersByRound('techOrders')
+        points = {order['type']: int(order['value']) for order in orders.values()}
+        return {'available_points': empire.rpAvail, 'used_points': empire.rpUsed,
+                'technologies': [{'id': tech.id, 'completed': bool(tech.complete),
+                                  'current_points': tech.currentPoints, 'ordered_points': points.get(tech.id, 0)}
+                                 for tech in empire.techTree.values()]}
+
+    @staticmethod
+    def _set_research(galaxy, empire_id, technology_id, points):
+        empire = galaxy.empires[empire_id]
+        technology = empire.techTree.get(technology_id)
+        if technology is None:
+            raise not_found('No such technology.')
+        orders = empire.getMyOrdersByRound('techOrders')
+        existing = next((int(order['value']) for order in orders.values() if order['type'] == technology_id), 0)
+        if points > technology.requiredPoints - technology.currentPoints or points > empire.rpAvail + existing:
+            raise bad_request('invalid_research', 'The allocation exceeds the available research points or technology cost.')
+        change = points - existing
+        if change:
+            result = empire.genTechOrder({'type': technology_id, 'round': galaxy.currentRound, 'value': change})
+            if result != 1:
+                raise bad_request('invalid_research', str(result))
+        return GameService._research_view(galaxy, empire_id)
+
+    def research(self, account, game_id, technology_id=None, points=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            galaxy = self._galaxy(game)
+            if technology_id is None:
+                return self._research_view(galaxy, member.empire_id)
+            if galaxy.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            result = self._set_research(galaxy, member.empire_id, technology_id, points)
+            try:
+                galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            except Exception:
+                self._galaxies.pop(game_id, None)
+                raise
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return result
+
+    def demo_research(self, technology_id=None, points=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if technology_id is None:
+                return self._research_view(galaxy, '1')
+            result = self._set_research(galaxy, '1', technology_id, points)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return result
+
+    @staticmethod
+    def _update_city_allocation(galaxy, empire_id, system_id, allocation):
+        system = galaxy.systems.get(system_id)
+        if system is None:
+            raise not_found('No such system.')
+        if len(allocation) != 3 or any(not isinstance(value, int) or value < 0 for value in allocation):
+            raise bad_request('invalid_allocation', 'Enter a non-negative number of cities for each resource.')
+        result = system.validateUpdateCityIndustry(empire_id, allocation)
+        if result != 1:
+            raise bad_request('invalid_allocation', str(result))
+        result = system.updateCityIndustry(allocation)
+        if result != 1:
+            raise bad_request('invalid_allocation', str(result))
+
+    def set_city_allocation(self, account, game_id, system_id, allocation):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            galaxy = self._galaxy(game)
+            if galaxy.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            self._update_city_allocation(galaxy, member.empire_id, system_id, allocation)
+            try:
+                galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            except Exception:
+                self._galaxies.pop(game_id, None)
+                raise
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._map_view(galaxy, member.empire_id)
+
+    def demo_city_allocation(self, system_id, allocation):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            self._update_city_allocation(galaxy, '1', system_id, allocation)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._map_view(galaxy, '1')
 
     def _demo_galaxy(self):
         """Load or create the shared sandbox while holding the game lock."""

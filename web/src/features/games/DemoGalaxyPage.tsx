@@ -34,9 +34,9 @@ export function DemoGalaxyPage() {
 
   return <div className="space-y-4">
     <div><h1 className="text-xl font-semibold">Shared game demo</h1><p className="text-sm text-muted-foreground">Everyone shares this galaxy. Ending a turn or resetting it affects all visitors.</p></div>
-    <div className="flex flex-wrap gap-2"><Button disabled={busy || !galaxy} onClick={() => void act(api.demoEndRound)}>End demo turn</Button><Button variant="outline" disabled={busy || !galaxy} onClick={() => void act(api.demoReset)}>Reset demo</Button></div>
+    <div className="flex flex-wrap gap-2"><Link className="self-center text-sm underline" to="/game-demo/research">Research</Link><Button disabled={busy || !galaxy} onClick={() => void act(api.demoEndRound)}>End demo turn</Button><Button variant="outline" disabled={busy || !galaxy} onClick={() => void act(api.demoReset)}>Reset demo</Button></div>
     <p className="text-sm text-muted-foreground">The shared game currently supports inspection and turn advancement. <Link to="/mockups" className="underline">Explore the management screen mockups</Link> for the other interfaces.</p>
     {error && <p role="alert">{error}</p>}
-    {galaxy ? <GalaxyMapView galaxy={galaxy} /> : !error && <p>Preparing the demo galaxy…</p>}
+    {galaxy ? <GalaxyMapView galaxy={galaxy} onCityAllocation={async (systemId, allocation) => { setGalaxy(await api.demoCityAllocation(systemId, allocation)); }} /> : !error && <p>Preparing the demo galaxy…</p>}
   </div>;
 }

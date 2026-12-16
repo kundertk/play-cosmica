@@ -46,3 +46,65 @@ def test_shared_demo_advance_and_reset(server):
     assert reset.status_code == 200, reset.text
     assert reset.json() == initial
     assert first.get(API + '/demo/map').json() == initial
+
+
+def test_city_production_is_shared_validated_and_reset(server):
+    one, two = server.browser(), server.browser()
+    start = one.get(API + '/demo/map').json()
+    own = next(system for system in start['systems'] if system['owner_id'] == start['empire_id'] and system['cities'] > 0)
+    other = next(system for system in start['systems'] if system['owner_id'] != start['empire_id'])
+    path = API + '/demo/systems/%s/city-allocation' % own['id']
+    allocation = {'alloy': 0, 'energy_crystals': own['cities'], 'intelligent_arrays': 0}
+    assert one.put(path, json={**allocation, 'alloy': -1}).status_code == 422
+    assert one.put(path, json={**allocation, 'alloy': 1}).status_code == 400
+    assert one.put(API + '/demo/systems/%s/city-allocation' % other['id'], json=allocation).status_code == 400
+    assert two.get(API + '/demo/map').json() == start
+    result = one.put(path, json=allocation)
+    assert result.status_code == 200, result.text
+    assert next(system for system in two.get(API + '/demo/map').json()['systems'] if system['id'] == own['id'])['city_allocation'] == [0, own['cities'], 0]
+    after = one.post(API + '/demo/end-round')
+    assert after.status_code == 200
+    assert next(system for system in after.json()['systems'] if system['id'] == own['id'])['production']['energy_crystals'] > 0
+    assert two.post(API + '/demo/reset').json() == start
+
+
+def test_live_city_production_requires_membership_and_ownership(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    state = player.get(API + '/games/%s/map' % game['id']).json()
+    own = next(system for system in state['systems'] if system['owner_id'] == state['empire_id'] and system['cities'] > 0)
+    other = next(system for system in state['systems'] if system['owner_id'] != state['empire_id'])
+    body = {'alloy': own['cities'], 'energy_crystals': 0, 'intelligent_arrays': 0}
+    base = API + '/games/%s/systems/' % game['id']
+    assert admin.put(base + own['id'] + '/city-allocation', json=body).status_code == 404
+    assert player.put(base + other['id'] + '/city-allocation', json=body).status_code == 400
+    assert player.put(base + own['id'] + '/city-allocation', json=body).status_code == 200
+    assert next(system for system in player.get(API + '/games/%s/map' % game['id']).json()['systems'] if system['id'] == own['id'])['city_allocation'] == [own['cities'], 0, 0]
+
+
+def test_demo_research_sets_total_and_preserves_research_points(server):
+    one, two = server.browser(), server.browser()
+    initial = one.get(API + '/demo/research').json()
+    galaxy = server.games._demo_galaxy()
+    empire = galaxy.empires['1']
+    technology = next(tech for tech in empire.techTree.values()
+                      if not tech.complete and tech.requiredPoints - tech.currentPoints >= 2
+                      and sum(bool(empire.techTree[id].complete) for id in tech.preTechs) >= tech.preTechNum)
+    if initial['available_points'] < 2:
+        galaxy.empires['1'].rpAvail = 10
+        from cosmica_server import galaxies
+        galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+        initial = one.get(API + '/demo/research').json()
+    url = API + '/demo/research/' + technology.id
+    assert one.put(url, json={'points': -1}).status_code == 422
+    assert one.put(url, json={'points': 2}).status_code == 200
+    result = two.put(url, json={'points': 1})
+    assert result.status_code == 200, result.text
+    assert result.json()['available_points'] == initial['available_points'] - 1
+    assert next(tech for tech in result.json()['technologies'] if tech['id'] == technology.id)['ordered_points'] == 1
+    assert one.get(API + '/demo/research').json() == result.json()
+    assert two.put(url, json={'points': 0}).json()['available_points'] == initial['available_points']
+    assert one.put(url, json={'points': technology.requiredPoints + 1}).status_code == 400
+    assert one.put(API + '/demo/research/missing', json={'points': 1}).status_code == 404

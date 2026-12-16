@@ -4,6 +4,8 @@ import type { components } from './schema';
 export type Schemas = components['schemas'];
 export type Game = Schemas['GameOut'];
 export type GalaxyMap = Schemas['GalaxyMapOut'];
+export type CityAllocation = Schemas['CityAllocationIn'];
+export type Research = Schemas['ResearchOut'];
 export type Account = Schemas['AccountOut'];
 export type AdminAccount = Schemas['AdminAccountOut'];
 export type AuthConfig = Schemas['AuthConfig'];
@@ -71,9 +73,15 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoResearch: () => get<Research>('/demo/research'),
+  demoSetResearch: (id: string, points: number) => request<Research>('PUT', `/demo/research/${encodeURIComponent(id)}`, { points }),
+  research: (gameId: string) => get<Research>(`/games/${encodeURIComponent(gameId)}/research`),
+  setResearch: (gameId: string, id: string, points: number) => request<Research>('PUT', `/games/${encodeURIComponent(gameId)}/research/${encodeURIComponent(id)}`, { points }),
   demoMap: () => get<GalaxyMap>('/demo/map'),
   demoEndRound: () => post<GalaxyMap>('/demo/end-round'),
   demoReset: () => post<GalaxyMap>('/demo/reset'),
+  demoCityAllocation: (systemId: string, body: CityAllocation) => request<GalaxyMap>('PUT', `/demo/systems/${encodeURIComponent(systemId)}/city-allocation`, body),
+  cityAllocation: (gameId: string, systemId: string, body: CityAllocation) => request<GalaxyMap>('PUT', `/games/${encodeURIComponent(gameId)}/systems/${encodeURIComponent(systemId)}/city-allocation`, body),
   games: () => get<Game[]>('/games'),
   game: (id: string) => get<Game>(`/games/${id}`),
   galaxyMap: (id: string) => get<GalaxyMap>(`/games/${encodeURIComponent(id)}/map`),

@@ -5,10 +5,11 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', email: 'pilot@example.com', is_admin: false, created_at: '2026-01-01T00:00:00Z' } }));
   await page.route('**/api/v1/games/demo/map', (route) => route.fulfill({ json: {
     empire_id: '1', round: 4, systems: [
-      { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: { alloy: 20, energy_crystals: 5, intelligent_arrays: 3 }, production: { alloy: 2, energy_crystals: 1, intelligent_arrays: 0 }, industry: {} },
-      { id: '2', name: 'Farpoint', x: 2, y: 2, owner_id: '2', cities: 5, connections: ['1'], resources: null, production: null, industry: null },
+      { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: { alloy: 20, energy_crystals: 5, intelligent_arrays: 3 }, production: { alloy: 2, energy_crystals: 1, intelligent_arrays: 0 }, industry: {}, city_allocation: [10, 0, 0] },
+      { id: '2', name: 'Farpoint', x: 2, y: 2, owner_id: '2', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null },
     ],
   } }));
+  await page.route('**/api/v1/games/demo/systems/1/city-allocation', (route) => route.fulfill({ status: 400, json: { error: { code: 'invalid_allocation', message: 'Production order rejected' } } }));
   await page.goto('/games/demo/galaxy');
   await expect(page.getByRole('heading', { name: 'Galaxy map' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Galaxy minimap' })).toBeVisible();
@@ -44,6 +45,11 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await page.getByRole('button', { name: 'View planet' }).click();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('20');
+  const production = page.getByRole('region', { name: 'City production' });
+  await production.getByLabel('Alloy', { exact: true }).fill('0');
+  await production.getByLabel('Energy Crystals', { exact: true }).fill('10');
+  await production.getByRole('button', { name: 'Save production' }).click();
+  await expect(production.getByRole('alert')).toHaveText('Production order rejected');
   await expect(page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Haven, current planet' })).toBeDisabled();
   await page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Warp to Farpoint' }).click();
   await expect(page.getByRole('region', { name: 'Farpoint horizon' })).toBeVisible();

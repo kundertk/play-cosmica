@@ -187,6 +187,18 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/research', response_model=S.ResearchOut)
+    def demo_research():
+        return games.demo_research()
+
+    @demo.put('/research/{technology_id}', response_model=S.ResearchOut)
+    def demo_set_research(technology_id: str, body: S.ResearchAllocationIn):
+        return games.demo_research(technology_id, body.points)
+
+    @demo.put('/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set demo city production')
+    def demo_city_allocation(system_id: str, body: S.CityAllocationIn):
+        return games.demo_city_allocation(system_id, [body.alloy, body.energy_crystals, body.intelligent_arrays])
+
     @demo.post('/end-round', response_model=S.GalaxyMapOut, summary='Advance the shared demo galaxy')
     def demo_end_round():
         return games.demo_end_round()
@@ -211,6 +223,18 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/research', response_model=S.ResearchOut)
+    def research(game_id: str, account=Depends(current_account)):
+        return games.research(account, game_id)
+
+    @gr.put('/{game_id}/research/{technology_id}', response_model=S.ResearchOut)
+    def set_research(game_id: str, technology_id: str, body: S.ResearchAllocationIn, account=Depends(current_account)):
+        return games.research(account, game_id, technology_id, body.points)
+
+    @gr.put('/{game_id}/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set city production')
+    def city_allocation(game_id: str, system_id: str, body: S.CityAllocationIn, account=Depends(current_account)):
+        return games.set_city_allocation(account, game_id, system_id, [body.alloy, body.energy_crystals, body.intelligent_arrays])
 
     @gr.post('/{game_id}/join', response_model=S.GameOut)
     def join(game_id: str, account=Depends(current_account)):

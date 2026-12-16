@@ -136,6 +136,30 @@ class GalaxySystemOut(BaseModel):
     resources: GalaxyResourcesOut | None
     production: GalaxyResourcesOut | None
     industry: dict[str, int] | None
+    city_allocation: list[int] | None
+
+
+class CityAllocationIn(Body):
+    alloy: int = Field(ge=0)
+    energy_crystals: int = Field(ge=0)
+    intelligent_arrays: int = Field(ge=0)
+
+
+class ResearchTechnologyOut(BaseModel):
+    id: str
+    completed: bool
+    current_points: int
+    ordered_points: int
+
+
+class ResearchOut(BaseModel):
+    available_points: int
+    used_points: int
+    technologies: list[ResearchTechnologyOut]
+
+
+class ResearchAllocationIn(Body):
+    points: int = Field(ge=0)
 
 
 class GalaxyMapOut(BaseModel):

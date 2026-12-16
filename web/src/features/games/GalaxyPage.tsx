@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import type { GalaxyMap } from '@/api/client';
+import type { GalaxyMap, CityAllocation } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Search } from 'lucide-react';
 import { PlanetScene } from '@/features/planets/PlanetScene';
+import { CityProduction } from './CityProduction';
 import { ConnectedSystems } from '@/features/planets/ConnectedSystems';
 import { INDUSTRIES, PLANETS, industryIds } from '@/features/planets/demoData';
 import type { Counts, Industry } from '@/features/planets/demoData';
@@ -15,7 +16,7 @@ import '@/features/planets/planet.css';
 
 const CENTER = [50, 50] as const;
 
-export function GalaxyMapView({ galaxy }: { galaxy: GalaxyMap }) {
+export function GalaxyMapView({ galaxy, onCityAllocation }: { galaxy: GalaxyMap; onCityAllocation?: (systemId: string, allocation: CityAllocation) => Promise<void> }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [planetOpen, setPlanetOpen] = useState(false);
   const [facility, setFacility] = useState<Industry | null>(null);
@@ -73,6 +74,7 @@ export function GalaxyMapView({ galaxy }: { galaxy: GalaxyMap }) {
         <section className="planet-panel-section"><h3>Resources</h3>{selected.resources && selected.production ? <table className="planet-resources"><thead><tr><th>Resource</th><th>Stored</th><th>Per turn</th></tr></thead><tbody>
           {([['Alloy', 'alloy'], ['Energy Crystals', 'energy_crystals'], ['Intelligent Arrays', 'intelligent_arrays']] as const).map(([label, key]) => <tr key={key}><th scope="row">{label}</th><td>{selected.resources![key]}</td><td>+{selected.production![key]}</td></tr>)}
         </tbody></table> : <p>Detailed resources are unavailable.</p>}</section>
+        {selected.owner_id === galaxy.empire_id && selected.city_allocation && onCityAllocation && <CityProduction key={selected.id} system={selected} onSave={(allocation) => onCityAllocation(selected.id, allocation)} />}
         <section className="planet-panel-section"><h3>Development</h3>{selected.industry ? <ul className="planet-facilities">{industryIds.filter((id) => built[id]).map((id) => <li key={id}><button type="button" onClick={() => setFacility(id)}><span>{INDUSTRIES[id].name}</span><strong>{built[id]}</strong></button></li>)}</ul> : <p>Detailed industry is unavailable.</p>}{selected.industry && !industryIds.some((id) => built[id]) && <p>No modeled facilities.</p>}</section>
         <ConnectedSystems current={selected} neighbors={neighbors} onSelect={(id) => { setSelectedId(id); setFacility(null); }} />
       </aside></div></div>;
@@ -103,5 +105,5 @@ export function GalaxyPage() {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => api.galaxyMap(id), [id]);
   useEffect(() => onEvent((event) => { if (event.game_id === id) void reload(); }), [onEvent, id, reload]);
-  return <div className="space-y-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} /> : !error && <p>Loading galaxy…</p>}</div>;
+  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
 }
