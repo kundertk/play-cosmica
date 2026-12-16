@@ -186,6 +186,37 @@ class ResearchAllocationIn(Body):
     points: int = Field(ge=0)
 
 
+class MarketOrderIn(Body):
+    request_id: str = Field(min_length=1, max_length=80)
+    system_id: str = Field(min_length=1, max_length=40)
+    action: Literal['buy-any', 'buy-all', 'sell']
+    resource: Literal['AL', 'EC', 'IA']
+    amount: float = Field(gt=0, le=1000000000, allow_inf_nan=False)
+    price: float = Field(gt=0, le=1000000000, allow_inf_nan=False)
+
+
+class MarketOrderOut(BaseModel):
+    id: str
+    system_id: str
+    action: str
+    resource: str
+    amount: float
+    price: float
+    round: int
+
+
+class MarketHistoryOut(BaseModel):
+    round: int
+    prices: dict[str, float]
+    volumes: dict[str, float]
+
+
+class MarketOut(BaseModel):
+    prices: dict[str, float]
+    orders: list[MarketOrderOut]
+    history: list[MarketHistoryOut]
+
+
 class GalaxyTradeRouteOut(BaseModel):
     id: str
     from_system: str

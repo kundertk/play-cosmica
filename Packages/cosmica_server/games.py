@@ -188,6 +188,81 @@ class GameService:
                 'industry_options': options, 'trade_routes': routes}
 
     @staticmethod
+    def _market_view(galaxy, empire_id):
+        orders = []
+        for order in galaxy.marketOrders.values():
+            system = galaxy.systems.get(order.system)
+            if system is not None and system.myEmpireID == empire_id:
+                orders.append({'id': order.id, 'system_id': order.system, 'action': order.type,
+                               'resource': order.value, 'amount': order.amount,
+                               'price': order.min if order.type == 'sell' else order.max, 'round': order.round})
+        history = [{'round': int(stat.id),
+                    'prices': {key: getattr(stat, 'avgSold' + key) for key in ('AL', 'EC', 'IA')},
+                    'volumes': {key: getattr(stat, 'volSold' + key) for key in ('AL', 'EC', 'IA')}}
+                   for stat in galaxy.marketStats.values()]
+        return {'prices': {key: galaxy.prices.get(key, 0) for key in ('AL', 'EC', 'IA')},
+                'orders': orders, 'history': sorted(history, key=lambda row: row['round'], reverse=True)}
+
+    @staticmethod
+    def _change_market(galaxy, empire_id, order, cancel_id):
+        if cancel_id is not None:
+            existing = galaxy.marketOrders.get(cancel_id)
+            if existing is None:
+                return
+            system = galaxy.systems.get(existing.system)
+            if system is None or system.myEmpireID != empire_id:
+                raise not_found('Market order is unavailable.')
+            result = galaxy.cancelMarketOrder(cancel_id)
+            if result != 1:
+                raise bad_request('invalid_market_order', str(result))
+            return
+        system = galaxy.systems.get(order['system_id'])
+        if system is None or system.myEmpireID != empire_id:
+            raise not_found('System is not available to your empire.')
+        if not hasattr(galaxy, 'web_market_requests'):
+            galaxy.web_market_requests = {}
+        key = '%s:%s' % (empire_id, order['request_id'])
+        if key in galaxy.web_market_requests:
+            if galaxy.web_market_requests[key] != order:
+                raise conflict('request_id_reused', 'This request ID was already used for a different order.')
+            return
+        data = {'system': system.id, 'type': order['action'], 'value': order['resource'],
+                'amount': order['amount'], 'min': order['price'] if order['action'] == 'sell' else 0,
+                'max': order['price'] if order['action'] != 'sell' else 0}
+        result = galaxy.genMarketOrder(data)
+        if not isinstance(result, dict):
+            raise bad_request('invalid_market_order', str(result))
+        galaxy.web_market_requests[key] = dict(order)
+
+    def market(self, account, game_id, order=None, cancel_id=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if order is None and cancel_id is None:
+                return self._market_view(original, member.empire_id)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._change_market(galaxy, member.empire_id, order, cancel_id)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._market_view(galaxy, member.empire_id)
+
+    def demo_market(self, order=None, cancel_id=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if order is not None or cancel_id is not None:
+                self._change_market(galaxy, '1', order, cancel_id)
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._market_view(galaxy, '1')
+
+    @staticmethod
     def _change_trade(galaxy, empire_id, route, cancel_id):
         if cancel_id is not None:
             existing = galaxy.tradeRoutes.get(cancel_id)

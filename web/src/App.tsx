@@ -13,6 +13,7 @@ import { DemoList } from '@/features/battles/DemoList';
 import { PlanetDemo } from '@/features/planets/PlanetDemo';
 import { MockupPage } from '@/features/mockups/MockupGame';
 import { MockupLayout } from '@/features/mockups/MockupLayout';
+import { MarketPage } from '@/features/games/MarketPage';
 import { ReportsPage } from '@/features/games/ReportsPage';
 import { ResearchPage } from '@/features/games/ResearchPage';
 import { DemoGalaxyPage } from '@/features/games/DemoGalaxyPage';
@@ -28,6 +29,7 @@ export function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/game-demo" element={<DemoGalaxyPage />} />
+            <Route path="/game-demo/market" element={<MarketPage demo />} />
             <Route path="/game-demo/reports" element={<ReportsPage demo />} />
             <Route path="/game-demo/research" element={<ResearchPage demo />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -36,6 +38,7 @@ export function App() {
               <Route path="/games" element={<GameList />} />
               <Route path="/games/:id" element={<GamePage />} />
               <Route path="/games/:id/galaxy" element={<GalaxyPage />} />
+              <Route path="/games/:id/market" element={<MarketPage />} />
               <Route path="/games/:id/reports" element={<ReportsPage />} />
               <Route path="/games/:id/research" element={<ResearchPage />} />
               <Route path="/designs" element={<DesignsPage />} />

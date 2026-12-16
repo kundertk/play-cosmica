@@ -10,6 +10,8 @@ export type GalaxyMessage = Schemas['GalaxyMessageOut'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
 export type TradeRoute = Schemas['TradeRouteIn'];
+export type Market = Schemas['MarketOut'];
+export type MarketOrder = Schemas['MarketOrderIn'];
 export type Account = Schemas['AccountOut'];
 export type AdminAccount = Schemas['AdminAccountOut'];
 export type AuthConfig = Schemas['AuthConfig'];
@@ -77,6 +79,12 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoMarket: () => get<Market>('/demo/market'),
+  demoMarketOrder: (body: MarketOrder) => post<Market>('/demo/market/orders', body),
+  demoCancelMarket: (id: string) => request<Market>('DELETE', `/demo/market/orders/${encodeURIComponent(id)}`),
+  market: (gameId: string) => get<Market>(`/games/${encodeURIComponent(gameId)}/market`),
+  marketOrder: (gameId: string, body: MarketOrder) => post<Market>(`/games/${encodeURIComponent(gameId)}/market/orders`, body),
+  cancelMarket: (gameId: string, id: string) => request<Market>('DELETE', `/games/${encodeURIComponent(gameId)}/market/orders/${encodeURIComponent(id)}`),
   demoTrade: (body: TradeRoute) => request<GalaxyMap>('PUT', '/demo/trade', body),
   demoCancelTrade: (id: string) => request<GalaxyMap>('DELETE', `/demo/trade/${encodeURIComponent(id)}`),
   setTrade: (gameId: string, body: TradeRoute) => request<GalaxyMap>('PUT', `/games/${encodeURIComponent(gameId)}/trade`, body),

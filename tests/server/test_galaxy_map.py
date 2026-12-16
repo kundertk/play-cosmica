@@ -247,3 +247,46 @@ def test_live_trade_requires_membership_and_owned_source(server):
     assert admin.put(path, json=body).status_code == 404
     assert player.put(path, json=body).status_code == 404
     assert player.get(map_path).json() == galaxy
+
+
+def test_demo_market_order_reservation_retry_and_refund(server):
+    from cosmica_server import galaxies
+
+    first, second = server.browser(), server.browser()
+    first.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    system.AL = 100
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    body = {'request_id': 'market-test', 'system_id': system.id, 'action': 'sell',
+            'resource': 'AL', 'amount': 10, 'price': 3}
+    baseline = first.get(API + '/demo/map').json()
+    before = next(row for row in baseline['systems'] if row['id'] == system.id)['resources']['alloy']
+    assert first.post(API + '/demo/market/orders', json={**body, 'amount': -1}).status_code == 422
+    result = first.post(API + '/demo/market/orders', json=body)
+    assert result.status_code == 200, result.text
+    assert len(result.json()['orders']) == 1
+    assert second.post(API + '/demo/market/orders', json=body).json() == result.json()
+    assert first.post(API + '/demo/market/orders', json={**body, 'amount': 11}).status_code == 409
+    order_id = result.json()['orders'][0]['id']
+    assert next(row for row in first.get(API + '/demo/map').json()['systems'] if row['id'] == system.id)['resources']['alloy'] == before - 10
+    assert second.delete(API + '/demo/market/orders/' + order_id).json()['orders'] == []
+    assert second.delete(API + '/demo/market/orders/' + order_id).status_code == 200
+    assert next(row for row in first.get(API + '/demo/map').json()['systems'] if row['id'] == system.id)['resources']['alloy'] == before
+    assert first.post(API + '/demo/market/orders', json=body).json()['orders'] == []
+
+
+def test_live_market_rejects_other_empires_and_guests(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    state = player.get(API + '/games/%s/map' % game['id']).json()
+    foreign = next(system for system in state['systems'] if system['owner_id'] != state['empire_id'])
+    path = API + '/games/%s/market' % game['id']
+    body = {'request_id': 'foreign', 'system_id': foreign['id'], 'action': 'sell',
+            'resource': 'AL', 'amount': 1, 'price': 1}
+    assert server.browser().get(path).status_code == 401
+    assert admin.get(path).status_code == 404
+    assert player.post(path + '/orders', json=body).status_code == 404
+    assert player.get(path).status_code == 200
