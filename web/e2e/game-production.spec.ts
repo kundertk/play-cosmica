@@ -8,12 +8,18 @@ test('queue and cancel regiment production', async ({ page }) => {
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [] }));
   let orders: object[] = [];
   await page.route('**/api/v1/demo/production**', (route) => {
+    if (route.request().url().endsWith('/preview')) return route.fulfill({ json: { credits: 30, alloy: 40, energy_crystals: 5, intelligent_arrays: 2, shipyard_used: 0, shipyard_available: 0, military_used: 200, military_available: 500 } });
     if (route.request().method() === 'POST') orders = [{ id: '1', system_id: '1', operation: 'Add Regiment', value: '2-1' }];
     if (route.request().method() === 'DELETE') orders = [];
     return route.fulfill({ json: { ship_designs: [], regiments: [{ id: '1', name: 'Infantry', researched: true }], orders } });
   });
   await page.goto('/game-demo/production');
   await page.getByLabel('Operation').selectOption('Add Regiment');
+  await page.getByLabel('Quantity').fill('2');
+  await page.getByRole('button', { name: 'Preview cost' }).click();
+  await expect(page.getByLabel('Production cost preview')).toContainText('Military capacity 200 of 500 available');
+  await page.getByLabel('Quantity').fill('3');
+  await expect(page.getByLabel('Production cost preview')).toHaveCount(0);
   await page.getByLabel('Quantity').fill('2');
   await page.getByRole('button', { name: 'Queue order' }).click();
   await expect(page.getByText('Haven · Add Regiment · 2-1')).toBeVisible();

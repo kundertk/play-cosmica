@@ -316,6 +316,39 @@ class GameService:
             return self._production_view(galaxy, '1')
 
     @staticmethod
+    def _production_preview(original, empire_id, body):
+        galaxy = pickle.loads(pickle.dumps(original))
+        system = galaxy.systems.get(body['system_id'])
+        if system is None or system.myEmpireID != empire_id:
+            raise not_found('System is not available to your empire.')
+        empire = galaxy.empires[empire_id]
+        before = (empire.CR, system.AL, system.EC, system.IA, system.usedSYC, system.usedMIC)
+        # A preview is a fresh hypothetical order, even if the caller is retrying a submission.
+        body = {**body, 'request_id': '__preview__'}
+        if hasattr(galaxy, 'web_production_requests'):
+            galaxy.web_production_requests.pop('%s:__preview__' % empire_id, None)
+        GameService._change_production(galaxy, empire_id, body, None)
+        after = (empire.CR, system.AL, system.EC, system.IA, system.usedSYC, system.usedMIC)
+        return {'credits': before[0] - after[0], 'alloy': before[1] - after[1],
+                'energy_crystals': before[2] - after[2], 'intelligent_arrays': before[3] - after[3],
+                'shipyard_used': after[4] - before[4], 'shipyard_available': system.availSYC - before[4],
+                'military_used': after[5] - before[5], 'military_available': system.availMIC - before[5]}
+
+    def production_preview(self, account, game_id, body):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            return self._production_preview(self._galaxy(game), member.empire_id, body)
+
+    def demo_production_preview(self, body):
+        with self.lock:
+            return self._production_preview(self._demo_galaxy(), '1', body)
+
+    @staticmethod
     def _command_view(galaxy, empire_id):
         captains = [{'id': captain.id, 'name': captain.name, 'rank': captain.rank,
                      'experience': captain.experience, 'ship_id': captain.myShipID}

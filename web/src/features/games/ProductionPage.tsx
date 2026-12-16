@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import type { ProductionOrder } from '@/api/client';
+import type { ProductionOrder, ProductionPreview } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
@@ -23,6 +23,7 @@ export function ProductionPage({ demo = false }: { demo?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
+  const [preview, setPreview] = useState<{ signature: string; result: ProductionPreview } | null>(null);
   const pendingRequest = useRef<{ signature: string; id: string } | null>(null);
   const systems = galaxy.data?.systems.filter((system) => system.owner_id === galaxy.data?.empire_id) ?? [];
   const selectedSystem = systemId || systems[0]?.id || '';
@@ -33,6 +34,9 @@ export function ProductionPage({ demo = false }: { demo?: boolean }) {
   const choices = operation === 'Add Ship' ? designs : operation === 'Add Regiment' ? regiments : availableUnits;
   const choice = choices.some((item) => item.id === selectedId) ? selectedId : choices[0]?.id ?? '';
   const upgradeDesign = designs.some((item) => item.id === designId) ? designId : designs[0]?.id ?? '';
+  const value = operation.startsWith('Add ') ? `${amount}-${choice}` : operation === 'Upgrade Starship' ? `${choice}-${upgradeDesign}` : choice;
+  const values = { system_id: selectedSystem, operation, value };
+  const signature = JSON.stringify(values);
 
   useEffect(() => {
     if (!demo) return onEvent((event) => { if (event.game_id === id) { void production.reload(); void units.reload(); } });
@@ -42,16 +46,22 @@ export function ProductionPage({ demo = false }: { demo?: boolean }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setProblem(''); setNotice('');
-    const value = operation.startsWith('Add ') ? `${amount}-${choice}` : operation === 'Upgrade Starship' ? `${choice}-${upgradeDesign}` : choice;
-    const values = { system_id: selectedSystem, operation, value };
-    const signature = JSON.stringify(values);
     if (pendingRequest.current?.signature !== signature) pendingRequest.current = { signature, id: Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('') };
     try {
       const body = { ...values, request_id: pendingRequest.current.id };
       if (demo) await api.demoProductionOrder(body); else await api.productionOrder(id, body);
       pendingRequest.current = null;
+      setPreview(null);
       await Promise.all([production.reload(), units.reload(), galaxy.reload()]);
       setNotice('Production order queued.');
+    } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  }
+  async function previewOrder() {
+    setBusy(true); setProblem(''); setNotice(''); setPreview(null);
+    try {
+      const body = { ...values, request_id: 'preview' };
+      const result = demo ? await api.demoProductionPreview(body) : await api.productionPreview(id, body);
+      setPreview({ signature, result });
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
   async function cancel(orderId: string) {
@@ -72,7 +82,8 @@ export function ProductionPage({ demo = false }: { demo?: boolean }) {
         <Field label={operation === 'Add Ship' ? 'Ship design' : operation === 'Add Regiment' ? 'Regiment type' : 'Unit'} htmlFor="production-choice"><NativeSelect id="production-choice" value={choice} onChange={(event) => setSelectedId(event.target.value)}>{choices.length === 0 && <option value="">No available choices</option>}{choices.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</NativeSelect></Field>
         {operation.startsWith('Add ') && <Field label="Quantity" htmlFor="production-amount"><Input id="production-amount" type="number" min="1" max="10000" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>}
         {operation === 'Upgrade Starship' && <Field label="Upgrade design" htmlFor="production-design"><NativeSelect id="production-design" value={upgradeDesign} onChange={(event) => setDesignId(event.target.value)}>{designs.map((design) => <option key={design.id} value={design.id}>{design.name}</option>)}</NativeSelect></Field>}
-        <Button type="submit" disabled={busy || !selectedSystem || !choice || (operation === 'Upgrade Starship' && !upgradeDesign)}>Queue order</Button>
+        <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={busy || !selectedSystem || !choice || (operation === 'Upgrade Starship' && !upgradeDesign)} onClick={() => void previewOrder()}>Preview cost</Button><Button type="submit" disabled={busy || !selectedSystem || !choice || (operation === 'Upgrade Starship' && !upgradeDesign)}>Queue order</Button></div>
+        {preview?.signature === signature && <section aria-label="Production cost preview" className="space-y-1 rounded border border-border p-3 text-sm"><h3 className="font-semibold">Estimated cost and capacity</h3><p>Credits {preview.result.credits} · Alloy {preview.result.alloy} · Energy Crystals {preview.result.energy_crystals} · Intelligent Arrays {preview.result.intelligent_arrays}</p><p>Shipyard capacity {preview.result.shipyard_used} of {preview.result.shipyard_available} available · Military capacity {preview.result.military_used} of {preview.result.military_available} available</p><p className="text-muted-foreground">Availability may change before the order is queued.</p></section>}
       </form>
     </section><section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-semibold">Production orders</h2>
       {production.data.orders.length === 0 && <p className="text-sm text-muted-foreground">No production orders.</p>}

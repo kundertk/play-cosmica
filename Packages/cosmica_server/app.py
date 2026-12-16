@@ -195,6 +195,10 @@ def create_app(settings=None, factory=None):
     def demo_production_order(body: S.ProductionOrderIn):
         return games.demo_production(body=body.model_dump())
 
+    @demo.post('/production/preview', response_model=S.ProductionPreviewOut)
+    def demo_production_preview(body: S.ProductionOrderIn):
+        return games.demo_production_preview(body.model_dump())
+
     @demo.delete('/production/orders/{order_id}', response_model=S.ProductionOut)
     def demo_cancel_production(order_id: str):
         return games.demo_production(cancel_id=order_id)
@@ -311,6 +315,10 @@ def create_app(settings=None, factory=None):
     @gr.post('/{game_id}/production/orders', response_model=S.ProductionOut)
     def production_order(game_id: str, body: S.ProductionOrderIn, account=Depends(current_account)):
         return games.production(account, game_id, body=body.model_dump())
+
+    @gr.post('/{game_id}/production/preview', response_model=S.ProductionPreviewOut)
+    def production_preview(game_id: str, body: S.ProductionOrderIn, account=Depends(current_account)):
+        return games.production_preview(account, game_id, body.model_dump())
 
     @gr.delete('/{game_id}/production/orders/{order_id}', response_model=S.ProductionOut)
     def cancel_production(game_id: str, order_id: str, account=Depends(current_account)):

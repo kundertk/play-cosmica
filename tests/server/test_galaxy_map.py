@@ -399,8 +399,18 @@ def test_demo_regiment_production_reserves_cancels_and_completes(server):
     galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
     before = visitor.get(API + '/demo/map').json()
     body = {'request_id': 'regiment-order', 'system_id': system.id, 'operation': 'Add Regiment', 'value': '1-1'}
+    preview = visitor.post(API + '/demo/production/preview', json=body)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()['military_used'] == 100
+    assert preview.json()['military_available'] == 1000
+    assert visitor.get(API + '/demo/map').json() == before
+    assert visitor.get(API + '/demo/production').json()['orders'] == []
     result = visitor.post(API + '/demo/production/orders', json=body)
     assert result.status_code == 200, result.text
+    after = visitor.get(API + '/demo/map').json()
+    before_system = next(row for row in before['systems'] if row['id'] == system.id)
+    after_system = next(row for row in after['systems'] if row['id'] == system.id)
+    assert before_system['resources']['alloy'] - after_system['resources']['alloy'] == preview.json()['alloy']
     assert len(result.json()['orders']) == 1
     assert visitor.post(API + '/demo/production/orders', json=body).json() == result.json()
     assert visitor.post(API + '/demo/production/orders', json={**body, 'value': '2-1'}).status_code == 409

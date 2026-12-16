@@ -172,6 +172,17 @@ class ProductionOrderIn(Body):
     value: str = Field(min_length=1, max_length=100)
 
 
+class ProductionPreviewOut(BaseModel):
+    credits: float
+    alloy: float
+    energy_crystals: float
+    intelligent_arrays: float
+    shipyard_used: float
+    shipyard_available: float
+    military_used: float
+    military_available: float
+
+
 class CaptainOut(BaseModel):
     id: str
     name: str
