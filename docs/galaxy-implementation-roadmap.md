@@ -73,6 +73,8 @@ Progress: real trade routes are exposed on the galaxy map and can be created and
 
 ### 5. Battles, messages and game completion
 
+Empire overview progress: the shared demo and running authenticated games have an empire overview linked from the galaxy map. It combines existing membership-scoped map, unit, research and diplomacy data to show credits, owned systems and their resources and production, forces, research, trade routes and live-game turn readiness. Desktop and phone checks cover the overview with mocked API responses. Surrender and final results remain outstanding.
+
 Progress: authenticated players and shared-demo visitors can read their empire's existing in-game round reports. The reports screen supports selecting reports on desktop and phone. The server uses the empire mailbox, validates membership for live games and excludes other empires' mail. Server checks cover privacy and reports produced by a demo round. Players can now send in-game messages to another living empire from the reports screen. The server records sent and received copies transactionally, checks membership and recipient, and prevents duplicate messages on retry. Server tests cover privacy and retries, and desktop/phone UI checks use a mocked API. Battle replays and end-game flows remain to be implemented.
 
 - [ ] Record galaxy battles during round processing and store their requests, rules and recordings. Provide player-authorized battle history, outcomes and playback through the existing viewer. Preserve replay access after subsequent rounds.
