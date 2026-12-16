@@ -4,6 +4,7 @@ One lock (`self.lock`) covers every change to a game. Anything slow (generating 
 battles) runs in a worker thread: the HTTP handlers are plain functions that FastAPI runs in its thread pool, the
 round check runs in `asyncio.to_thread`, and a galaxy is generated in its own thread.
 """
+import ast
 import json
 import logging
 import os
@@ -166,6 +167,35 @@ class GameService:
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
             })
         return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems}
+
+    @staticmethod
+    def _mail_view(galaxy, empire_id):
+        messages = []
+        for mail in galaxy.empires[empire_id].mailBox.values():
+            try:
+                body = ast.literal_eval(mail.body)
+            except (ValueError, SyntaxError):
+                body = [mail.body]
+            if not isinstance(body, list):
+                body = [str(body)]
+            messages.append({'id': mail.id, 'round': mail.round, 'sender_id': mail.fromEmpire,
+                             'message_type': mail.messageType, 'subject': mail.subject,
+                             'body': [str(line) for line in body]})
+        return sorted(messages, key=lambda message: (message['round'], int(message['id'])), reverse=True)
+
+    def mail(self, account, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state not in ('running', 'finished') or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not available.')
+            return self._mail_view(self._galaxy(game), member.empire_id)
+
+    def demo_mail(self):
+        with self.lock:
+            return self._mail_view(self._demo_galaxy(), '1')
 
     @staticmethod
     def _research_view(galaxy, empire_id):

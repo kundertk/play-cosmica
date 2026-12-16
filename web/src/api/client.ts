@@ -6,6 +6,7 @@ export type Game = Schemas['GameOut'];
 export type GalaxyMap = Schemas['GalaxyMapOut'];
 export type CityAllocation = Schemas['CityAllocationIn'];
 export type Research = Schemas['ResearchOut'];
+export type GalaxyMessage = Schemas['GalaxyMessageOut'];
 export type Account = Schemas['AccountOut'];
 export type AdminAccount = Schemas['AdminAccountOut'];
 export type AuthConfig = Schemas['AuthConfig'];
@@ -73,6 +74,8 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoMail: () => get<GalaxyMessage[]>('/demo/mail'),
+  galaxyMail: (gameId: string) => get<GalaxyMessage[]>(`/games/${encodeURIComponent(gameId)}/mail`),
   demoResearch: () => get<Research>('/demo/research'),
   demoSetResearch: (id: string, points: number) => request<Research>('PUT', `/demo/research/${encodeURIComponent(id)}`, { points }),
   research: (gameId: string) => get<Research>(`/games/${encodeURIComponent(gameId)}/research`),

@@ -105,5 +105,5 @@ export function GalaxyPage() {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => api.galaxyMap(id), [id]);
   useEffect(() => onEvent((event) => { if (event.game_id === id) void reload(); }), [onEvent, id, reload]);
-  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
+  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
 }

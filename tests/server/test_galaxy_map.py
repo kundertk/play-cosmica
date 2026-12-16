@@ -108,3 +108,24 @@ def test_demo_research_sets_total_and_preserves_research_points(server):
     assert two.put(url, json={'points': 0}).json()['available_points'] == initial['available_points']
     assert one.put(url, json={'points': technology.requiredPoints + 1}).status_code == 400
     assert one.put(API + '/demo/research/missing', json={'points': 1}).status_code == 404
+
+
+def test_round_reports_are_shared_in_demo_and_private_in_games(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    path = API + '/games/%s/mail' % game['id']
+    assert server.browser().get(path).status_code == 401
+    assert admin.get(path).status_code == 404
+    actual = player.get(path)
+    assert actual.status_code == 200
+    galaxy = server.games._galaxies[game['id']]
+    assert len(actual.json()) == len(galaxy.empires['1'].mailBox)
+    first = server.browser()
+    before = first.get(API + '/demo/mail').json()
+    assert first.post(API + '/demo/end-round').status_code == 200
+    after = server.browser().get(API + '/demo/mail')
+    assert after.status_code == 200, after.text
+    assert len(after.json()) > len(before)
+    assert all(isinstance(message['body'], list) for message in after.json())

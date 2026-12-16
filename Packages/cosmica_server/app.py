@@ -187,6 +187,10 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/mail', response_model=list[S.GalaxyMessageOut], summary='Shared demo reports')
+    def demo_mail():
+        return games.demo_mail()
+
     @demo.get('/research', response_model=S.ResearchOut)
     def demo_research():
         return games.demo_research()
@@ -223,6 +227,10 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/mail', response_model=list[S.GalaxyMessageOut], summary='Your in-game reports')
+    def galaxy_mail(game_id: str, account=Depends(current_account)):
+        return games.mail(account, game_id)
 
     @gr.get('/{game_id}/research', response_model=S.ResearchOut)
     def research(game_id: str, account=Depends(current_account)):

@@ -145,6 +145,15 @@ class CityAllocationIn(Body):
     intelligent_arrays: int = Field(ge=0)
 
 
+class GalaxyMessageOut(BaseModel):
+    id: str
+    round: int
+    sender_id: str
+    message_type: str
+    subject: str
+    body: list[str]
+
+
 class ResearchTechnologyOut(BaseModel):
     id: str
     completed: bool
