@@ -145,6 +145,20 @@ class CityAllocationIn(Body):
     intelligent_arrays: int = Field(ge=0)
 
 
+class GalaxyUnitOut(BaseModel):
+    id: str
+    name: str
+    kind: Literal['ship', 'regiment']
+    from_system: str
+    to_system: str
+
+
+class UnitMovementIn(Body):
+    kind: Literal['ship', 'regiment']
+    unit_ids: list[str] = Field(min_length=1, max_length=1000)
+    destination: str | None = Field(default=None, max_length=40, description='Omit to cancel movement.')
+
+
 class GalaxyMessageOut(BaseModel):
     id: str
     round: int

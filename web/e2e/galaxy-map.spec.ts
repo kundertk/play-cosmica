@@ -10,6 +10,11 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
     ],
   } }));
   await page.route('**/api/v1/games/demo/systems/1/city-allocation', (route) => route.fulfill({ status: 400, json: { error: { code: 'invalid_allocation', message: 'Production order rejected' } } }));
+  let destination = '1';
+  await page.route('**/api/v1/games/demo/units**', (route) => {
+    if (route.request().method() === 'PUT') destination = route.request().postDataJSON().destination ?? '1';
+    return route.fulfill({ json: [{ id: 'ship1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: destination }] });
+  });
   await page.goto('/games/demo/galaxy');
   await expect(page.getByRole('heading', { name: 'Galaxy map' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Galaxy minimap' })).toBeVisible();
@@ -45,6 +50,14 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await page.getByRole('button', { name: 'View planet' }).click();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('20');
+  const movement = page.getByRole('region', { name: 'Unit movement' });
+  await movement.getByLabel('Resolute').check();
+  await movement.getByLabel('Destination').selectOption('2');
+  await movement.getByRole('button', { name: 'Move selected' }).click();
+  await expect(movement).toContainText('moving to Farpoint');
+  await movement.getByLabel(/Resolute/).check();
+  await movement.getByRole('button', { name: 'Cancel movement' }).click();
+  await expect(movement).not.toContainText('moving to Farpoint');
   const production = page.getByRole('region', { name: 'City production' });
   await production.getByLabel('Alloy', { exact: true }).fill('0');
   await production.getByLabel('Energy Crystals', { exact: true }).fill('10');

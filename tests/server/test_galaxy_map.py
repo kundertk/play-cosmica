@@ -129,3 +129,41 @@ def test_round_reports_are_shared_in_demo_and_private_in_games(server):
     assert after.status_code == 200, after.text
     assert len(after.json()) > len(before)
     assert all(isinstance(message['body'], list) for message in after.json())
+
+
+def test_demo_movement_is_shared_validated_and_cancelled(server):
+    first, second = server.browser(), server.browser()
+    assert first.get(API + '/demo/units').status_code == 200
+    galaxy = server.games._demo_galaxy()
+    source = next(system for system in galaxy.systems.values() if system.myEmpireID == '1'
+                  and any(galaxy.systems[id].myEmpireID == '1' for id in system.connectedSystems))
+    regiment = galaxy.setNewRegiment('1', source.id, '1')
+    regiment.setAvailSystems()
+    from cosmica_server import galaxies
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    initial = first.get(API + '/demo/units')
+    own_units = initial.json()
+    assert own_units
+    assert all((galaxy.ships if unit['kind'] == 'ship' else galaxy.regiments)[unit['id']].empireID == '1' for unit in own_units)
+    chosen = None
+    for unit in own_units:
+        obj = (galaxy.ships if unit['kind'] == 'ship' else galaxy.regiments)[unit['id']]
+        for destination in obj.availSystems:
+            if destination == obj.fromSystem:
+                continue
+            body = {'kind': unit['kind'], 'unit_ids': [unit['id']], 'destination': destination}
+            result = first.put(API + '/demo/units/movement', json=body)
+            if result.status_code == 200:
+                chosen = (unit, body)
+                break
+        if chosen:
+            break
+    assert chosen is not None
+    unit, body = chosen
+    assert first.put(API + '/demo/units/movement', json={**body, 'unit_ids': [unit['id'], unit['id']]}).status_code == 400
+    updated = second.get(API + '/demo/units').json()
+    assert next(row for row in updated if row['id'] == unit['id'] and row['kind'] == unit['kind'])['to_system'] == body['destination']
+    assert second.put(API + '/demo/units/movement', json=body).status_code == 200
+    assert second.put(API + '/demo/units/movement', json={**body, 'destination': None}).status_code == 200
+    assert second.put(API + '/demo/units/movement', json={**body, 'destination': None}).status_code == 200
+    assert first.get(API + '/demo/units').json() == initial.json()

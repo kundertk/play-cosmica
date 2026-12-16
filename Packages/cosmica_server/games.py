@@ -8,6 +8,7 @@ import ast
 import json
 import logging
 import os
+import pickle
 import shutil
 import threading
 from datetime import timedelta
@@ -167,6 +168,71 @@ class GameService:
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
             })
         return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems}
+
+    @staticmethod
+    def _units_view(galaxy, empire_id):
+        units = []
+        for kind, collection in (('ship', galaxy.ships), ('regiment', galaxy.regiments)):
+            units.extend({'id': unit.id, 'name': unit.name, 'kind': kind,
+                          'from_system': unit.fromSystem, 'to_system': unit.toSystem}
+                         for unit in collection.values() if unit.empireID == empire_id)
+        return units
+
+    @staticmethod
+    def _move_units(galaxy, empire_id, kind, unit_ids, destination):
+        if len(set(unit_ids)) != len(unit_ids):
+            raise bad_request('invalid_movement', 'Select each unit only once.')
+        collection = galaxy.ships if kind == 'ship' else galaxy.regiments
+        units = [collection.get(unit_id) for unit_id in unit_ids]
+        if any(unit is None or unit.empireID != empire_id for unit in units):
+            raise not_found('One or more units are unavailable.')
+        if destination is None:
+            unit_ids = [unit.id for unit in units if unit.fromSystem != unit.toSystem]
+            if not unit_ids:
+                return
+            result = (galaxy.cancelMoveShips(unit_ids, empire_id) if kind == 'ship'
+                      else galaxy.cancelMoveReg(unit_ids, empire_id))
+        else:
+            if destination not in galaxy.systems:
+                raise not_found('No such destination.')
+            if any(unit.fromSystem == destination for unit in units):
+                raise bad_request('invalid_movement', 'Choose a destination other than the starting system.')
+            if all(unit.toSystem == destination for unit in units):
+                return
+            if any(unit.fromSystem != unit.toSystem for unit in units):
+                raise bad_request('invalid_movement', 'Cancel the existing movement before changing its destination.')
+            result = (galaxy.moveShips(unit_ids, empire_id, destination) if kind == 'ship'
+                      else galaxy.moveReg(unit_ids, empire_id, destination))
+        if result != 1:
+            raise bad_request('invalid_movement', str(result))
+
+    def units(self, account, game_id, movement=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            galaxy = self._galaxy(game)
+            if movement is None:
+                return self._units_view(galaxy, member.empire_id)
+            if galaxy.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            candidate = pickle.loads(pickle.dumps(galaxy))
+            self._move_units(candidate, member.empire_id, movement['kind'], movement['unit_ids'], movement['destination'])
+            galaxies.save_galaxy(candidate, self._galaxy_path(game_id))
+            self._galaxies[game_id] = candidate
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._units_view(candidate, member.empire_id)
+
+    def demo_units(self, movement=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            if movement is not None:
+                self._move_units(galaxy, '1', movement['kind'], movement['unit_ids'], movement['destination'])
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._units_view(galaxy, '1')
 
     @staticmethod
     def _mail_view(galaxy, empire_id):
