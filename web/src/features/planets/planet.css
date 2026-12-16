@@ -30,11 +30,12 @@
   background-size: 2.5rem 2.5rem, 2.5rem 2.5rem, 7rem 6rem;
   background-position: center;
 }
-.planet-map-link { position: absolute; background: linear-gradient(to top right, transparent 49.6%, #809dc8 50%, transparent 50.4%); }
+.planet-map-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.planet-map-links line { stroke: #809dc8; stroke-width: 1px; }
 .planet-map-node {
   position: absolute;
   width: 9rem;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, calc(-.5 * clamp(1.8rem, 4vw, 2.5rem)));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -69,7 +70,7 @@
 .planet-map-symbol[data-pending=true] { background: #86efac; }
 .planet-map-globe {
   display: block;
-  width: clamp(3.5rem, 9vw, 6rem);
+  width: clamp(1.8rem, 4vw, 2.5rem);
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1px solid #b9d6ec70;
@@ -236,7 +237,11 @@
 }
 .planet-map-viewport:active { cursor: grabbing; }
 .planet-map-viewport:focus-visible { outline: 2px solid #8ecbff; outline-offset: -3px; border-radius: inherit; }
-.planet-map-world-space { position: relative; width: 160%; height: 150%; }
+.planet-map-world-size { position: relative; }
+.planet-map-world-space { position: absolute; left: 0; top: 0; transform-origin: top left; }
+.planet-map-zoom { position: absolute; z-index: 3; right: .75rem; bottom: calc(clamp(5rem, 22vw, 9.25rem) / 1.55 + 1rem); display: flex; align-items: center; gap: .25rem; padding: .25rem; border: 1px solid #526f97; border-radius: .5rem; background: #0b1425; font-size: .75rem; }
+.planet-map-zoom button { min-width: 2rem; min-height: 2.5rem; }
+.planet-map-zoom span { min-width: 2.8rem; text-align: center; }
 .planet-minimap {
   position: absolute;
   right: .75rem;
@@ -290,3 +295,16 @@
 .planet-map-actions [role=status]:empty { display: none; }
 .planet-map-actions [role=status] { margin-top: .5rem; color: #a7e8b4; }
 .planet-map-node[aria-pressed=true] .planet-map-globe { outline: 2px solid #a7e8b4; outline-offset: 4px; }
+.connected-systems { display: grid; gap: .55rem; padding: .8rem 1rem; border-bottom: 1px solid #293a57; font-size: .8rem; }
+.connected-systems h3 { color: #edf4ff; font-weight: 650; }
+.connected-systems-map { position: relative; height: 10rem; border: 1px solid #405675; border-radius: .5rem; background: radial-gradient(ellipse at center, #203654, #0b1425); }
+.connected-systems-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.connected-systems-map line { stroke: #809dc8; stroke-width: 1px; }
+.connected-system { position: absolute; transform: translate(-50%, -50%); width: 3rem; height: 3rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #d9e9ff; font-size: .65rem; }
+.connected-system:not(:disabled):hover { background: #6388b63a; }
+.connected-system-dot { width: .8rem; height: .8rem; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #eef8ff, #6c9ecb 50%, #233550); box-shadow: 0 0 .5rem #8cb4ec99; }
+.connected-system[aria-current] .connected-system-dot { background: radial-gradient(circle at 30% 25%, #ecfff0, #75c68b 50%, #254732); }
+.connected-system-name { position: absolute; top: calc(50% + .55rem); white-space: nowrap; text-shadow: 0 1px 4px #000; }
+
+.planet-map-view-button { position: absolute; z-index: 2; transform: translate(calc(-100% - 1.75rem), -50%); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid #7b9aba; border-radius: 50%; background: #101e32; color: #edf6ff; box-shadow: 0 2px 8px #0008; }
+.planet-map-view-button:is(:hover, :focus-visible) { background: #304d6f; outline: 2px solid #c0e2ff; outline-offset: 2px; }

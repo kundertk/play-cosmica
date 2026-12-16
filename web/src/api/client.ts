@@ -3,6 +3,7 @@ import type { components } from './schema';
 
 export type Schemas = components['schemas'];
 export type Game = Schemas['GameOut'];
+export type GalaxyMap = Schemas['GalaxyMapOut'];
 export type Account = Schemas['AccountOut'];
 export type AdminAccount = Schemas['AdminAccountOut'];
 export type AuthConfig = Schemas['AuthConfig'];
@@ -70,8 +71,12 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     post<Account>('/auth/password', { current_password, new_password }),
 
+  demoMap: () => get<GalaxyMap>('/demo/map'),
+  demoEndRound: () => post<GalaxyMap>('/demo/end-round'),
+  demoReset: () => post<GalaxyMap>('/demo/reset'),
   games: () => get<Game[]>('/games'),
   game: (id: string) => get<Game>(`/games/${id}`),
+  galaxyMap: (id: string) => get<GalaxyMap>(`/games/${encodeURIComponent(id)}/map`),
   join: (id: string) => post<Game>(`/games/${id}/join`),
   leave: (id: string) => post<Game>(`/games/${id}/leave`),
   ready: (id: string, ready: boolean) => post<Game>(`/games/${id}/ready`, { ready }),

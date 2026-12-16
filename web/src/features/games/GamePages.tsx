@@ -145,6 +145,7 @@ export function GamePage() {
       <div className="flex flex-wrap gap-2">
         {game.state === 'open' && !game.joined && <Button disabled={busy} onClick={() => void act(() => api.join(game.id))}>Join</Button>}
         {game.state === 'open' && game.joined && <Button variant="outline" disabled={busy} onClick={() => void act(() => api.leave(game.id))}>Leave</Button>}
+        {game.kind === 'galaxy' && game.state === 'running' && me && <Link to={`/games/${game.id}/galaxy`} className="self-center text-sm underline">Open galaxy</Link>}
         {game.kind === 'galaxy' && game.state === 'running' && me && (
           <Button disabled={busy} onClick={() => void act(() => api.ready(game.id, !me.ready))}>
             {me.ready ? 'Take back my turn' : 'End my turn'}

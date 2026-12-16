@@ -111,6 +111,8 @@ simulation runs in the browser and opens the regular battle viewer. Choose a pil
 
 ## Planet demo
 
+Open **Game demo** in the navigation for a shared galaxy. The server creates it on first use, and all visitors can inspect it, end a turn, or reset it to its initial state. The demo is shared across visitors and persists in the server data directory. The first version exposes a read-only map; player orders and planet management are still being connected.
+
 The **Mockups** menu also includes sample screens for galaxy-game orders and management. Their shared demo queue lasts for the current visit.
 
 Open **Mockups** in the top navigation and select **Galaxy and planet** to explore three connected demo planets. Select a planet to see its generated horizon,

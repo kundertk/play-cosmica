@@ -180,6 +180,23 @@ def create_app(settings=None, factory=None):
 
     app.include_router(auth)
 
+    # ---- shared demo galaxy -----------------------------------------------------------------------------------
+    demo = APIRouter(prefix=API + '/demo', tags=['demo'], responses=ERRORS)
+
+    @demo.get('/map', response_model=S.GalaxyMapOut, summary='Shared demo galaxy')
+    def demo_map():
+        return games.demo_map()
+
+    @demo.post('/end-round', response_model=S.GalaxyMapOut, summary='Advance the shared demo galaxy')
+    def demo_end_round():
+        return games.demo_end_round()
+
+    @demo.post('/reset', response_model=S.GalaxyMapOut, summary='Reset the shared demo galaxy for all visitors')
+    def demo_reset():
+        return games.demo_reset()
+
+    app.include_router(demo)
+
     # ---- games ----------------------------------------------------------------------------------------------
     gr = APIRouter(prefix=API + '/games', tags=['games'], responses=ERRORS)
 
@@ -190,6 +207,10 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}', response_model=S.GameOut)
     def get_game(game_id: str, account=Depends(current_account)):
         return games.get_game(game_id, account)
+
+    @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
+    def galaxy_map(game_id: str, account=Depends(current_account)):
+        return games.galaxy_map(account, game_id)
 
     @gr.post('/{game_id}/join', response_model=S.GameOut)
     def join(game_id: str, account=Depends(current_account)):

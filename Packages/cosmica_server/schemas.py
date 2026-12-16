@@ -119,6 +119,31 @@ class GameCreateIn(Body):
     settings: dict = Field(default_factory=dict, description='Arena options: budget, captain ranks, number of rounds.')
 
 
+class GalaxyResourcesOut(BaseModel):
+    alloy: float
+    energy_crystals: float
+    intelligent_arrays: float
+
+
+class GalaxySystemOut(BaseModel):
+    id: str
+    name: str
+    x: float
+    y: float
+    owner_id: str
+    cities: int
+    connections: list[str]
+    resources: GalaxyResourcesOut | None
+    production: GalaxyResourcesOut | None
+    industry: dict[str, int] | None
+
+
+class GalaxyMapOut(BaseModel):
+    empire_id: str
+    round: int
+    systems: list[GalaxySystemOut]
+
+
 class MapOut(BaseModel):
     file: str
     name: str

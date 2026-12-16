@@ -134,6 +134,74 @@ class GameService:
                 raise not_found('No such game.')
             return self.view(game, account)
 
+    def galaxy_map(self, account, game_id):
+        """Return a map using the existing per-empire visibility rules."""
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running':
+                raise conflict('not_running', 'The galaxy game is not running.')
+            if member.empire_id is None:
+                raise not_found('You are not in this game.')
+            galaxy = self._galaxy(game)
+            return self._map_view(galaxy, member.empire_id)
+
+    @staticmethod
+    def _map_view(galaxy, empire_id):
+        systems = []
+        for data in galaxy.getAllSystemInfo(empire_id).values():
+            def resources(prefix):
+                return {'alloy': data[prefix + 'AL'], 'energy_crystals': data[prefix + 'EC'],
+                        'intelligent_arrays': data[prefix + 'IA']}
+
+            systems.append({
+                'id': data['id'], 'name': data['name'], 'x': data['x'], 'y': data['y'],
+                'owner_id': data['myEmpireID'], 'cities': data['cities'],
+                'connections': data['connectedSystems'],
+                'resources': resources('') if 'AL' in data else None,
+                'production': resources('prod') if 'prodAL' in data else None,
+                'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
+            })
+        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems}
+
+    def _demo_galaxy(self):
+        """Load or create the shared sandbox while holding the game lock."""
+        directory = Path(self.settings.data_dir) / 'demo-galaxy'
+        initial = directory / 'initial.pickle'
+        current = directory / 'galaxy.pickle'
+        if not initial.exists():
+            with self._gen_lock:
+                galaxy = self.factory('2player-quickstart.map', 'COSMICA-DEMO', 1)
+            galaxy.name = 'COSMICA-DEMO'
+            galaxies.configure_empires(galaxy, {'1': 'demo'})
+            galaxies.save_galaxy(galaxy, initial)
+        if not current.exists():
+            galaxies.save_galaxy(galaxies.load_galaxy(initial), current)
+        return galaxies.load_galaxy(current)
+
+    def demo_map(self):
+        with self.lock:
+            return self._map_view(self._demo_galaxy(), '1')
+
+    def demo_reset(self):
+        with self.lock:
+            self._demo_galaxy()
+            directory = Path(self.settings.data_dir) / 'demo-galaxy'
+            galaxy = galaxies.load_galaxy(directory / 'initial.pickle')
+            galaxies.save_galaxy(galaxy, directory / 'galaxy.pickle')
+            return self._map_view(galaxy, '1')
+
+    def demo_end_round(self):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            result = galaxy.endRound()
+            if result != 1:
+                raise conflict('round_failed', 'The demo round could not be completed: %s' % result)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._map_view(galaxy, '1')
+
     def list_games(self, account, all_games=False):
         with self.db() as s:
             games = s.scalars(select(Game).order_by(Game.created_at.desc()).options(

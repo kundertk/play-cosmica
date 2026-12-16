@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+test('open a live galaxy map and inspect visible systems', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', email: 'pilot@example.com', is_admin: false, created_at: '2026-01-01T00:00:00Z' } }));
+  await page.route('**/api/v1/games/demo/map', (route) => route.fulfill({ json: {
+    empire_id: '1', round: 4, systems: [
+      { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: { alloy: 20, energy_crystals: 5, intelligent_arrays: 3 }, production: { alloy: 2, energy_crystals: 1, intelligent_arrays: 0 }, industry: {} },
+      { id: '2', name: 'Farpoint', x: 2, y: 2, owner_id: '2', cities: 5, connections: ['1'], resources: null, production: null, industry: null },
+    ],
+  } }));
+  await page.goto('/games/demo/galaxy');
+  await expect(page.getByRole('heading', { name: 'Galaxy map' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Galaxy minimap' })).toBeVisible();
+  const zoom = page.getByRole('group', { name: 'Galaxy zoom' });
+  const viewport = page.getByRole('region', { name: 'Pannable galaxy map' });
+  const alignment = await viewport.evaluate((view) => {
+    const line = view.querySelector('svg line')!;
+    const svg = line.ownerSVGElement!;
+    const canvas = svg.getBoundingClientRect();
+    const globes = [...view.querySelectorAll('.planet-map-globe')].map((globe) => globe.getBoundingClientRect());
+    return [
+      Math.abs(canvas.left + Number(line.getAttribute('x1')) / 100 * canvas.width - (globes[0]!.left + globes[0]!.width / 2)),
+      Math.abs(canvas.top + Number(line.getAttribute('y1')) / 100 * canvas.height - (globes[0]!.top + globes[0]!.height / 2)),
+      Math.abs(canvas.left + Number(line.getAttribute('x2')) / 100 * canvas.width - (globes[1]!.left + globes[1]!.width / 2)),
+      Math.abs(canvas.top + Number(line.getAttribute('y2')) / 100 * canvas.height - (globes[1]!.top + globes[1]!.height / 2)),
+    ];
+  });
+  expect(Math.max(...alignment)).toBeLessThan(2);
+  const homePosition = await viewport.evaluate((view) => {
+    const globe = view.querySelector('.planet-map-globe')!.getBoundingClientRect();
+    const bounds = view.getBoundingClientRect();
+    return Math.abs(globe.left + globe.width / 2 - (bounds.left + bounds.width / 2));
+  });
+  expect(homePosition).toBeLessThan(3);
+  const initialWidth = await viewport.evaluate((view) => view.scrollWidth);
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(zoom).toContainText('120%');
+  await expect.poll(() => viewport.evaluate((view) => view.scrollWidth)).toBeGreaterThan(initialWidth);
+  await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  await expect(zoom).toContainText('100%');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('Alloy 20');
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('20');
+  await expect(page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Haven, current planet' })).toBeDisabled();
+  await page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Warp to Farpoint' }).click();
+  await expect(page.getByRole('region', { name: 'Farpoint horizon' })).toBeVisible();
+  await expect(page.getByText('Detailed resources are unavailable.')).toBeVisible();
+  await page.getByRole('button', { name: 'Galaxy map', exact: true }).click();
+  const returnPosition = await page.getByRole('region', { name: 'Pannable galaxy map' }).evaluate((view) => {
+    const globe = view.querySelectorAll('.planet-map-globe')[1]!.getBoundingClientRect();
+    const bounds = view.getBoundingClientRect();
+    return Math.abs(globe.left + globe.width / 2 - (bounds.left + bounds.width / 2));
+  });
+  expect(returnPosition).toBeLessThan(3);
+  await page.getByRole('button', { name: /^Farpoint/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('Detailed resources are unavailable.');
+});

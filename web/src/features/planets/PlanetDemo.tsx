@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { ArrowDownLeft, ArrowLeft, ArrowRight, ArrowUpRight, Globe2, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Globe2, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CONNECTIONS, FLEET, INDUSTRIES, PLANETS, TRADE_ROUTES, industryIds } from './demoData';
 import type { Counts, Industry } from './demoData';
 import { PlanetScene } from './PlanetScene';
+import { ConnectedSystems } from './ConnectedSystems';
 import { GalaxyViewport, MapConnections } from './GalaxyViewport';
 
 import alloySymbol from '../../../../Packages/anw/gui/media/af.png';
@@ -146,13 +147,13 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, stockpile
             </button>
           );
         })}
+        {source !== null && tradeStep === null && <button type="button" className="planet-map-view-button" aria-label="View planet" title={`View ${PLANETS[source]!.name}`} style={{ left: `${PLANETS[source]!.map[0]}%`, top: `${PLANETS[source]!.map[1]}%` }} onClick={() => onSelect(source)}><Search aria-hidden="true" size={18} /></button>}
       </GalaxyViewport>
       {(source !== null || notice) && (
         <aside className="planet-map-actions" aria-label="Map actions">
           {source !== null && tradeStep === null && <>
             <strong>{PLANETS[source]!.name}</strong>
             <div className="planet-map-actions-buttons">
-              <Button size="sm" onClick={() => onSelect(source)}>View planet</Button>
               <Button size="sm" variant="outline" onClick={() => { setTradeStep('details'); setNotice(''); }}>Trade</Button>
               <Button size="sm" variant="ghost" onClick={() => { setSource(null); setNotice(''); }}>Close</Button>
             </div>
@@ -263,17 +264,6 @@ export function PlanetDemo() {
             <p className="planet-kicker">{planet.biome}</p>
             <h1>{planet.name}</h1>
           </div>
-          {neighbors.map((index) => {
-            const left = index < active;
-            const Arrow = left ? ArrowDownLeft : ArrowUpRight;
-            return (
-              <Button key={index} type="button" variant="secondary" size="sm"
-                className={`planet-neighbor ${left ? 'planet-neighbor-left' : 'planet-neighbor-right'}`}
-                onClick={() => visit(index)} aria-label={`Warp to ${PLANETS[index]!.name}`}>
-                {left && <Arrow aria-hidden="true" />}{PLANETS[index]!.name}{!left && <Arrow aria-hidden="true" />}
-              </Button>
-            );
-          })}
         </section>
         <aside ref={panel} className="planet-panel" aria-label="Planet management">
           <div className="planet-panel-heading">
@@ -322,6 +312,9 @@ export function PlanetDemo() {
             </section>
             </>
           )}
+          <ConnectedSystems current={{ id: planet.id, name: planet.name, x: planet.map[0], y: planet.map[1] }}
+            neighbors={neighbors.map((index) => ({ id: PLANETS[index]!.id, name: PLANETS[index]!.name, x: PLANETS[index]!.map[0], y: PLANETS[index]!.map[1] }))}
+            onSelect={(id) => visit(PLANETS.findIndex((candidate) => candidate.id === id))} />
           <section className="planet-panel-section" aria-label="Build industry">
             <label htmlFor="planet-demo-build">Build industry</label>
             <select id="planet-demo-build" value={choice} onChange={(event) => setChoice(event.target.value as Industry)}>

@@ -30,6 +30,9 @@ export function Layout({ wide = false, children }: { wide?: boolean; children?: 
               )}
             </>
           )}
+          <NavLink to="/game-demo" className={linkClass}>
+            Game demo
+          </NavLink>
           <NavLink to="/mockups" className={linkClass}>
             Mockups
           </NavLink>
