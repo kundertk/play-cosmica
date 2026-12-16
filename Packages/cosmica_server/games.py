@@ -153,6 +153,12 @@ class GameService:
     @staticmethod
     def _map_view(galaxy, empire_id):
         systems = []
+        empire = galaxy.empires[empire_id]
+        pending = {}
+        for order in empire.industryOrders.values():
+            if order.round == galaxy.currentRound and order.type == 'Add Industry' and hasattr(order, 'reserved_cost'):
+                amount, industry_id = order.value.split('-')
+                pending.setdefault(order.system, {})[industry_id] = int(amount)
         for data in galaxy.getAllSystemInfo(empire_id).values():
             def resources(prefix):
                 return {'alloy': data[prefix + 'AL'], 'energy_crystals': data[prefix + 'EC'],
@@ -166,8 +172,77 @@ class GameService:
                 'production': resources('prod') if 'prodAL' in data else None,
                 'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
+                'pending_industry': pending.get(data['id'], {}) if data['myEmpireID'] == empire_id else None,
             })
-        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems}
+        options = [{'id': industry.id, 'name': industry.name,
+                    'researched': bool(empire.techTree[industry.techReq].complete),
+                    'cost_credits': industry.costCR, 'cost_alloy': industry.costAL,
+                    'cost_energy_crystals': industry.costEC, 'cost_intelligent_arrays': industry.costIA,
+                    'cities': industry.cities} for industry in galaxy.industrydata.values()]
+        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems, 'industry_options': options}
+
+    @staticmethod
+    def _set_industry(galaxy, empire_id, system_id, industry_id, amount):
+        from anw.aw.order import IndustryOrder
+
+        system = galaxy.systems.get(system_id)
+        if system is None or system.myEmpireID != empire_id:
+            raise not_found('System is not available to your empire.')
+        industry = galaxy.industrydata.get(industry_id)
+        if industry is None:
+            raise not_found('No such industry.')
+        empire = galaxy.empires[empire_id]
+        previous = next((order for order in empire.industryOrders.values()
+                         if order.round == galaxy.currentRound and order.type == 'Add Industry'
+                         and order.system == system_id and order.value.split('-')[-1] == industry_id
+                         and hasattr(order, 'reserved_cost')), None)
+        if previous:
+            old_amount = int(previous.value.split('-')[0])
+            system.citiesUsed -= industry.cities * old_amount
+            result = system.payResources(*[-cost for cost in previous.reserved_cost])
+            if result != 1:
+                raise bad_request('industry_error', str(result))
+            del empire.industryOrders[previous.id]
+        if not amount:
+            return
+        result = system.validateAddIndustry(empire_id, amount, industry_id)
+        if result != 1:
+            raise bad_request('invalid_industry', str(result))
+        credits = industry.costCR * system.getCRToChargeToAddIndustry(amount, industry_id)
+        cost = [credits, industry.costAL * amount, industry.costEC * amount, industry.costIA * amount]
+        result = system.payForAddIndustry(amount, industry_id)
+        if result != 1:
+            raise bad_request('invalid_industry', str(result))
+        order_id = empire.getNextID(empire.industryOrders)
+        order = IndustryOrder({'id': order_id, 'type': 'Add Industry', 'system': system_id,
+                               'value': '%d-%s' % (amount, industry_id), 'round': galaxy.currentRound})
+        order.reserved_cost = cost
+        empire.industryOrders[order_id] = order
+
+    def set_industry(self, account, game_id, system_id, industry_id, amount):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            self._set_industry(galaxy, member.empire_id, system_id, industry_id, amount)
+            galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+            self._galaxies[game_id] = galaxy
+            self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._map_view(galaxy, member.empire_id)
+
+    def demo_set_industry(self, system_id, industry_id, amount):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            self._set_industry(galaxy, '1', system_id, industry_id, amount)
+            galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return self._map_view(galaxy, '1')
 
     @staticmethod
     def _units_view(galaxy, empire_id):

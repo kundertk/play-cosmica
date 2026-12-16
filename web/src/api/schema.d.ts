@@ -431,6 +431,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/systems/{system_id}/industry/{industry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Demo Industry */
+        put: operations["demo_industry_api_v1_demo_systems__system_id__industry__industry_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/units": {
         parameters: {
             query?: never;
@@ -801,6 +818,23 @@ export interface paths {
         get?: never;
         /** Set city production */
         put: operations["city_allocation_api_v1_games__game_id__systems__system_id__city_allocation_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/games/{game_id}/systems/{system_id}/industry/{industry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Industry */
+        put: operations["set_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1237,6 +1271,8 @@ export interface components {
         GalaxyMapOut: {
             /** Empire Id */
             empire_id: string;
+            /** Industry Options */
+            industry_options: components["schemas"]["IndustryOptionOut"][];
             /** Round */
             round: number;
             /** Systems */
@@ -1284,6 +1320,10 @@ export interface components {
             name: string;
             /** Owner Id */
             owner_id: string;
+            /** Pending Industry */
+            pending_industry: {
+                [key: string]: number;
+            } | null;
             production: components["schemas"]["GalaxyResourcesOut"] | null;
             resources: components["schemas"]["GalaxyResourcesOut"] | null;
             /** X */
@@ -1400,6 +1440,30 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IndustryAllocationIn */
+        IndustryAllocationIn: {
+            /** Amount */
+            amount: number;
+        };
+        /** IndustryOptionOut */
+        IndustryOptionOut: {
+            /** Cities */
+            cities: number;
+            /** Cost Alloy */
+            cost_alloy: number;
+            /** Cost Credits */
+            cost_credits: number;
+            /** Cost Energy Crystals */
+            cost_energy_crystals: number;
+            /** Cost Intelligent Arrays */
+            cost_intelligent_arrays: number;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Researched */
+            researched: boolean;
         };
         /** LoginIn */
         LoginIn: {
@@ -3852,6 +3916,96 @@ export interface operations {
             };
         };
     };
+    demo_industry_api_v1_demo_systems__system_id__industry__industry_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+                industry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryAllocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalaxyMapOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     demo_units_api_v1_demo_units_get: {
         parameters: {
             query?: never;
@@ -5895,6 +6049,97 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CityAllocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalaxyMapOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                system_id: string;
+                industry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryAllocationIn"];
             };
         };
         responses: {

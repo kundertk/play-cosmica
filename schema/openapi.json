@@ -1040,6 +1040,13 @@
             "title": "Empire Id",
             "type": "string"
           },
+          "industry_options": {
+            "items": {
+              "$ref": "#/components/schemas/IndustryOptionOut"
+            },
+            "title": "Industry Options",
+            "type": "array"
+          },
           "round": {
             "title": "Round",
             "type": "integer"
@@ -1053,6 +1060,7 @@
           }
         },
         "required": [
+          "industry_options",
           "empire_id",
           "round",
           "systems"
@@ -1177,6 +1185,20 @@
             "title": "Owner Id",
             "type": "string"
           },
+          "pending_industry": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Industry"
+          },
           "production": {
             "anyOf": [
               {
@@ -1217,7 +1239,8 @@
           "resources",
           "production",
           "industry",
-          "city_allocation"
+          "city_allocation",
+          "pending_industry"
         ],
         "title": "GalaxySystemOut",
         "type": "object"
@@ -1486,6 +1509,70 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IndustryAllocationIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Amount",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "IndustryAllocationIn",
+        "type": "object"
+      },
+      "IndustryOptionOut": {
+        "properties": {
+          "cities": {
+            "title": "Cities",
+            "type": "integer"
+          },
+          "cost_alloy": {
+            "title": "Cost Alloy",
+            "type": "number"
+          },
+          "cost_credits": {
+            "title": "Cost Credits",
+            "type": "number"
+          },
+          "cost_energy_crystals": {
+            "title": "Cost Energy Crystals",
+            "type": "number"
+          },
+          "cost_intelligent_arrays": {
+            "title": "Cost Intelligent Arrays",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "researched": {
+            "title": "Researched",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "researched",
+          "cost_credits",
+          "cost_alloy",
+          "cost_energy_crystals",
+          "cost_intelligent_arrays",
+          "cities"
+        ],
+        "title": "IndustryOptionOut",
         "type": "object"
       },
       "LoginIn": {
@@ -4708,6 +4795,127 @@
         ]
       }
     },
+    "/api/v1/demo/systems/{system_id}/industry/{industry_id}": {
+      "put": {
+        "operationId": "demo_industry_api_v1_demo_systems__system_id__industry__industry_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "industry_id",
+            "required": true,
+            "schema": {
+              "title": "Industry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndustryAllocationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Demo Industry",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
     "/api/v1/demo/units": {
       "get": {
         "operationId": "demo_units_api_v1_demo_units_get",
@@ -7293,6 +7501,136 @@
           }
         },
         "summary": "Set city production",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/systems/{system_id}/industry/{industry_id}": {
+      "put": {
+        "operationId": "set_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "industry_id",
+            "required": true,
+            "schema": {
+              "title": "Industry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndustryAllocationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Set Industry",
         "tags": [
           "games"
         ]

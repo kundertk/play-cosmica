@@ -7,7 +7,7 @@ test('open the shared game demo and advance or reset it', async ({ page }) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/end-round')) round++;
     if (path.endsWith('/reset')) round = 4;
-    return route.fulfill({ json: { empire_id: '1', round, systems: [{ id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: [], resources: null, production: null, industry: null }] } });
+    return route.fulfill({ json: { empire_id: '1', round, industry_options: [], systems: [{ id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: [], resources: null, production: null, industry: null }] } });
   });
   await page.goto('/game-demo');
   await expect(page.getByRole('heading', { name: 'Shared game demo' })).toBeVisible();

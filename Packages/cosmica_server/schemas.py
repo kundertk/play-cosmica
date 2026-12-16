@@ -137,6 +137,7 @@ class GalaxySystemOut(BaseModel):
     production: GalaxyResourcesOut | None
     industry: dict[str, int] | None
     city_allocation: list[int] | None
+    pending_industry: dict[str, int] | None
 
 
 class CityAllocationIn(Body):
@@ -185,7 +186,23 @@ class ResearchAllocationIn(Body):
     points: int = Field(ge=0)
 
 
+class IndustryOptionOut(BaseModel):
+    id: str
+    name: str
+    researched: bool
+    cost_credits: float
+    cost_alloy: float
+    cost_energy_crystals: float
+    cost_intelligent_arrays: float
+    cities: int
+
+
+class IndustryAllocationIn(Body):
+    amount: int = Field(ge=0, le=10000)
+
+
 class GalaxyMapOut(BaseModel):
+    industry_options: list[IndustryOptionOut]
     empire_id: str
     round: int
     systems: list[GalaxySystemOut]

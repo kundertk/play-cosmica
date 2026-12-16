@@ -167,3 +167,38 @@ def test_demo_movement_is_shared_validated_and_cancelled(server):
     assert second.put(API + '/demo/units/movement', json={**body, 'destination': None}).status_code == 200
     assert second.put(API + '/demo/units/movement', json={**body, 'destination': None}).status_code == 200
     assert first.get(API + '/demo/units').json() == initial.json()
+
+
+def test_demo_industry_queue_replacement_refund_and_round(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1' and item.cities >= 2)
+    industry = galaxy.industrydata['1']
+    galaxy.empires['1'].techTree[industry.techReq].complete = 1
+    galaxy.empires['1'].CR = 100000
+    system.AL = 10000
+    system.citiesUsed = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    baseline = visitor.get(API + '/demo/map').json()
+    before = next(item for item in baseline['systems'] if item['id'] == system.id)
+    url = API + '/demo/systems/%s/industry/1' % system.id
+    queued = visitor.put(url, json={'amount': 1})
+    assert queued.status_code == 200, queued.text
+    row = next(item for item in queued.json()['systems'] if item['id'] == system.id)
+    assert row['pending_industry'] == {'1': 1}
+    assert row['industry']['1'] == before['industry']['1']
+    assert row['resources']['alloy'] == before['resources']['alloy'] - industry.costAL
+    assert visitor.put(url, json={'amount': 10000}).status_code == 400
+    assert visitor.get(API + '/demo/map').json() == queued.json()
+    cancelled = visitor.put(url, json={'amount': 0})
+    assert cancelled.status_code == 200, cancelled.text
+    assert next(item for item in cancelled.json()['systems'] if item['id'] == system.id) == before
+    assert visitor.put(url, json={'amount': 1}).status_code == 200
+    advanced = visitor.post(API + '/demo/end-round')
+    assert advanced.status_code == 200, advanced.text
+    after = next(item for item in advanced.json()['systems'] if item['id'] == system.id)
+    assert after['industry']['1'] == before['industry']['1'] + 1
+    assert after['pending_industry'] == {}

@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Search } from 'lucide-react';
 import { PlanetScene } from '@/features/planets/PlanetScene';
+import { IndustryPanel } from './IndustryPanel';
 import { MovementPanel } from './MovementPanel';
 import { CityProduction } from './CityProduction';
 import { ConnectedSystems } from '@/features/planets/ConnectedSystems';
@@ -17,7 +18,7 @@ import '@/features/planets/planet.css';
 
 const CENTER = [50, 50] as const;
 
-export function GalaxyMapView({ galaxy, onCityAllocation, gameId, demo = false }: { galaxy: GalaxyMap; onCityAllocation?: (systemId: string, allocation: CityAllocation) => Promise<void>; gameId?: string; demo?: boolean }) {
+export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, gameId, demo = false }: { galaxy: GalaxyMap; onCityAllocation?: (systemId: string, allocation: CityAllocation) => Promise<void>; onIndustry?: (systemId: string, industryId: string, amount: number) => Promise<void>; gameId?: string; demo?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [planetOpen, setPlanetOpen] = useState(false);
   const [facility, setFacility] = useState<Industry | null>(null);
@@ -58,8 +59,10 @@ export function GalaxyMapView({ galaxy, onCityAllocation, gameId, demo = false }
       radar: ['16', '17', '18'], yard: ['31', '32', '33'], gate: ['37', '38', '39'],
     };
     const built: Counts = {};
+    const queued: Counts = {};
     for (const industry of industryIds) {
       built[industry] = groups[industry].reduce((sum, id) => sum + (selected.industry?.[id] ?? 0), 0);
+      queued[industry] = groups[industry].reduce((sum, id) => sum + (selected.pending_industry?.[id] ?? 0), 0);
     }
     const neighbors = selected.connections.flatMap((id) => {
       const system = galaxy.systems.find((candidate) => candidate.id === id);
@@ -67,7 +70,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, gameId, demo = false }
     });
     return <div className="planet-demo space-y-3"><div className="planet-toolbar"><Button variant="outline" size="sm" onClick={() => { setReturnCenter(points.find((point) => point.id === selected.id)?.map ?? initialCenter.current); setPlanetOpen(false); setFacility(null); }}>Galaxy map</Button><span>Round {galaxy.round}</span></div>
       <div className="planet-workspace"><section className="planet-viewport" aria-label={`${selected.name} horizon`}>
-        <PlanetScene planet={planet} built={built} queued={{}} selected={facility} onSelect={setFacility} />
+        <PlanetScene planet={planet} built={built} queued={queued} selected={facility} onSelect={setFacility} />
         <div className="planet-caption"><h1>{selected.name}</h1></div>
       </section><aside className="planet-panel" aria-label="Planet management">
         <div className="planet-panel-heading"><p className="planet-kicker">{selected.name}</p><h2>{facility ? INDUSTRIES[facility].name : 'Planet overview'}</h2></div>
@@ -77,6 +80,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, gameId, demo = false }
         </tbody></table> : <p>Detailed resources are unavailable.</p>}</section>
         {selected.owner_id === galaxy.empire_id && selected.city_allocation && onCityAllocation && <CityProduction key={selected.id} system={selected} onSave={(allocation) => onCityAllocation(selected.id, allocation)} />}
         <section className="planet-panel-section"><h3>Development</h3>{selected.industry ? <ul className="planet-facilities">{industryIds.filter((id) => built[id]).map((id) => <li key={id}><button type="button" onClick={() => setFacility(id)}><span>{INDUSTRIES[id].name}</span><strong>{built[id]}</strong></button></li>)}</ul> : <p>Detailed industry is unavailable.</p>}{selected.industry && !industryIds.some((id) => built[id]) && <p>No modeled facilities.</p>}</section>
+        {selected.owner_id === galaxy.empire_id && onIndustry && <IndustryPanel key={`industry-${selected.id}`} system={selected} options={galaxy.industry_options} onSave={(industryId, amount) => onIndustry(selected.id, industryId, amount)} />}
         {(demo || gameId) && <MovementPanel key={selected.id} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} />}
         <ConnectedSystems current={selected} neighbors={neighbors} onSelect={(id) => { setSelectedId(id); setFacility(null); }} />
       </aside></div></div>;
@@ -107,5 +111,5 @@ export function GalaxyPage() {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => api.galaxyMap(id), [id]);
   useEffect(() => onEvent((event) => { if (event.game_id === id) void reload(); }), [onEvent, id, reload]);
-  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
+  return <div className="space-y-4"><div className="flex gap-4"><Link className="text-sm underline" to={`/games/${id}`}>Back to game</Link><Link className="text-sm underline" to={`/games/${id}/research`}>Research</Link><Link className="text-sm underline" to={`/games/${id}/reports`}>Round reports</Link></div>{error && <p role="alert">{error}</p>}{data ? <GalaxyMapView galaxy={data} gameId={id} onIndustry={async (systemId, industryId, amount) => { await api.setIndustry(id, systemId, industryId, amount); await reload(); }} onCityAllocation={async (systemId, allocation) => { await api.cityAllocation(id, systemId, allocation); await reload(); }} /> : !error && <p>Loading galaxy…</p>}</div>;
 }
