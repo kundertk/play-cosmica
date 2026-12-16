@@ -197,6 +197,12 @@ direct: string
 }
 
 /**
+ * This interface was referenced by `BattleRequest`'s JSON-Schema
+ * via the `definition` "pilot".
+ */
+export type Pilot = (RangePilot | TurnBrakePilot)
+
+/**
  * What the game server sends the battle engine for one battle. The engine computes every derived value (mass, thrust, shields, ...) from the rules file; only primary data is sent. Shields, armor, component hit points and ammunition always start full, so only the components a ship has already lost are listed.
  */
 export interface BattleRequest {
@@ -256,12 +262,43 @@ id: string
 name: string
 color1: string
 color2: string
+/**
+ * Experimental per-empire pilot settings. Omit to use Classic.
+ */
+pilot?: (RangePilot | TurnBrakePilot)
+/**
+ * Amount of seeded variation among individual ship pilots. 0 keeps the selected profile uniform.
+ */
+pilotVariation?: number
+/**
+ * Experimental radius in battle units for rank-based command links. Omit to disable.
+ */
+commandRadius?: number
 shipDesigns: {
 [k: string]: Design
 }
 droneDesigns: {
 [k: string]: Design
 }
+}
+/**
+ * This interface was referenced by `BattleRequest`'s JSON-Schema
+ * via the `definition` "rangePilot".
+ */
+export interface RangePilot {
+profile: ("hold-range" | "maneuvering-fire")
+rangeLow: number
+rangeHigh: number
+evasion: ("off" | "under-fire" | "threatened")
+radarWarning: boolean
+}
+/**
+ * This interface was referenced by `BattleRequest`'s JSON-Schema
+ * via the `definition` "turnBrakePilot".
+ */
+export interface TurnBrakePilot {
+profile: "classic-turn-brake"
+turnSpeed: number
 }
 /**
  * This interface was referenced by `BattleRequest`'s JSON-Schema

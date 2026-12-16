@@ -537,6 +537,73 @@ export const battleRequestSchema = {
     }
   },
   "$defs": {
+    "pilot": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/rangePilot"
+        },
+        {
+          "$ref": "#/$defs/turnBrakePilot"
+        }
+      ]
+    },
+    "turnBrakePilot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "turnSpeed"
+      ],
+      "properties": {
+        "profile": {
+          "const": "classic-turn-brake"
+        },
+        "turnSpeed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "rangePilot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "rangeLow",
+        "rangeHigh",
+        "evasion",
+        "radarWarning"
+      ],
+      "properties": {
+        "profile": {
+          "enum": [
+            "hold-range",
+            "maneuvering-fire"
+          ]
+        },
+        "rangeLow": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "rangeHigh": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "evasion": {
+          "enum": [
+            "off",
+            "under-fire",
+            "threatened"
+          ]
+        },
+        "radarWarning": {
+          "type": "boolean"
+        }
+      }
+    },
     "empire": {
       "type": "object",
       "additionalProperties": false,
@@ -560,6 +627,22 @@ export const battleRequestSchema = {
         },
         "color2": {
           "type": "string"
+        },
+        "pilot": {
+          "$ref": "#/$defs/pilot",
+          "description": "Experimental per-empire pilot settings. Omit to use Classic."
+        },
+        "pilotVariation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Amount of seeded variation among individual ship pilots. 0 keeps the selected profile uniform."
+        },
+        "commandRadius": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Experimental radius in battle units for rank-based command links. Omit to disable."
         },
         "shipDesigns": {
           "type": "object",

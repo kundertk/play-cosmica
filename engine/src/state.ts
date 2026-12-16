@@ -6,6 +6,7 @@ import type { RngState } from './math/index.js';
 import type { Defences, HitComponent } from './damage.js';
 import type { MissileState } from './missile.js';
 import type { Mode, RetargetCounter } from './targeting.js';
+import type { PilotTraits } from './pilot.js';
 import type { WeaponState } from './weapons.js';
 import type { Quadrant } from './derive.js';
 
@@ -108,6 +109,12 @@ export interface ShipRt {
   currentTarget: number | null;
   retarget: RetargetCounter;
 
+  /** Seeded tendencies of this ship’s pilot when variation is enabled. */
+  pilotTraits?: PilotTraits;
+  /** Working radar when the battle uses radar warning. */
+  pilotRadar?: number;
+  /** Most recent direct attack against this ship when an experimental evasion pilot is enabled. */
+  lastShotAt?: number;
   underAssault: boolean;
   currentAssault: number;
   finishedAssault: boolean;

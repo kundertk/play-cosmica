@@ -103,6 +103,12 @@ the tunnel gives it a new URL.
 
 If we use this regularly, consider a `scripts/tunnel` wrapper or a Docker Compose profile that forwards to the server.
 
+## Battle simulator
+
+Open **Simulator** from the top navigation. Choose 2 to 8 players and the number of randomly selected stock ships per player,
+up to 128 ships total. Run the battle and use the replay controls to watch it. Enter a seed to repeat the same fleets and battle. The
+simulation runs in the browser and opens the regular battle viewer. Choose a pilot and evasion settings per player, or use identical fleets and a fixed seed to compare them. See [simulator tuning](docs/simulator-tuning.md) for the available controls.
+
 ## Planet demo
 
 Open **Planet** in the top navigation to explore three connected demo planets. Select a planet to see its generated horizon,

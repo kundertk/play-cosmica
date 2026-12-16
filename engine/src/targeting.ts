@@ -89,6 +89,7 @@ export interface ModeInput {
   isAssault: boolean;
   /** Ships (not drones) run away when they are crippled. */
   canEscape: boolean;
+  retreatStructure?: number;
   activeWeapons: number;
   currentISP: number;
   maxISP: number;
@@ -113,7 +114,7 @@ export const ESCAPE_STRUCTURE = 0.7;
 export function chooseMode(i: ModeInput): Mode {
   if (!i.hasTarget || i.finishedAssault) return 'escape';
   if (i.isAssault) return 'assault';
-  if (i.canEscape && (i.activeWeapons === 0 || i.currentISP / i.maxISP < ESCAPE_STRUCTURE)) return 'escape';
+  if (i.canEscape && (i.activeWeapons === 0 || i.currentISP / i.maxISP < (i.retreatStructure ?? ESCAPE_STRUCTURE))) return 'escape';
   return i.targetRange <= i.range ? 'engage' : 'close';
 }
 

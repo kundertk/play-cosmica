@@ -8,6 +8,7 @@ import { DesignsPage } from '@/features/arena/DesignsPage';
 import { RoundPage } from '@/features/arena/RoundPage';
 import { ArenaBattlePage, BattlePage } from '@/features/battles/BattlePage';
 import { ComparePage } from '@/features/battles/ComparePage';
+import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
 import { PlanetDemo } from '@/features/planets/PlanetDemo';
 import { GameList, GamePage } from '@/features/games/GamePages';
@@ -40,6 +41,7 @@ export function App() {
           <Route element={<RequireAuth />}>
             <Route path="/games/:id/rounds/:round/battle" element={<ArenaBattlePage />} />
           </Route>
+          <Route path="/simulator" element={<SimulatorPage />} />
           <Route path="/battle/:id" element={<BattlePage />} />
           {/* development tool: the recording next to a re-simulation in the browser */}
           <Route path="/dev/compare/:id" element={<ComparePage />} />

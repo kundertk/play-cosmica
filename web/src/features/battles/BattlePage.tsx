@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Toggle } from '@/components/ui/toggle';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { empireColor } from '@/viewer/palette';
 import { Playback, SPEEDS } from '@/viewer/playback';
 import { hasWarpOut, introTicks, outroTicks } from '@/viewer/intro';
 import { BattleView } from '@/viewer/BattleView';
@@ -53,7 +54,7 @@ const formatTime = (seconds: number): string => `${Math.floor(seconds / 60)}:${S
 /** Before the battle (the warp-in) the clock counts down: T-2.5 … T-0.1. */
 const formatClock = (seconds: number): string => (seconds < 0 ? `T-${(Math.ceil(-seconds * 10) / 10).toFixed(1)}` : formatTime(seconds));
 
-export function BattleScreen({ battle }: { battle: LoadedBattle }) {
+export function BattleScreen({ battle, onBack }: { battle: LoadedBattle; onBack?: () => void }) {
   const { source } = battle;
   // a battle cut off by its time limit ends with the survivors warping away (a few seconds after its last tick)
   const lastTick = source.ticks + (hasWarpOut(source) ? outroTicks(source.ticksPerSecond) : 0);
@@ -70,7 +71,7 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   useEffect(() => {
     if (selected === null && (cameraMode === 'cockpit' || cameraMode === 'follow')) setCameraMode('free');
   }, [selected, cameraMode]);
-  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: false, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false });
+  const [options, setOptions] = useState<SceneOptions>({ names: false, targetLines: battle.commandRadius !== undefined, smoke: true, depth: true, lights: true, glow: !IS_HANDHELD, shine: DEFAULT_SHINE, shields: true, numbers: false });
   const seconds = Math.min(view.tick, source.ticks) * source.recording.tickSeconds;
   const total = source.ticks * source.recording.tickSeconds;
 
@@ -81,9 +82,20 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
         <TabsTrigger value="log">Log</TabsTrigger>
       </TabsList>
       <TabsContent value="ships" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-2">
-        {selected !== null && <ShipDetails source={source} tick={view.tick} ship={selected} />}
-        <ShipList source={source} tick={view.tick} selected={selected} onSelect={setSelected} />
-        {!battle.demo && <Link to={`${battle.back.to}#fleets`} className="text-sm underline">Fleet designs</Link>}
+        {selected !== null && <ShipDetails source={source} tick={view.tick} ship={selected} startingRank={battle.startingRanks?.[source.recording.ships[selected]?.id ?? '']} />}
+        {battle.pilotSummary && (
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Pilot settings</summary>
+            {battle.pilotVariation !== undefined && <p className="mt-1">Pilot variation · {battle.pilotVariation}%</p>}
+            <ul className="mt-1 space-y-1">
+              {battle.pilotSummary.map(({ player, profile, detail }) => (
+                <li key={player}>{player} · {profile}{detail && ` · ${detail}`}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <ShipList source={source} tick={view.tick} selected={selected} onSelect={setSelected} startingRanks={battle.startingRanks} />
+        {battle.fleetDesignsTo && <Link to={battle.fleetDesignsTo} className="text-sm underline">Fleet designs</Link>}
       </TabsContent>
       <TabsContent value="log" className="min-h-0 flex-1 overflow-y-auto p-2">
         <EventLog source={source} tick={view.tick} />
@@ -94,9 +106,11 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <Link to={battle.back.to} className="text-sm text-muted-foreground hover:text-foreground">
-          {battle.back.label}
-        </Link>
+        {onBack ? (
+          <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">{battle.back.label}</button>
+        ) : (
+          <Link to={battle.back.to} className="text-sm text-muted-foreground hover:text-foreground">{battle.back.label}</Link>
+        )}
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{battle.title}</h1>
         <span className="hidden text-xs text-muted-foreground sm:inline">{source.recording.ships.length} ships</span>
         <div className="order-last flex basis-full flex-wrap items-center gap-2 sm:order-none sm:basis-auto">
@@ -128,6 +142,28 @@ export function BattleScreen({ battle }: { battle: LoadedBattle }) {
           </SheetContent>
         </Sheet>
       </header>
+      {battle.pilotSummary && (
+        <ul aria-label="Pilots by player" tabIndex={0}
+          className="flex shrink-0 gap-2 overflow-x-auto border-b border-border px-3 py-1.5 text-xs">
+          {battle.pilotVariation !== undefined && (
+            <li className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-muted px-2 py-1">
+              Pilot variation · {battle.pilotVariation}%
+            </li>
+          )}
+          {battle.commandRadius !== undefined && (
+            <li className="inline-flex shrink-0 items-center whitespace-nowrap rounded-md bg-muted px-2 py-1">
+              Command network · {battle.commandRadius} range
+            </li>
+          )}
+          {battle.pilotSummary.map(({ player, color, profile, detail }) => (
+            <li key={player} title={`${color} fleet${detail ? ` · ${detail}` : ''}`}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-muted px-2 py-1">
+              <span aria-hidden="true" className="size-2.5 rounded-full border border-foreground/25" style={{ backgroundColor: empireColor(color) }} />
+              <span>{player} · {profile}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <BattleView

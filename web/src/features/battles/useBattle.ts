@@ -13,6 +13,16 @@ export interface LoadedBattle {
   /** The link back out of the viewer. */
   back: { to: string; label: string };
   demo?: DemoEntry;
+  fleetDesignsTo?: string;
+  pilotVariation?: number;
+  commandRadius?: number;
+  startingRanks?: Readonly<Record<string, string>>;
+  pilotSummary?: readonly {
+    player: string;
+    color: string;
+    profile: string;
+    detail?: string;
+  }[];
   source: BattleSource;
   rules: Rules;
   outlines: HullOutlines;
@@ -55,7 +65,7 @@ export function useArenaBattle(gameId: string | undefined, round: number): Battl
         loadRecording(`api/v1/games/${gameId}/arena/rounds/${round}/recording`), loadServerRules(info.rules_version), loadHullOutlines(),
       ]);
       if (!cancelled) {
-        setState({ status: 'ready', battle: { title: `${game.name}, round ${round}`, back: { to: `/games/${gameId}/rounds/${round}`, label: '← Results' }, source: new BattleSource(recording), rules, outlines } });
+        setState({ status: 'ready', battle: { title: `${game.name}, round ${round}`, back: { to: `/games/${gameId}/rounds/${round}`, label: '← Results' }, fleetDesignsTo: `/games/${gameId}/rounds/${round}#fleets`, source: new BattleSource(recording), rules, outlines } });
       }
     })().catch((e: unknown) => {
       if (!cancelled) setState({ status: 'error', message: e instanceof Error ? e.message : String(e) });

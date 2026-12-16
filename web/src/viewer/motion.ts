@@ -16,11 +16,11 @@ const REACH = 1.15;
 const LIFT = 0.55;
 /** The most a ship rises or sinks, in drawn ship sizes. */
 const MAX_HEIGHT = 1.2;
-/** Ticks on each side used to measure the turn rate and the speed change. */
-const WINDOW = 12;
-const MAX_ROLL = (35 * Math.PI) / 180;
-/** Roll per degree per tick of turning. */
-const ROLL_PER_TURN = 0.55;
+/** Ticks on either side used to ease the visual bank into and out of turns. */
+const WINDOW = 36;
+const MAX_ROLL = 55 * Math.PI / 180;
+/** Degrees of turning per tick needed for a full bank. */
+const FULL_BANK_RATE = 1.1;
 /** Ticks a destroyed ship keeps pushing its neighbors away, fading out, so they do not snap back to level. */
 const FADE = 50;
 
@@ -111,7 +111,8 @@ export class ShipMotion {
     const fBefore = this.source.smoothFacing(ship, from);
     const fAfter = this.source.smoothFacing(ship, to);
     const degreesPerTick = fBefore === null || fAfter === null ? 0 : turnBetween(fBefore, fAfter) / Math.max(1, to - from);
-    const roll = Math.max(-MAX_ROLL, Math.min(MAX_ROLL, degreesPerTick * ROLL_PER_TURN));
+    const rate = Math.min(1, Math.abs(degreesPerTick) / FULL_BANK_RATE);
+    const roll = Math.sign(degreesPerTick) * MAX_ROLL * rate;
     // no pitch: speed comes from positions rounded to 1/64 of a unit, too coarse for a steady speed change (it rocked the nose)
     const pitch = 0;
     return { roll, pitch };

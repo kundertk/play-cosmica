@@ -28,7 +28,7 @@ function Bar({ label, value, color, text }: { label: string; value: number; colo
 }
 
 /** The list of ships with their condition. */
-export function ShipList({ source, tick, selected, onSelect }: { source: BattleSource; tick: number; selected: number | null; onSelect: (i: number) => void }) {
+export function ShipList({ source, tick, selected, onSelect, startingRanks }: { source: BattleSource; tick: number; selected: number | null; onSelect: (i: number) => void; startingRanks?: Readonly<Record<string, string>> }) {
   const status = source.reader.statusAt(Math.floor(tick));
   const rec = source.recording;
   return (
@@ -48,6 +48,7 @@ export function ShipList({ source, tick, selected, onSelect }: { source: BattleS
             >
               <span className="size-2.5 shrink-0 rounded-full" style={{ background: empireColor(rec.empires[empire]?.color1 ?? '') }} />
               <span className="flex-1 truncate">{ship.name}</span>
+              {startingRanks?.[ship.id] && <span className="text-muted-foreground">{startingRanks[ship.id]}</span>}
               <Meter value={alive ? r.column(row, 'strength') : 0} color={meterColor(r.column(row, 'strength'))} className="h-1 w-14" />
             </button>
           </li>
@@ -58,7 +59,7 @@ export function ShipList({ source, tick, selected, onSelect }: { source: BattleS
 }
 
 /** Everything the recording says about one ship at this moment. */
-export function ShipDetails({ source, tick, ship }: { source: BattleSource; tick: number; ship: number }) {
+export function ShipDetails({ source, tick, ship, startingRank }: { source: BattleSource; tick: number; ship: number; startingRank?: string }) {
   const rec = source.recording;
   const r = source.reader;
   const info = rec.ships[ship];
@@ -79,6 +80,7 @@ export function ShipDetails({ source, tick, ship }: { source: BattleSource; tick
           {targetIndex >= 0 && r.column(row, 'alive') === 1 ? ` · target ${rec.ships[targetIndex]?.name ?? ''}` : ''}
         </div>
       </div>
+      {startingRank && <p className="text-xs text-muted-foreground">Starting rank · {startingRank}</p>}
       <Bar label="structure" value={pct(r.column(row, 'isp'), r.column(row, 'maxIsp'))} text={`${Math.round(r.column(row, 'isp'))}`} />
       <Bar label="strength" value={r.column(row, 'strength')} />
       {QUADS.map((q) => {

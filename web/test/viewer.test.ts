@@ -139,14 +139,17 @@ describe('height and banking (for show only)', async () => {
   });
   it('a turning ship banks into the turn, within the limit', { timeout: 60_000 }, () => {
     let banked = 0;
+    let deepestBank = 0;
     for (let t = 0; t <= source.ticks; t += 10) {
       for (let i = 0; i < recording.ships.length; i++) {
         const r = motion.attitude(i, t).roll;
-        expect(Math.abs(r)).toBeLessThanOrEqual((35 * Math.PI) / 180 + 1e-9);
+        deepestBank = Math.max(deepestBank, Math.abs(r));
+        expect(Math.abs(r)).toBeLessThanOrEqual(55 * Math.PI / 180);
         if (Math.abs(r) > 0.1) banked++;
       }
     }
     expect(banked).toBeGreaterThan(10);
+    expect(deepestBank).toBeCloseTo(55 * Math.PI / 180);
   });
   it('switched off, everything is level', () => {
     const off = new ShipMotion(source);

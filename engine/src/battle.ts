@@ -2,23 +2,26 @@
 // This ties the rules modules together in the order the Python code runs them (KWorld.update and
 // Ship.update). The state is plain data (see state.ts); this class only holds the rules, the random
 // generator and a few helper tables built from them.
+import { commandLinks } from './command.js';
+import type { CommandLink } from './command.js';
 import { collideMask, findContacts } from './collide.js';
 import { experienceFor, takeQuadHit } from './damage.js';
 import type { HitComponent } from './damage.js';
 import { QUADRANTS, deriveShipStats, rankFor } from './derive.js';
 import type { Quadrant, ShipStats } from './derive.js';
 import { amsShot, directShot, quadrantHit, spendShot } from './fire.js';
-import type { BattleRequest, BattleResult, Rules } from './generated/types.js';
+import type { BattleRequest, BattleResult, Pilot, RangePilot, Rules } from './generated/types.js';
 import type { Design } from './index.js';
 import type { BattleEvent } from './events.js';
 import { hashState } from './hash.js';
-import { doWeCollide, targetRange } from './geometry.js';
+import { doWeCollide, targetRange, targetRotate } from './geometry.js';
 import { SpatialGrid } from './grid.js';
 import { ENGINE_VERSION, STATE_VERSION } from './version.js';
 import { EngineError } from './errors.js';
 import { Rng } from './math/index.js';
 import { MISSILE_RADIUS, damageMissile, launchMissile, missileImpact, stepMissile } from './missile.js';
 import type { MissileState } from './missile.js';
+import { classicTurnSpeed, pilotCommand, pilotTraits } from './pilot.js';
 import { availablePower, chargeBattery, lockStep, powerWeapons, regenShields } from './power.js';
 import { isOutsideBorder, stepMotion } from './movement.js';
 import type { BattleState, CaptainRt, ComponentRt, QuadRt, ShipRt, WeaponRt } from './state.js';
@@ -26,7 +29,7 @@ import {
   addAlternateTarget, assaultTarget, chooseMode, mayAssault, nearestTarget, newRetargetCounter, retargetDue, rotationDirection,
 } from './targeting.js';
 import type { TargetCandidate } from './targeting.js';
-import { loadAmmo, preFireCheck, weaponPosition } from './weapons.js';
+import { inRangeArc, loadAmmo, preFireCheck, weaponPosition } from './weapons.js';
 import type { TargetView, WeaponShip } from './weapons.js';
 
 /** Ids are numbers written as text; order them as numbers (and fall back to text order for anything else). */
@@ -60,6 +63,11 @@ export class Battle {
   private readonly empireIds: string[];
   private readonly interval: number;
   private readonly maxTicks: number;
+  private readonly pilots: readonly (Pilot | undefined)[];
+  private readonly commandRadii: readonly (number | undefined)[];
+  private readonly commandEnabled: boolean;
+  private commands: (CommandLink | undefined)[] = [];
+  private readonly radarEnabled: boolean;
 
   /** Start a battle from a request, or continue one from a saved state. */
   constructor(request: BattleRequest, rules: Rules, saved?: BattleState) {
@@ -67,6 +75,10 @@ export class Battle {
     this.rules = rules;
     this.interval = rules.constants.intervalValue;
     this.empireIds = Object.keys(request.battle.empires).sort(compareIds);
+    this.commandRadii = this.empireIds.map((id) => request.battle.empires[id]!.commandRadius);
+    this.commandEnabled = this.commandRadii.some((radius) => radius !== undefined);
+    this.pilots = this.empireIds.map((id) => request.battle.empires[id]!.pilot);
+    this.radarEnabled = this.pilots.some((pilot) => pilot && pilot.profile !== 'classic-turn-brake' && pilot.radarWarning && pilot.evasion !== 'off');
     if (this.empireIds.length > MAX_EMPIRES) throw new RangeError(`at most ${MAX_EMPIRES} empires can fight in one battle`);
     this.grid = new SpatialGrid(rules.constants.alternateTargetRadius + MAX_HULL_RADIUS);
     if (saved !== undefined) {
@@ -146,6 +158,8 @@ export class Battle {
         currentISP: s.currentISP, missing,
       });
       ship.targets = s.targets.map((t) => shipIndex.get(t)!);
+      const variation = battle.empires[s.empireId]!.pilotVariation ?? 0;
+      if (variation > 0) ship.pilotTraits = pilotTraits(battle.seed, state.ships.length, variation);
       state.ships.push(ship);
     }
     const ships = state.ships;
@@ -241,6 +255,7 @@ export class Battle {
   private applyStats(ship: ShipRt, stats: ShipStats): void {
     ship.accel = stats.accel;
     ship.rotation = stats.rotation;
+    if (this.radarEnabled) ship.pilotRadar = stats.radar;
     ship.power = stats.power;
     ship.maxBattery = stats.maxBattery;
     ship.radius = stats.radius;
@@ -316,8 +331,10 @@ export class Battle {
   /** The start of the battle for a ship: its search counter, ammunition and batteries. */
   private begin(index: number): void {
     const ship = this.state.ships[index]!;
-    const goal = this.rankMods(ship)['retarget']!;
-    ship.retarget = { count: goal, goal };
+    const baseGoal = this.rankMods(ship)['retarget']!;
+    const traits = ship.pilotTraits;
+    const goal = traits ? Math.round(baseGoal * traits.response) : baseGoal;
+    ship.retarget = { count: traits ? goal - Math.floor(goal * traits.delay) : goal, goal };
     for (const list of [ship.active, ship.ams]) {
       for (const i of list) {
         const w = ship.weapons[i]!;
@@ -346,6 +363,12 @@ export class Battle {
     }
     s.tick += 1;
     this.collide();
+    if (this.commandEnabled) {
+      this.commands = commandLinks(s.ships, this.commandRadii, (ship) => {
+        const { experience } = this.captainOf(ship);
+        return { rank: rankFor(experience, this.rules).rankId, experience };
+      });
+    }
     for (let i = 0; i < s.ships.length; i++) if (s.ships[i]!.alive) this.updateShip(i);
     for (const m of s.missiles) if (m.alive) this.updateMissile(m);
     s.missiles = s.missiles.filter((m) => m.alive);
@@ -419,7 +442,17 @@ export class Battle {
   private updateShip(i: number): void {
     const ship = this.state.ships[i]!;
     if (ship.underAssault || !ship.alive) return;
-    if (retargetDue(ship.retarget)) {
+    const retarget = retargetDue(ship.retarget);
+    const command = this.commands[i];
+    const orderedTarget = command?.target;
+    const leader = command && this.state.ships[command.leader]!;
+    if (leader && leader.alive && leader.empire === ship.empire && orderedTarget != null
+      && this.state.ships[orderedTarget]?.alive && ship.targets.includes(orderedTarget)) {
+      if (ship.currentTarget !== orderedTarget || retarget) {
+        this.reporting(i, () => { ship.currentTarget = orderedTarget; });
+        this.setMode(i);
+      }
+    } else if (retarget) {
       this.setCurrentTarget(i);
       this.setMode(i);
     }
@@ -442,8 +475,9 @@ export class Battle {
       for (const k of ship.ready) this.fire(i, ship.weapons[k]!);
       ship.ready = [];
     }
-    this.rotate(ship);
-    stepMotion(ship, this.interval, this.rules.constants.battleWorldWidth, this.rules.constants.battleWorldHeight);
+    const desiredSpeed = this.steer(i, ship);
+    stepMotion(ship, this.interval, this.rules.constants.battleWorldWidth, this.rules.constants.battleWorldHeight,
+      desiredSpeed * (ship.pilotTraits?.speed ?? 1));
   }
 
   private targetView(w: WeaponRt, id: number): TargetView {
@@ -470,17 +504,54 @@ export class Battle {
     }
   }
 
-  private rotate(ship: ShipRt): void {
+  private steer(index: number, ship: ShipRt): number {
     const target = ship.currentTarget === null ? null : this.state.ships[ship.currentTarget]!;
-    let weaponFacing: number | null = null;
-    // weapons that were ready have fired, so the leading weapon is the first working one
     const lead = ship.active[0];
-    if (lead !== undefined) weaponFacing = (ship.facing + ship.weapons[lead]!.facing) % 360;
-    ship.dRotation = rotationDirection({
-      x: ship.x, y: ship.y, facing: ship.facing,
-      outsideBorder: isOutsideBorder(ship.x, ship.y, this.rules.constants.battleWorldWidth, this.rules.constants.battleWorldHeight),
-      mode: ship.mode, target: target === null ? null : { x: target.x, y: target.y }, weaponFacing,
-    });
+    const weapon = lead === undefined ? undefined : ship.weapons[lead];
+    const outsideBorder = isOutsideBorder(ship.x, ship.y, this.rules.constants.battleWorldWidth, this.rules.constants.battleWorldHeight);
+    const pilot = this.pilots[ship.empire];
+    const command = this.commands[index];
+    const leader = command && this.state.ships[command.leader]!;
+    if (leader?.alive && leader.empire === ship.empire && !outsideBorder && ship.mode === 'close'
+      && targetRange(ship.x, ship.y, leader.x, leader.y) > this.commandRadii[ship.empire]! * 0.5) {
+      ship.dRotation = targetRotate(ship.x, ship.y, leader.x, leader.y, ship.facing);
+      return ship.accel;
+    }
+    if (pilot && pilot.profile !== 'classic-turn-brake' && !ship.isDrone && !ship.isAssault && !outsideBorder && (ship.mode === 'close' || ship.mode === 'engage') && target?.alive && weapon) {
+      const command = pilotCommand(pilot, {
+        ship, target, weapon, interval: this.interval, distance: targetRange(ship.x, ship.y, target.x, target.y),
+        evading: this.shouldEvade(index, ship, pilot), rangeScale: ship.pilotTraits?.range,
+      });
+      ship.dRotation = command.turn;
+      return command.speed;
+    }
+
+    const steering = {
+      x: ship.x, y: ship.y, facing: ship.facing, outsideBorder, mode: ship.mode, target,
+      weaponFacing: weapon === undefined ? null : (ship.facing + weapon.facing) % 360,
+    };
+    ship.dRotation = rotationDirection(steering);
+    if (pilot?.profile === 'classic-turn-brake' && !ship.isDrone && ship.rotation > 0) {
+      return classicTurnSpeed(steering, ship.accel, ship.dRotation, pilot.turnSpeed);
+    }
+    return ship.accel;
+  }
+
+  private shouldEvade(index: number, ship: ShipRt, pilot: RangePilot): boolean {
+    if (pilot.evasion === 'off') return false;
+    if (ship.lastShotAt !== undefined && (this.state.tick - ship.lastShotAt) * this.interval <= 1) return true;
+
+    const warning = pilot.radarWarning ? Math.min(2.5, 0.65 + (ship.pilotRadar ?? 0) * 0.18) : 0.65;
+    if (this.state.missiles.some((m) => m.alive && m.target === index && targetRange(ship.x, ship.y, m.x, m.y) <= m.speed * warning)) return true;
+    if (pilot.evasion !== 'threatened') return false;
+    for (const enemyIndex of ship.targets) {
+      const enemy = this.state.ships[enemyIndex]!;
+      if (!enemy.alive || enemy.currentTarget !== index || enemy.underAssault) continue;
+      for (const weaponIndex of enemy.active) {
+        if (inRangeArc(enemy, enemy.weapons[weaponIndex]!, ship) > 0) return true;
+      }
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------------------- targeting
@@ -552,7 +623,9 @@ export class Battle {
     ship.mode = chooseMode({
       hasTarget: target !== null, finishedAssault: ship.finishedAssault, isAssault: ship.isAssault, canEscape: !ship.isDrone,
       activeWeapons: ship.active.length, currentISP: ship.currentISP, maxISP: ship.maxISP,
-      targetRange: target === null ? 0 : targetRange(ship.x, ship.y, target.x, target.y), range: ship.range,
+      retreatStructure: ship.pilotTraits?.retreat,
+      targetRange: target === null ? 0 : targetRange(ship.x, ship.y, target.x, target.y),
+      range: ship.range * (ship.pilotTraits?.range ?? 1),
     });
   }
 
@@ -573,6 +646,9 @@ export class Battle {
   private fireDirect(i: number, w: WeaponRt, data: WeaponData): void {
     const ship = this.state.ships[i]!;
     const target = this.state.ships[w.target!]!;
+    const pilot = this.pilots[target.empire];
+    const evasion = pilot && pilot.profile !== 'classic-turn-brake' ? pilot.evasion : undefined;
+    if (evasion && evasion !== 'off' && !target.isDrone && !target.isAssault) target.lastShotAt = this.state.tick;
     const mods = this.rankMods(ship);
     const result = directShot(this.rng, mods['toHit']!, mods['droneDodge']!, target.isDrone, ship.isDrone);
     this.emit({ k: 'shot', ship: i, weapon: w.key, target: w.target!, result });

@@ -389,3 +389,26 @@ describe('events for the viewer', () => {
     expect(battle.takeEvents().filter((e) => e.k === 'target')).toEqual([]);
   });
 });
+
+it('relays a senior captain’s target to at most three nearby subordinates', () => {
+  const specs: ShipSpec[] = [
+    ...[0, 3, 5, 7, 9].map((x, index) => ({
+      id: String(index + 1), empire: '1', parts: GUNSHIP, x, experience: index === 0 ? 10000 : 1000,
+    })),
+    { id: '6', empire: '2', parts: GUNSHIP, x: 16 },
+    { id: '7', empire: '2', parts: GUNSHIP, x: 30 },
+  ];
+  const request = makeRequest(specs);
+  request.battle.empires['1']!.commandRadius = 24;
+  const battle = new Battle(request, rules);
+  const leader = battle.state.ships[0]!;
+  leader.currentTarget = 6;
+  leader.retarget.count = 0;
+  battle.step();
+
+  expect(battle.state.ships.slice(1, 5).map((ship) => ship.currentTarget)).toEqual([6, 6, 6, 5]);
+  const restored = new Battle(request, rules, battle.saveState());
+  battle.step();
+  restored.step();
+  expect(restored.hash()).toBe(battle.hash());
+});

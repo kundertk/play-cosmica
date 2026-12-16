@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
@@ -5,7 +6,7 @@ import { useAuth } from './AuthContext';
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-2 py-1 text-sm ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
 
-export function Layout({ wide = false }: { wide?: boolean }) {
+export function Layout({ wide = false, children }: { wide?: boolean; children?: ReactNode }) {
   const { account, signOut } = useAuth();
   return (
     <div className="min-h-dvh">
@@ -32,6 +33,9 @@ export function Layout({ wide = false }: { wide?: boolean }) {
           <NavLink to="/demos" className={linkClass}>
             Battles
           </NavLink>
+          <NavLink to="/simulator" className={linkClass}>
+            Simulator
+          </NavLink>
           <NavLink to="/planet" className={linkClass}>
             Planet
           </NavLink>
@@ -53,7 +57,7 @@ export function Layout({ wide = false }: { wide?: boolean }) {
         </nav>
       </header>
       <main className={`mx-auto space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${wide ? 'max-w-7xl' : 'max-w-3xl'}`}>
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   );

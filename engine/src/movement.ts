@@ -37,9 +37,9 @@ export function isOutsideBorder(x: number, y: number, worldWidth: number, worldH
  * Difference from Python: the speed snaps to the target when it is within one step (Python stepped
  * past it and wobbled by 0.01 around it).
  */
-export function stepMotion(m: Motion, interval: number, worldWidth: number, worldHeight: number): void {
-  const gap = m.accel - m.currentAccel;
-  if (gap !== 0) m.currentAccel = Math.abs(gap) <= ACCEL_STEP ? m.accel : m.currentAccel + (gap > 0 ? ACCEL_STEP : -ACCEL_STEP);
+export function stepMotion(m: Motion, interval: number, worldWidth: number, worldHeight: number, desiredSpeed = m.accel): void {
+  const gap = desiredSpeed - m.currentAccel;
+  if (gap !== 0) m.currentAccel = Math.abs(gap) <= ACCEL_STEP ? desiredSpeed : m.currentAccel + (gap > 0 ? ACCEL_STEP : -ACCEL_STEP);
 
   if (isOutsideBorder(m.x, m.y, worldWidth, worldHeight)) {
     m.currentAccel = m.rotation === 0 ? 0 : m.currentAccel / BORDER_DRAG;

@@ -61,7 +61,7 @@ export function weaponPosition(ship: Pick<WeaponShip, 'x' | 'y' | 'facing'>, w: 
 }
 
 /** Distance to the target if it is within the weapon's range and arc, else 0. */
-export function inRangeArc(ship: WeaponShip, w: WeaponState, t: TargetView): number {
+export function inRangeArc(ship: Pick<WeaponShip, 'x' | 'y' | 'facing'>, w: WeaponState, t: TargetView): number {
   if (!t.alive) return 0;
   // too far away to matter (the weapon is at most `distance` from the ship's center): skip the trigonometry
   const reach = w.range + w.distance;

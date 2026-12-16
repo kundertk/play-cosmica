@@ -9,6 +9,9 @@ export function checkReferences(request: BattleRequest, rules: Rules): string[] 
   const { battle } = request;
 
   for (const [empireId, empire] of Object.entries(battle.empires)) {
+    if (empire.pilot && empire.pilot.profile !== 'classic-turn-brake' && empire.pilot.rangeLow > empire.pilot.rangeHigh) {
+      problems.push(`empire ${empireId}: lower pilot range exceeds upper pilot range`);
+    }
     for (const [kind, hulls, designs] of [
       ['ship', rules.shipHulls, empire.shipDesigns],
       ['drone', rules.droneHulls, empire.droneDesigns],
