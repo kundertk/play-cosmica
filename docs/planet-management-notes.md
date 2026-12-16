@@ -4,19 +4,39 @@ The planet surface is the main view. Start with a simple generated landscape, th
 
 ## Surface and development
 
-- Try an angled view of one terrain patch with broad landforms, a coastline or other geographic landmark, and a clear settlement silhouette. A stable seed lets players recognize their planet from turn to turn.
-- Show industry as structures on the surface. A shipyard, a power facility, and a settlement should be recognizable at the same zoom level. Groups of similar facilities can show a count if the surface gets crowded.
-- Give finished buildings a solid silhouette. A queued construction site could use an outline, with its name and expected completion turn visible on selection. Show any missing resources in the queue.
-- Use the same planet in two mockup states. Compare its starting settlement with the developed surface after a few orders have completed.
+- Give each planet one fixed signature view from the surface with the horizon in frame. Leave enough sky for orbital facilities to read clearly above the landscape. Use broad landforms and a recognizable landmark, with a stable seed so the same planet is recognizable from turn to turn.
+- Grow one visual complex per industry family as its count increases. Expand its footprint, structures, or activity as appropriate to the industry.
+- Group Basic, Advanced, and Intelligent facilities into the same complex. Give higher tiers distinctive structures within it and show the count of each tier in the side panel.
+- Keep development clustered as the planet grows. Preserve enough natural terrain and landmarks that a mature planet still looks like the same place.
+- Show shipyards and warp gates in orbit, and radar stations on the surface. These locations describe how the facilities appear in the view.
+- Explore smog above Alloy Factories, terraced open pits for Crystal Mines, and a cluster of skyscrapers for Synthetic Systems. Give the orbital shipyard and warp gate distinct silhouettes.
+- A planet with no development starts pristine, with only natural terrain. The view generates all structure locations automatically from the planet and its development. Players choose what to build.
+- Explore an animated construction site after a player queues industry. When the next turn resolves, the completed facility appears at that site if the order completed. Show the expected completion turn and any missing resources in the queue.
+- Show one active construction area per industry complex for queued additions. Put the quantity in the queue, such as `+3 Crystal Mines`, and grow the complex when the additions complete.
+- Use the same surface in three mockup states. Compare the pristine landscape, a queued construction site, and the finished facility after turn resolution.
+
+## Galaxy and planet navigation
+
+- Show the galaxy as a grid of planets with visible connections. Select a planet to zoom from the map into its signature horizon view. On arrival, show familiar natural landmarks alongside the latest completed facilities and orbital structures.
+- In the planet view, use named arrows in the corners of the screen to show directly connected neighbors. Select an arrow to warp straight to that neighbor's signature view.
+- Pan the galaxy map by dragging with a mouse or swiping on touchscreens. A minimap shows the connected worlds and the visible portion of the map. Click or drag on it to move the main view.
+- Keep a **Galaxy map** control within reach in every planet view. Using it zooms out from the current planet to the connected overview.
+- Show the legacy industry symbols beside planets on the galaxy map. Put stations and orbital facilities toward the upper left, and production facilities toward the lower left. Use white for operational industry and green when more of that industry is queued. A pristine planet has an empty industry display.
+- The demo map can toggle directional trade arrows and inspect their cargo and schedule. Use a solid blue arrow for regular Alloy shipments and a dashed red arrow with an open head for a one-time Intelligent Array shipment. Show a fleet symbol beside Halcyon.
+- Defer a dedicated construction-complete marker on the galaxy overview. The legacy map used color-coded industry icons to compare current and previous counts, and the server sent round-end industry results by in-game mail.
 
 ## Management controls
 
-- Put the planet name, owner, and resource production beside the surface. Keep the construction queue within reach while inspecting a facility.
+- Make visible facilities clickable on the ground and in orbit. Selecting a facility opens the side panel to its details.
+- Offer **Expand** in the facility details. It opens the planet's build options with that industry family already selected, so both paths use the same construction queue.
+- Use a side panel for planet-wide management, including the planet name, owner, resource production, construction queue, and build options. The panel gives a pristine planet the same entry point for choosing its first industry.
 - Explore a flow where the player chooses an industry type, sees its cost and production, and adds an order. The terrain can show the proposed structure while the queue confirms the order.
 - On desktop, try a surface with a side panel. On phone, keep the surface visible and open facility details or the queue in a bottom sheet.
 
+## Existing industry
+
+The game has 14 industry families with Basic, Advanced, and Intelligent tiers. Production uses Alloy Factories, Crystal Mines, and Synthetic Systems. Science and ship planning use Research, Simulation, and Design Centers. The remaining families are Radar Stations, Jamming Stations, Militia Fortresses, Fleet Academies, Marine Academies, Shipyards, Marine Installations, and Warp Gates. Cities are tracked separately. [Industry data](../Data/industrydata.csv)
+
 ## Open questions
 
-- Should players choose where buildings go, or should buildings appear automatically when an order is placed? The existing galaxy model stores industry counts by type on a system. Automatic visual placement would let the mockup reflect those counts. Placement with gameplay effects would be a separate design decision.
-- Does a surface represent the whole system through one planet, or does a system eventually contain several separately managed planets?
-- How much of the landscape does the player need to explore? Compare a single readable terrain patch with a camera that can pan across more of the surface.
+- For the mockup, each connected map node opens one planet view. If the game later supports multiple managed planets per system, decide how that changes map navigation.

@@ -82,6 +82,33 @@ The session cookie is `Secure`, so outside development the server must sit behin
 data folder is `server-data/` (not `data/`: on a Mac, `data` and `Data` are the same folder). Back it up: accounts are in
 `accounts.sqlite3`, each game in `games/<id>/galaxy.pickle`; copies are made at every round end.
 
+### Temporary HTTPS playtest with Cloudflare
+
+With Docker Desktop running, stop `scripts/dev` if it is using port 8000. Start the built app from the repository root:
+
+```sh
+scripts/server run
+```
+
+In a second terminal, run the Cloudflare image:
+
+```sh
+docker run --rm -it cloudflare/cloudflared:latest \
+  tunnel --no-autoupdate --url http://host.docker.internal:8000
+```
+
+Open the public HTTPS URL printed under `trycloudflare.com`. Share that URL and the Arena game code with playtesters.
+Keep both commands running during the playtest. Press Ctrl+C in the tunnel terminal to take the URL offline. Restarting
+the tunnel gives it a new URL.
+
+If we use this regularly, consider a `scripts/tunnel` wrapper or a Docker Compose profile that forwards to the server.
+
+## Planet demo
+
+Open **Planet** in the top navigation to explore three connected demo planets. Select a planet to see its generated horizon,
+use the corner arrows to visit its neighbors, and select **Galaxy map** to zoom out. Add industry in the side panel and
+select **Advance demo turn** to complete construction. The demo uses sample data that resets on reload.
+
 ## Playing Arena
 
 1. In **Admin**, create an **Arena** game. Set the player count, Battle Value limit, number of rounds, captain ranks, and round length.

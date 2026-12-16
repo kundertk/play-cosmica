@@ -5,7 +5,7 @@ import { useAuth } from './AuthContext';
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-2 py-1 text-sm ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
 
-export function Layout() {
+export function Layout({ wide = false }: { wide?: boolean }) {
   const { account, signOut } = useAuth();
   return (
     <div className="min-h-dvh">
@@ -32,6 +32,9 @@ export function Layout() {
           <NavLink to="/demos" className={linkClass}>
             Battles
           </NavLink>
+          <NavLink to="/planet" className={linkClass}>
+            Planet
+          </NavLink>
           <span className="flex-1" />
           {account ? (
             <>
@@ -49,7 +52,7 @@ export function Layout() {
           )}
         </nav>
       </header>
-      <main className="mx-auto max-w-3xl space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <main className={`mx-auto space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${wide ? 'max-w-7xl' : 'max-w-3xl'}`}>
         <Outlet />
       </main>
     </div>

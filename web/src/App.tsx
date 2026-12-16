@@ -9,6 +9,7 @@ import { RoundPage } from '@/features/arena/RoundPage';
 import { ArenaBattlePage, BattlePage } from '@/features/battles/BattlePage';
 import { ComparePage } from '@/features/battles/ComparePage';
 import { DemoList } from '@/features/battles/DemoList';
+import { PlanetDemo } from '@/features/planets/PlanetDemo';
 import { GameList, GamePage } from '@/features/games/GamePages';
 
 export function App() {
@@ -31,6 +32,9 @@ export function App() {
               <Route path="/admin" element={<AdminPage />} />
             </Route>
             <Route path="/demos" element={<DemoList />} />
+          </Route>
+          <Route element={<Layout wide />}>
+            <Route path="/planet" element={<PlanetDemo />} />
           </Route>
           {/* the battle viewer takes the whole screen */}
           <Route element={<RequireAuth />}>
