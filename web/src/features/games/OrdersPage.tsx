@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '@/api/client';
+import { Button } from '@/components/ui/button';
+import { errorText, useAsync } from '@/lib/useAsync';
+import { useAuth } from '@/features/auth/AuthContext';
+import techData from '../../../../Data/tech.csv?raw';
+
+const technologyNames = new Map(techData.replace(/^\uFEFF/, '').trim().split(/\r?\n/).slice(1).map((line) => {
+  const [id, name] = line.split('|');
+  return [id!, name!] as const;
+}));
+
+export function OrdersPage({ demo = false }: { demo?: boolean }) {
+  const { id = '' } = useParams();
+  const { onEvent } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [notice, setNotice] = useState('');
+  const { data, error, reload } = useAsync(async () => {
+    const [galaxy, research, production, units, market, diplomacy] = await Promise.all(demo
+      ? [api.demoMap(), api.demoResearch(), api.demoProduction(), api.demoUnits(), api.demoMarket(), api.demoDiplomacy()] as const
+      : [api.galaxyMap(id), api.research(id), api.production(id), api.galaxyUnits(id), api.market(id), api.diplomacy(id)] as const);
+    return { galaxy, research, production, units, market, diplomacy };
+  }, [demo, id]);
+  useEffect(() => {
+    if (!demo) return onEvent((event) => { if (event.game_id === id) void reload(); });
+    const timer = window.setInterval(() => void reload(), 10000);
+    return () => window.clearInterval(timer);
+  }, [demo, id, onEvent, reload]);
+  async function cancel(action: () => Promise<unknown>) {
+    setBusy(true); setProblem(''); setNotice('');
+    try { await action(); await reload(); setNotice('Order cancelled.'); }
+    catch (err) { setProblem(errorText(err)); } finally { setBusy(false); }
+  }
+  const systemName = (systemId: string) => data?.galaxy.systems.find((system) => system.id === systemId)?.name ?? systemId;
+  const research = data?.research.technologies.filter((technology) => technology.ordered_points > 0) ?? [];
+  const industry = data?.galaxy.systems.flatMap((system) => Object.entries(system.pending_industry ?? {}).map(([industryId, amount]) => ({ system, industryId, amount }))) ?? [];
+  const moving = data?.units.filter((unit) => unit.from_system !== unit.to_system) ?? [];
+  const transfers = data?.diplomacy.empires.filter((empire) => empire.credits_pending > 0) ?? [];
+  const count = research.length + industry.length + moving.length + transfers.length + (data?.production.orders.length ?? 0) + (data?.market.orders.length ?? 0);
+  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Orders</h1>
+    {demo && <p className="text-sm text-muted-foreground">Shared demo orders · changes apply to everyone.</p>}
+    {(problem || error) && <p role="alert">{problem || error}</p>}{notice && <p role="status">{notice}</p>}
+    {!data && !error && <p>Loading orders…</p>}
+    {data && <><p className="text-sm text-muted-foreground">Round {data.galaxy.round}</p>{count === 0 && <p>No pending orders.</p>}
+      {research.map((technology) => <OrderRow key={`research-${technology.id}`} label={`Research · ${technologyNames.get(technology.id) ?? technology.id} · ${technology.ordered_points} points`} busy={busy} cancel={() => void cancel(() => demo ? api.demoSetResearch(technology.id, 0) : api.setResearch(id, technology.id, 0))} />)}
+      {industry.map(({ system, industryId, amount }) => <OrderRow key={`industry-${system.id}-${industryId}`} label={`${system.name} · ${data.galaxy.industry_options.find((item) => item.id === industryId)?.name ?? industryId} · ${amount} queued`} busy={busy} cancel={() => void cancel(() => demo ? api.demoIndustry(system.id, industryId, 0) : api.setIndustry(id, system.id, industryId, 0))} />)}
+      {data.production.orders.map((order) => <OrderRow key={`production-${order.id}`} label={`${systemName(order.system_id)} · ${order.operation} · ${order.value}`} busy={busy} cancel={() => void cancel(() => demo ? api.demoCancelProduction(order.id) : api.cancelProduction(id, order.id))} />)}
+      {moving.map((unit) => <OrderRow key={`${unit.kind}-${unit.id}`} label={`${unit.name} · ${systemName(unit.from_system)} → ${systemName(unit.to_system)}`} busy={busy} cancel={() => void cancel(() => demo ? api.demoMoveUnits({ kind: unit.kind, unit_ids: [unit.id], destination: null }) : api.moveUnits(id, { kind: unit.kind, unit_ids: [unit.id], destination: null }))} />)}
+      {data.market.orders.map((order) => <OrderRow key={`market-${order.id}`} label={`${systemName(order.system_id)} · ${order.action} ${order.amount} ${order.resource} @ ${order.price}`} busy={busy} cancel={() => void cancel(() => demo ? api.demoCancelMarket(order.id) : api.cancelMarket(id, order.id))} />)}
+      {transfers.map((empire) => <OrderRow key={`credits-${empire.id}`} label={`Transfer ${empire.credits_pending} credits to ${empire.name}`} busy={busy} cancel={() => void cancel(() => demo ? api.demoCredits(empire.id, 0) : api.diplomacyCredits(id, empire.id, 0))} />)}
+    </>}
+  </div>;
+}
+
+function OrderRow({ label, busy, cancel }: { label: string; busy: boolean; cancel: () => void }) {
+  return <div className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm"><span>{label}</span><Button size="sm" variant="outline" disabled={busy} onClick={cancel} aria-label={`Cancel ${label}`}>Cancel</Button></div>;
+}
