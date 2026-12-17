@@ -6,6 +6,7 @@ import type { Counts, Industry } from './demoData';
 import { PlanetScene } from './PlanetScene';
 import { ConnectedSystems } from './ConnectedSystems';
 import { GalaxyViewport, MapConnections } from './GalaxyViewport';
+import { TradeArrow } from './TradeArrow';
 
 import alloySymbol from '../../../../Packages/anw/gui/media/af.png';
 import mineSymbol from '../../../../Packages/anw/gui/media/cm.png';
@@ -107,14 +108,13 @@ function GalaxyMap({ onSelect, turn, returning, center, built, queues, stockpile
               const dx = to.map[0] - from.map[0];
               const dy = to.map[1] - from.map[1];
               return (
-                <button type="button" key={route.id} className="planet-map-route"
+                <button type="button" key={route.id} className="planet-map-route" data-one-time={route.schedule === 'One time'}
                   style={{ left: `${from.map[0] + dx * 0.4}%`, top: `${from.map[1] + dy * 0.4}%` }}
                   title={`${route.amount} ${route.cargo} · ${route.schedule}`}
                   aria-label={`Trade route from ${from.name} to ${to.name}: ${route.cargo}`}
                   aria-pressed={selectedRoute === route.id}
                   onClick={() => { setSelectedRoute((current) => current === route.id ? null : route.id); setSource(null); setNotice(''); setTradeStep(null); }}>
-                  <span aria-hidden="true" className={`planet-map-route-arrow planet-map-route-arrow-${route.schedule === 'Every turn' ? 'alloys' : 'arrays'}`}
-                    style={{ transform: `rotate(atan2(${dy}cqh, ${dx}cqw))` }} />
+                  <TradeArrow resources={[route.cargo.startsWith('Alloy') ? 'alloy' : route.cargo === 'Energy Crystals' ? 'energy_crystals' : 'intelligent_arrays']} angle={`rotate(atan2(${dy}cqh, ${dx}cqw))`} />
                 </button>
               );
             })}

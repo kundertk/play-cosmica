@@ -2358,6 +2358,8 @@ export interface components {
             } | null;
             /** Name */
             name: string;
+            /** Orbit Ships */
+            orbit_ships: components["schemas"]["OrbitShipOut"][];
             /** Owner Id */
             owner_id: string;
             /** Pending Industry */
@@ -2641,6 +2643,16 @@ export interface components {
         NicknameIn: {
             /** Nickname */
             nickname: string;
+        };
+        /** OrbitShipOut */
+        OrbitShipOut: {
+            /** Hull */
+            hull: string;
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "tiny" | "small" | "large";
         };
         /** PasswordIn */
         PasswordIn: {

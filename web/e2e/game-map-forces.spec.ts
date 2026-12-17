@@ -6,12 +6,27 @@ test('show stationed forces and movement orders on the galaxy map', async ({ pag
     { from_system: '1', to_system: '2', kind: 'ship', count: 2 },
     { from_system: '1', to_system: '2', kind: 'regiment', count: 3 },
   ], systems: [
-    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], stationary_ships: 4, stationary_regiments: 2, resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], stationary_ships: 4, stationary_regiments: 2, orbit_ships: Array.from({ length: 4 }, () => ({ hull: 'SCT', size: 'small' })), resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '2', name: 'Port', x: 2, y: 2, owner_id: '2', cities: 3, connections: ['1'], stationary_ships: 0, stationary_regiments: 0, resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
   ] } }));
   await page.goto('/game-demo');
   await expect(page.getByLabel('4 ships stationed')).toBeVisible();
+  await expect(page.getByLabel('4 ships stationed').locator('svg.lucide-rocket')).toBeVisible();
   await expect(page.getByLabel('2 regiments stationed')).toBeVisible();
   await expect(page.getByRole('img', { name: '2 ships ordered from Haven to Port' })).toBeVisible();
   await expect(page.getByRole('img', { name: '3 regiments ordered from Haven to Port' })).toBeVisible();
+  await page.getByRole('button', { name: /Haven 5 cities/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  const horizon = page.getByRole('region', { name: 'Haven horizon' });
+  await expect(horizon).toContainText('4 ships in orbit');
+  await expect(horizon.locator('canvas')).toHaveAttribute('data-orbit-models', '4');
+  await horizon.getByRole('button', { name: 'Expand planet view' }).click();
+  const size = await horizon.boundingBox();
+  expect(size!.height).toBeGreaterThan(page.viewportSize()!.height - 2);
+  const firstFrame = await horizon.locator('canvas').screenshot();
+  await page.waitForTimeout(800);
+  const secondFrame = await horizon.locator('canvas').screenshot();
+  expect(firstFrame.equals(secondFrame)).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect(horizon.getByRole('button', { name: 'Expand planet view' })).toBeVisible();
 });

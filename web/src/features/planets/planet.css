@@ -141,13 +141,30 @@
 .planet-facilities button { width: 100%; display: flex; justify-content: space-between; gap: .45rem; text-align: left; padding: .36rem .45rem; border-radius: .35rem; }
 .planet-facilities button:hover { background: #28384f; }
 .planet-panel-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
+.planet-trade-form, .planet-trade-form label { display: grid; gap: .45rem; }
+.planet-trade-form { padding-top: .6rem; border-top: 1px solid #344661; }
+.planet-route-inspection { display: grid; gap: .45rem; padding: .7rem; border: 1px solid #597b9d; border-radius: .4rem; background: #182b42; }
 .planet-panel-section [role=status]:empty { display: none; }
 .planet-panel-section [role=status] { color: #a7e8b4; }
 .game-planet .planet-management-workspace { grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr); align-items: start; }
 .game-planet .planet-visual-column { display: grid; gap: .65rem; min-width: 0; }
 .game-planet .planet-visual-column .planet-viewport { min-height: 15rem; height: clamp(15rem, 28vh, 22rem); }
+.game-planet .planet-visual-column .planet-viewport.planet-viewport-expanded { position: fixed; z-index: 100; inset: 0; width: 100%; height: 100dvh; min-height: 100dvh; border: 0; border-radius: 0; }
+.planet-viewport-expand { position: absolute !important; z-index: 4; top: max(.65rem, env(safe-area-inset-top)); right: max(.65rem, env(safe-area-inset-right)); }
+.planet-orbit-caption { position: absolute; z-index: 2; left: .75rem; bottom: .75rem; padding: .3rem .5rem; border: 1px solid #a6bed178; border-radius: .35rem; background: #122133df; color: #f1f6fe; font-size: .72rem; pointer-events: none; }
 .game-planet .planet-caption h1 { font-size: 1.5rem; }
 .game-planet .planet-visual-column .connected-systems { border: 1px solid #293a57; border-radius: .9rem; background: #101b2c; }
+.compact-galaxy-panel { display: grid; gap: .5rem; min-width: 0; padding: .65rem; border: 1px solid #293a57; border-radius: .9rem; background: #101b2c; }
+.compact-galaxy-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.compact-galaxy-heading h3 { color: #edf4ff; font-size: .8rem; font-weight: 650; }
+.compact-galaxy.planet-map { height: 14rem; min-height: 0; border-radius: .5rem; }
+.compact-galaxy .planet-map-node { width: 5rem; transform: translate(-50%, -.5rem); gap: .1rem; font-size: .62rem; line-height: 1.1; }
+.compact-galaxy .planet-map-node small, .compact-galaxy .planet-map-resources { display: none; }
+.compact-galaxy .planet-map-globe { width: 1rem; }
+.compact-galaxy .planet-map-node[aria-current=location] .planet-map-globe { outline: 2px solid #a7e8b4; outline-offset: 2px; }
+.compact-galaxy .planet-map-forces { font-size: .55rem; }
+.compact-galaxy .planet-map-route { width: 1.4rem; height: 1.4rem; }
+.compact-galaxy .planet-map-route-arrow { width: .9rem; height: .55rem; }
 .planet-management-main { min-width: 0; }
 .planet-owner { font-size: .85rem; font-weight: 400; color: #a7beda; }
 .planet-resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
@@ -187,6 +204,8 @@
   .game-planet .planet-visual-column .planet-viewport { min-height: 12rem; height: 12rem; }
   .game-planet .planet-visual-column .connected-systems { padding: .5rem; }
   .game-planet .planet-visual-column .connected-systems-map { height: 9rem; }
+  .game-planet .planet-visual-column .compact-galaxy-panel { padding: .5rem; }
+  .game-planet .planet-visual-column .compact-galaxy.planet-map { height: 9rem; }
   .planet-panel-section select { font-size: 1rem; }
 }
 @media (max-width: 430px) {
@@ -215,37 +234,18 @@
   pointer-events: auto;
 }
 .planet-map-route:is(:hover, [aria-pressed=true]) { background: #34486c; border-color: #b6d6ff; }
+.planet-map-route[data-one-time=true] { border-style: dashed; }
 .planet-map-route-arrow {
   position: relative;
   display: block;
   width: 1.2rem;
   height: .72rem;
-}
-.planet-map-route-arrow-alloys {
-  background: #8ecbff;
   clip-path: polygon(0 40%, 63% 40%, 63% 0, 100% 50%, 63% 100%, 63% 60%, 0 60%);
 }
-.planet-map-route-arrow-arrays { color: #ffa0a8; }
-.planet-map-route-arrow-arrays::before {
-  position: absolute;
-  content: '';
-  left: 0;
-  right: .2rem;
-  top: 50%;
-  border-bottom: 2px dashed currentColor;
-  transform: translateY(-50%);
-}
-.planet-map-route-arrow-arrays::after {
-  position: absolute;
-  content: '';
-  top: 50%;
-  right: .12rem;
-  width: .48rem;
-  height: .48rem;
-  border-top: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  transform: translateY(-50%) rotate(45deg);
-}
+.trade-color-legend { display: flex; flex-wrap: wrap; gap: .3rem .75rem; color: #b5c6df; font-size: .72rem; }
+.trade-color-legend span { display: inline-flex; align-items: center; gap: .25rem; }
+.trade-color-legend i { width: .55rem; height: .55rem; border-radius: 50%; }
+.planet-map-trade-legend { position: absolute; z-index: 2; top: .6rem; left: .6rem; max-width: calc(100% - 1.2rem); padding: .4rem .55rem; border: 1px solid #405675; border-radius: .4rem; background: #101b2ce8; pointer-events: none; }
 .planet-map-route-detail {
   position: absolute;
   bottom: .85rem;

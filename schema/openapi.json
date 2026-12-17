@@ -1720,6 +1720,13 @@
             "title": "Name",
             "type": "string"
           },
+          "orbit_ships": {
+            "items": {
+              "$ref": "#/components/schemas/OrbitShipOut"
+            },
+            "title": "Orbit Ships",
+            "type": "array"
+          },
           "owner_id": {
             "title": "Owner Id",
             "type": "string"
@@ -1804,7 +1811,8 @@
           "pending_industry",
           "pending_industry_changes",
           "stationary_ships",
-          "stationary_regiments"
+          "stationary_regiments",
+          "orbit_ships"
         ],
         "title": "GalaxySystemOut",
         "type": "object"
@@ -2506,6 +2514,29 @@
           "nickname"
         ],
         "title": "NicknameIn",
+        "type": "object"
+      },
+      "OrbitShipOut": {
+        "properties": {
+          "hull": {
+            "title": "Hull",
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              "tiny",
+              "small",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hull",
+          "size"
+        ],
+        "title": "OrbitShipOut",
         "type": "object"
       },
       "PasswordIn": {

@@ -72,8 +72,8 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await production.getByLabel('Energy Crystals', { exact: true }).fill('10');
   await production.getByRole('button', { name: 'Save production' }).click();
   await expect(production.getByRole('alert')).toHaveText('Production order rejected');
-  await expect(page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Haven, current planet' })).toBeDisabled();
-  await page.getByRole('region', { name: 'Connected systems' }).getByRole('button', { name: 'Warp to Farpoint' }).click();
+  await expect(page.getByRole('region', { name: 'Galaxy map in planet view' }).getByRole('button', { name: 'Haven, current planet' })).toBeDisabled();
+  await page.getByRole('region', { name: 'Galaxy map in planet view' }).getByRole('button', { name: 'Warp to Farpoint' }).click();
   await expect(page.getByRole('region', { name: 'Farpoint horizon' })).toBeVisible();
   await expect(page.getByText('Detailed resources are unavailable.')).toBeVisible();
   await page.getByRole('button', { name: 'Galaxy map', exact: true }).click();

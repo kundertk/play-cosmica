@@ -131,6 +131,11 @@ class IndustryChangeOut(BaseModel):
     amount: int
 
 
+class OrbitShipOut(BaseModel):
+    hull: str
+    size: Literal['tiny', 'small', 'large']
+
+
 class GalaxySystemOut(BaseModel):
     id: str
     name: str
@@ -147,6 +152,7 @@ class GalaxySystemOut(BaseModel):
     pending_industry_changes: list[IndustryChangeOut] | None
     stationary_ships: int
     stationary_regiments: int
+    orbit_ships: list[OrbitShipOut]
 
 
 class CityAllocationIn(Body):

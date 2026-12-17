@@ -54,6 +54,8 @@ def test_map_unit_markers_never_include_other_empires_units_or_orders(server):
     second_home = next(item for item in second_map['systems'] if item['id'] == home.id)
     assert first_home['stationary_ships'] == 1
     assert second_home['stationary_ships'] == 1
+    assert first_home['orbit_ships'] == [{'hull': mine[1].myShipHull.abr, 'size': mine[1].myShipHull.size}]
+    assert second_home['orbit_ships'] == [{'hull': theirs[2].myShipHull.abr, 'size': theirs[2].myShipHull.size}]
     first_moves = [item for item in first_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
     second_moves = [item for item in second_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
     assert first_moves == [{'from_system': home.id, 'to_system': destination.id, 'kind': 'ship', 'count': 1}]

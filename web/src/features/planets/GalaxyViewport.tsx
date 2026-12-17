@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { CONNECTIONS, PLANETS } from './demoData';
@@ -33,7 +33,7 @@ interface Pinch {
   worldY: number;
 }
 
-export function GalaxyViewport({ center, children, points = demoPoints, connections = demoConnections, widthPercent = 160, heightPercent = 150 }: { center: readonly [number, number]; children: ReactNode; points?: MapPoint[]; connections?: [number, number][]; widthPercent?: number; heightPercent?: number }) {
+export function GalaxyViewport({ center, children, points = demoPoints, connections = demoConnections, widthPercent = 160, heightPercent = 150, compact = false, onViewChange }: { center: readonly [number, number]; children: ReactNode; points?: MapPoint[]; connections?: [number, number][]; widthPercent?: number; heightPercent?: number; compact?: boolean; onViewChange?: (center: readonly [number, number]) => void }) {
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -54,6 +54,7 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
       width: 100 * view.clientWidth / view.scrollWidth,
       height: 100 * view.clientHeight / view.scrollHeight,
     });
+    onViewChange?.([(view.scrollLeft + view.clientWidth / 2) / view.scrollWidth * 100, (view.scrollTop + view.clientHeight / 2) / view.scrollHeight * 100]);
   }
 
   useLayoutEffect(() => {
@@ -65,7 +66,7 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
     const observer = new ResizeObserver(syncWindow);
     observer.observe(view);
     return () => observer.disconnect();
-  }, [center]);
+  }, [center[0], center[1]]);
 
   useLayoutEffect(() => {
     const view = viewport.current;
@@ -76,6 +77,24 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
       syncWindow();
     }
   }, [zoom]);
+
+  useEffect(() => {
+    const view = viewport.current;
+    if (!compact || !view) return;
+    function zoomWithWheel(event: WheelEvent) {
+      event.preventDefault();
+      const element = view!;
+      const next = Math.min(2.5, Math.max(0.5, zoomValue.current * Math.exp(-event.deltaY * 0.002)));
+      if (Math.abs(next - zoomValue.current) < 0.001) return;
+      const bounds = element.getBoundingClientRect();
+      const offsetX = event.clientX - bounds.left, offsetY = event.clientY - bounds.top;
+      zoomCenter.current = { x: (element.scrollLeft + offsetX) / element.scrollWidth, y: (element.scrollTop + offsetY) / element.scrollHeight, offsetX, offsetY };
+      zoomValue.current = next;
+      setZoom(next);
+    }
+    view.addEventListener('wheel', zoomWithWheel, { passive: false });
+    return () => view.removeEventListener('wheel', zoomWithWheel);
+  }, [compact]);
 
   function changeZoom(next: number) {
     const view = viewport.current;
@@ -184,21 +203,22 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
 
   return (
     <>
-      <div ref={viewport} role="region" aria-label="Pannable galaxy map" tabIndex={0}
+      <div ref={viewport} role="region" aria-label={compact ? 'Pannable compact galaxy map' : 'Pannable galaxy map'} aria-description={compact ? 'Drag to pan. Pinch, use the mouse wheel, or press plus and minus to zoom.' : undefined} tabIndex={0}
         className="planet-map-viewport" onScroll={syncWindow}
         onPointerDown={startDrag} onPointerMove={pan} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
+        onKeyDown={(event) => { if (compact && event.target === event.currentTarget && (event.key === '+' || event.key === '=' || event.key === '-')) { event.preventDefault(); changeZoom(zoomValue.current + (event.key === '-' ? -0.2 : 0.2)); } }}
         onClickCapture={(event) => { if (suppressClick.current && event.detail !== 0) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
         <div className="planet-map-world-size" style={{ width: `${widthPercent * zoom}%`, height: `${heightPercent * zoom}%` }}>
           <div className="planet-map-world-space" style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}>{children}</div>
         </div>
       </div>
-      <div className="planet-map-zoom" role="group" aria-label="Galaxy zoom">
+      {!compact && <div className="planet-map-zoom" role="group" aria-label="Galaxy zoom">
         <Button type="button" variant="secondary" size="sm" aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => changeZoom(zoom - 0.2)}>−</Button>
         <span aria-live="polite">{Math.round(zoom * 100)}%</span>
         <Button type="button" variant="secondary" size="sm" aria-label="Zoom in" disabled={zoom >= 2.5} onClick={() => changeZoom(zoom + 0.2)}>+</Button>
         <Button type="button" variant="secondary" size="sm" onClick={() => changeZoom(1)}>Reset</Button>
-      </div>
-      <button type="button" className="planet-minimap" aria-label="Galaxy minimap"
+      </div>}
+      {!compact && <button type="button" className="planet-minimap" aria-label="Galaxy minimap"
         aria-description="Click or drag to move the map. Use arrow keys to pan."
         onKeyDown={panWithKeys}
         onClick={(event) => {
@@ -223,7 +243,7 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
             width: `${windowRect.width}%`, height: `${windowRect.height}%`,
           }} />
         </span>
-      </button>
+      </button>}
     </>
   );
 }

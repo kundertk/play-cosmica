@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { loadHullOutlines, SpriteTextures } from '@/viewer/assets';
+import { ShipGeometries, ShipVisual } from '@/viewer/shipVisual';
 import { INDUSTRIES, industryIds, PLANETS, SITES } from './demoData';
 import type { Counts, Industry } from './demoData';
 import './planet.css';
@@ -39,7 +41,7 @@ function landscape(planet: Planet) {
   return new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true }));
 }
 
-function building(industry: Industry, count: number) {
+function building(industry: Industry, count: number, animations: ((seconds: number) => void)[]) {
   const group = new THREE.Group();
   const steel = new THREE.MeshStandardMaterial({ color: '#66707b', roughness: 0.64, metalness: 0.26 });
   const paint = new THREE.MeshStandardMaterial({ color: INDUSTRIES[industry].color, roughness: 0.63 });
@@ -63,7 +65,14 @@ function building(industry: Industry, count: number) {
         part(new THREE.CylinderGeometry(0.16, 0.24, 2.5, 9), steel, x, 1.5, -0.4);
         part(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 9), paint, x, 2.75, -0.4);
         const smog = new THREE.MeshBasicMaterial({ color: '#93837a', transparent: true, opacity: 0.19, depthWrite: false });
-        for (let i = 0; i < 4; i++) part(new THREE.IcosahedronGeometry(0.25 + i * 0.14, 1), smog, x + i * 0.32, 3 + i * 0.23, -0.4 - i * 0.15);
+        for (let i = 0; i < 4; i++) {
+          const puff = part(new THREE.IcosahedronGeometry(0.3, 1), smog, x, 3, -0.4);
+          animations.push((seconds) => {
+            const progress = (seconds * 0.18 + i / 4) % 1;
+            puff.position.set(x + progress * 1.25, 2.9 + progress * 1.6, -0.4 - progress * 0.6);
+            puff.scale.setScalar(0.65 + progress * 1.9);
+          });
+        }
       }
       break;
     case 'mine':
@@ -71,10 +80,14 @@ function building(industry: Industry, count: number) {
         const tier = part(new THREE.RingGeometry(0.6 + ring * 0.48, 1.07 + ring * 0.48, 12), ring % 2 ? steel : stone, 0, 0.11 + ring * 0.15, 0);
         tier.rotation.x = -Math.PI / 2;
       }
-      for (const x of [-0.35, 0.27]) part(new THREE.OctahedronGeometry(0.36), lamp, x, 0.36, 0);
+      for (const x of [-0.35, 0.27]) {
+        const crystal = part(new THREE.OctahedronGeometry(0.36), lamp, x, 0.36, 0);
+        animations.push((seconds) => { crystal.rotation.y = seconds * 0.5 + x; });
+      }
       box(0.65, 0.58, 0.7, 1.8, 0.58, 0.4, paint);
       break;
     case 'synthetic':
+      animations.push((seconds) => { lamp.emissiveIntensity = 0.55 + 0.3 * (1 + Math.sin(seconds * 1.3)); });
       for (let i = 0; i < 3; i++) {
         const height = 2.2 + (i === 1 ? 1.6 : 0.5);
         const x = (i - 1) * 1.12;
@@ -88,10 +101,12 @@ function building(industry: Industry, count: number) {
       const dish = part(new THREE.SphereGeometry(1.05, 20, 9, 0, Math.PI * 2, 0, Math.PI / 2), paint, 0, 2.65, 0);
       dish.scale.y = 0.34;
       dish.rotation.x = 1.1;
+      animations.push((seconds) => { dish.rotation.y = Math.sin(seconds * 0.45) * 0.75; });
       part(new THREE.SphereGeometry(0.13), lamp, 0, 2.8, 0.45);
       break;
     }
     case 'yard':
+      animations.push((seconds) => { lamp.emissiveIntensity = 0.5 + 0.5 * (1 + Math.sin(seconds * 2)); });
       box(4.4, 0.3, 0.58, 0, 0, 0);
       for (const x of [-1.65, 0, 1.65]) {
         box(0.35, 0.35, 2.6, x, 0, 0);
@@ -103,7 +118,8 @@ function building(industry: Industry, count: number) {
       break;
     case 'gate':
       part(new THREE.TorusGeometry(1.45, 0.18, 8, 30), steel, 0, 0, 0);
-      part(new THREE.TorusGeometry(1.25, 0.055, 8, 30), lamp, 0, 0, 0.08);
+      const innerRing = part(new THREE.TorusGeometry(1.25, 0.055, 8, 30), lamp, 0, 0, 0.08);
+      animations.push((seconds) => { innerRing.scale.setScalar(1 + 0.035 * Math.sin(seconds * 2)); lamp.emissiveIntensity = 0.7 + 0.4 * Math.sin(seconds * 2); });
       for (const x of [-1.4, 1.4]) box(0.4, 0.78, 0.48, x, 0, 0, paint);
       group.rotation.y = 0.42;
       break;
@@ -123,14 +139,18 @@ interface Props {
   queued: Counts;
   selected: Industry | null;
   onSelect: (industry: Industry) => void;
+  orbitShips?: readonly { hull: string; size: 'tiny' | 'small' | 'large' }[];
+  empireId?: string;
 }
 
-export function PlanetScene({ planet, built, queued, selected, onSelect }: Props) {
+export function PlanetScene({ planet, built, queued, selected, onSelect, orbitShips = [], empireId = '0' }: Props) {
   const surface = useRef<HTMLCanvasElement>(null);
   const [markers, setMarkers] = useState<Markers>({});
+  const sceneKey = JSON.stringify([planet, built, queued, orbitShips, empireId]);
   useEffect(() => {
     const canvas = surface.current;
     if (!canvas) return;
+    canvas.dataset.orbitModels = '0';
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
     camera.position.set(0, 5, 18);
@@ -143,6 +163,12 @@ export function PlanetScene({ planet, built, queued, selected, onSelect }: Props
     });
 
     let renderer: THREE.WebGLRenderer | undefined;
+    let disposed = false;
+    let frame = 0;
+    let geometries: ShipGeometries | undefined;
+    let textures: SpriteTextures | undefined;
+    const orbiters: ShipVisual[] = [];
+    const animations: ((seconds: number) => void)[] = [];
     try {
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
@@ -155,7 +181,7 @@ export function PlanetScene({ planet, built, queued, selected, onSelect }: Props
       scene.add(ocean);
       for (const { id, position, count } of objects) {
         if (count > 0) {
-          const structure = building(id, count);
+          const structure = building(id, count, animations);
           structure.position.copy(position);
           scene.add(structure);
         }
@@ -169,6 +195,23 @@ export function PlanetScene({ planet, built, queued, selected, onSelect }: Props
           scaffold.position.copy(position).add(new THREE.Vector3(count > 0 ? 2 : 0, 0.72, 0));
           scene.add(scaffold);
         }
+      }
+      if (orbitShips.length) {
+        void loadHullOutlines().then((outlines) => {
+          if (disposed || !renderer) return;
+          geometries = new ShipGeometries(outlines);
+          textures = new SpriteTextures(new THREE.LoadingManager(() => { if (!disposed) renderer?.render(scene, camera); }));
+          const empire = Number.parseInt(empireId, 10);
+          for (const ship of orbitShips.slice(0, 8)) {
+            if (!outlines.hulls[ship.hull.toLowerCase()]) continue;
+            const visual = new ShipVisual(ship.hull, ship.size, geometries, textures, orbiters.length);
+            visual.setEmpire(Number.isFinite(empire) && empire >= 0 && empire <= 8 ? empire : 0, '#a8c8dd');
+            visual.group.scale.setScalar(2.2);
+            scene.add(visual.group);
+            orbiters.push(visual);
+          }
+          canvas.dataset.orbitModels = String(orbiters.length);
+        }).catch(() => { /* The landscape still works if ship assets are unavailable. */ });
       }
     } catch {
       // Keep the horizon and facility controls usable on devices without WebGL.
@@ -188,11 +231,30 @@ export function PlanetScene({ planet, built, queued, selected, onSelect }: Props
       renderer?.setSize(width, height, false);
       renderer?.render(scene, camera);
     }
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function animate(time: number) {
+      if (disposed) return;
+      const elapsed = reducedMotion ? 0 : time * 0.00006;
+      animations.forEach((update) => update(reducedMotion ? 0 : time / 1000));
+      orbiters.forEach((ship, index) => {
+        const angle = elapsed + index * Math.PI * 2 / Math.max(orbiters.length, 1);
+        ship.group.position.set(Math.sin(angle) * 12, 10 + Math.cos(angle) * 1.5, -25 + Math.cos(angle) * 3);
+        ship.group.rotation.set(0.18, -angle - Math.PI / 2, 0.08);
+      });
+      renderer?.render(scene, camera);
+      if (!reducedMotion) frame = requestAnimationFrame(animate);
+    }
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
+    animate(0);
     return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
       observer.disconnect();
+      for (const ship of orbiters) { scene.remove(ship.group); ship.dispose(); }
+      geometries?.dispose();
+      textures?.dispose();
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh || object instanceof THREE.LineSegments)) return;
         object.geometry.dispose();
@@ -201,7 +263,7 @@ export function PlanetScene({ planet, built, queued, selected, onSelect }: Props
       });
       renderer?.dispose();
     };
-  }, [planet, built, queued]);
+  }, [sceneKey]);
 
   return (
     <div className="planet-scene" style={{ background: `linear-gradient(180deg, ${planet.sky} 15%, ${planet.haze} 64%, ${planet.ground} 100%)` }}>
