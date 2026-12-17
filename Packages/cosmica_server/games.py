@@ -159,10 +159,16 @@ class GameService:
         changes = {}
         stationary = {}
         orbit_ships = {}
+        enemy_ships = {}
         movements = {}
         for kind, collection in (('ship', galaxy.ships), ('regiment', galaxy.regiments)):
             for unit in collection.values():
                 if unit.empireID != empire_id:
+                    if (kind == 'ship' and unit.fromSystem == unit.toSystem
+                            and unit.fromSystem in galaxy.systems
+                            and galaxy.systems[unit.fromSystem].myEmpireID == empire_id):
+                        key = (unit.fromSystem, unit.empireID, unit.myShipHull.abr, unit.myShipHull.size)
+                        enemy_ships[key] = enemy_ships.get(key, 0) + 1
                     continue
                 if unit.fromSystem == unit.toSystem:
                     key = (unit.fromSystem, kind)
@@ -199,6 +205,9 @@ class GameService:
                 'stationary_ships': stationary.get((data['id'], 'ship'), 0),
                 'stationary_regiments': stationary.get((data['id'], 'regiment'), 0),
                 'orbit_ships': orbit_ships.get(data['id'], []),
+                'enemy_ships': [{'empire_id': owner, 'hull': hull, 'size': size, 'count': count}
+                                for (system_id, owner, hull, size), count in enemy_ships.items()
+                                if system_id == data['id']],
             })
         options = [{'id': industry.id, 'name': industry.name,
                     'researched': bool(empire.techTree[industry.techReq].complete),

@@ -10,8 +10,8 @@ import { ArenaBattlePage, BattlePage, GalaxyBattlePage } from '@/features/battle
 import { ComparePage } from '@/features/battles/ComparePage';
 import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
-import { PlanetDemo } from '@/features/planets/PlanetDemo';
 import { MockupPage } from '@/features/mockups/MockupGame';
+import { PlanetMockup } from '@/features/mockups/PlanetMockup';
 import { MockupLayout } from '@/features/mockups/MockupLayout';
 import { OrdersPage } from '@/features/games/OrdersPage';
 import { EmpirePage } from '@/features/games/EmpirePage';
@@ -73,7 +73,7 @@ export function App() {
           </Route>
           <Route element={<MockupLayout />}>
             <Route path="/mockups" element={<Navigate to="/mockups/planet" replace />} />
-            <Route path="/mockups/planet" element={<PlanetDemo />} />
+            <Route path="/mockups/planet" element={<PlanetMockup />} />
             <Route path="/mockups/battles" element={<DemoList />} />
             <Route path="/mockups/simulator" element={<SimulatorPage />} />
             {['movement', 'shipyard', 'military', 'designs', 'research', 'trade', 'market', 'market-history', 'diplomacy', 'captains', 'orders', 'mail', 'history', 'settings', 'lobby'].map((page) => (

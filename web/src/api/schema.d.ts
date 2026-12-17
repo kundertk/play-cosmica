@@ -2350,6 +2350,11 @@ export interface components {
             city_allocation: number[] | null;
             /** Connections */
             connections: string[];
+            /**
+             * Enemy Ships
+             * @default []
+             */
+            enemy_ships: components["schemas"]["VisibleEnemyShipOut"][];
             /** Id */
             id: string;
             /** Industry */
@@ -2969,6 +2974,20 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VisibleEnemyShipOut */
+        VisibleEnemyShipOut: {
+            /** Count */
+            count: number;
+            /** Empire Id */
+            empire_id: string;
+            /** Hull */
+            hull: string;
+            /**
+             * Size
+             * @enum {string}
+             */
+            size: "tiny" | "small" | "large";
         };
         /** WeaponSpec */
         WeaponSpec: {

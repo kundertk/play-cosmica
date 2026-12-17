@@ -1698,6 +1698,14 @@
             "title": "Connections",
             "type": "array"
           },
+          "enemy_ships": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/VisibleEnemyShipOut"
+            },
+            "title": "Enemy Ships",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3375,6 +3383,39 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VisibleEnemyShipOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "empire_id": {
+            "title": "Empire Id",
+            "type": "string"
+          },
+          "hull": {
+            "title": "Hull",
+            "type": "string"
+          },
+          "size": {
+            "enum": [
+              "tiny",
+              "small",
+              "large"
+            ],
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hull",
+          "size",
+          "empire_id",
+          "count"
+        ],
+        "title": "VisibleEnemyShipOut",
         "type": "object"
       },
       "WeaponSpec": {

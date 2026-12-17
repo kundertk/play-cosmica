@@ -139,14 +139,15 @@ interface Props {
   queued: Counts;
   selected: Industry | null;
   onSelect: (industry: Industry) => void;
-  orbitShips?: readonly { hull: string; size: 'tiny' | 'small' | 'large' }[];
+  orbitShips?: readonly { hull: string; size: 'tiny' | 'small' | 'large'; empire_id?: string }[];
   empireId?: string;
+  bombardment?: boolean;
 }
 
-export function PlanetScene({ planet, built, queued, selected, onSelect, orbitShips = [], empireId = '0' }: Props) {
+export function PlanetScene({ planet, built, queued, selected, onSelect, orbitShips = [], empireId = '0', bombardment = false }: Props) {
   const surface = useRef<HTMLCanvasElement>(null);
   const [markers, setMarkers] = useState<Markers>({});
-  const sceneKey = JSON.stringify([planet, built, queued, orbitShips, empireId]);
+  const sceneKey = JSON.stringify([planet, built, queued, orbitShips, empireId, bombardment]);
   useEffect(() => {
     const canvas = surface.current;
     if (!canvas) return;
@@ -168,6 +169,7 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
     let geometries: ShipGeometries | undefined;
     let textures: SpriteTextures | undefined;
     const orbiters: ShipVisual[] = [];
+    const enemyOrbiters: ShipVisual[] = [];
     const animations: ((seconds: number) => void)[] = [];
     try {
       renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -179,6 +181,46 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
       ocean.rotation.x = -Math.PI / 2;
       ocean.position.set(0, 0, -65);
       scene.add(ocean);
+      if (bombardment) {
+        for (let i = 0; i < 4; i++) {
+          const x = (i - 1.5) * 5;
+          const start = new THREE.Vector3();
+          const end = new THREE.Vector3(x + 1, Math.max(0.5, elevation(planet, x + 1, -30)), -30);
+          const tail = new THREE.Vector3();
+          let launchCycle = -1;
+          const torpedo = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffe6a3' }));
+          const trail = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([start, start]), new THREE.LineBasicMaterial({ color: '#ff7847', transparent: true, opacity: 0.9 }));
+          const blast = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 1), new THREE.MeshBasicMaterial({ color: '#ffc354', transparent: true, opacity: 0.8, depthWrite: false }));
+          blast.position.copy(end);
+          const fire = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.2, 7), new THREE.MeshBasicMaterial({ color: '#ff6424', transparent: true, opacity: 0.85, depthWrite: false }));
+          fire.position.copy(end).add(new THREE.Vector3(0, 0.5, 0));
+          scene.add(torpedo, trail, blast, fire);
+          animations.push((seconds) => {
+            const clock = seconds + i * 0.7;
+            const phase = clock % 2.6;
+            const source = enemyOrbiters[i % enemyOrbiters.length];
+            const impactTime = phase - 1.15;
+            blast.visible = !!source && impactTime >= 0 && impactTime < 0.35;
+            fire.visible = !!source && impactTime >= 0 && impactTime < 1.35;
+            if (blast.visible) blast.scale.setScalar(0.4 + impactTime * 3);
+            if (fire.visible) fire.scale.set(1, 0.75 + 0.25 * Math.sin(seconds * 14 + i), 1);
+            torpedo.visible = trail.visible = !!source && phase < 1.15;
+            if (!torpedo.visible) return;
+            const cycle = Math.floor(clock / 2.6);
+            if (cycle !== launchCycle) {
+              start.copy(source!.group.position);
+              launchCycle = cycle;
+            }
+            const progress = phase / 1.15;
+            torpedo.position.lerpVectors(start, end, progress);
+            tail.lerpVectors(start, end, Math.max(0, progress - 0.17));
+            const points = trail.geometry.getAttribute('position') as THREE.BufferAttribute;
+            points.setXYZ(0, torpedo.position.x, torpedo.position.y, torpedo.position.z);
+            points.setXYZ(1, tail.x, tail.y, tail.z);
+            points.needsUpdate = true;
+          });
+        }
+      }
       for (const { id, position, count } of objects) {
         if (count > 0) {
           const structure = building(id, count, animations);
@@ -201,16 +243,18 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
           if (disposed || !renderer) return;
           geometries = new ShipGeometries(outlines);
           textures = new SpriteTextures(new THREE.LoadingManager(() => { if (!disposed) renderer?.render(scene, camera); }));
-          const empire = Number.parseInt(empireId, 10);
           for (const ship of orbitShips.slice(0, 8)) {
             if (!outlines.hulls[ship.hull.toLowerCase()]) continue;
             const visual = new ShipVisual(ship.hull, ship.size, geometries, textures, orbiters.length);
+            const empire = Number.parseInt(ship.empire_id ?? empireId, 10);
             visual.setEmpire(Number.isFinite(empire) && empire >= 0 && empire <= 8 ? empire : 0, '#a8c8dd');
             visual.group.scale.setScalar(2.2);
             scene.add(visual.group);
             orbiters.push(visual);
+            if (ship.empire_id && ship.empire_id !== empireId) enemyOrbiters.push(visual);
           }
           canvas.dataset.orbitModels = String(orbiters.length);
+          if (reducedMotion) animate(0);
         }).catch(() => { /* The landscape still works if ship assets are unavailable. */ });
       }
     } catch {
@@ -235,12 +279,12 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
     function animate(time: number) {
       if (disposed) return;
       const elapsed = reducedMotion ? 0 : time * 0.00006;
-      animations.forEach((update) => update(reducedMotion ? 0 : time / 1000));
       orbiters.forEach((ship, index) => {
         const angle = elapsed + index * Math.PI * 2 / Math.max(orbiters.length, 1);
         ship.group.position.set(Math.sin(angle) * 12, 10 + Math.cos(angle) * 1.5, -25 + Math.cos(angle) * 3);
         ship.group.rotation.set(0.18, -angle - Math.PI / 2, 0.08);
       });
+      animations.forEach((update) => update(reducedMotion ? 0 : time / 1000));
       renderer?.render(scene, camera);
       if (!reducedMotion) frame = requestAnimationFrame(animate);
     }
@@ -273,10 +317,10 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
         const marker = markers[id];
         if (!marker) return null;
         return (
-          <button key={id} type="button" onClick={() => onSelect(id)} aria-pressed={selected === id}
+          <button key={id} type="button" onClick={() => onSelect(id)} aria-label={INDUSTRIES[id].name} aria-pressed={selected === id}
             className="planet-marker" style={{ left: `${marker.x}%`, top: `${marker.y}%` }}>
             {queued[id] ? <span className="planet-construction" aria-label="Under construction" /> : <span className="planet-marker-dot" />}
-            <span>{INDUSTRIES[id].name}</span>
+            <span className="planet-marker-label" aria-hidden="true">{INDUSTRIES[id].name}</span>
           </button>
         );
       })}

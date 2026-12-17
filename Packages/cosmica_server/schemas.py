@@ -136,6 +136,11 @@ class OrbitShipOut(BaseModel):
     size: Literal['tiny', 'small', 'large']
 
 
+class VisibleEnemyShipOut(OrbitShipOut):
+    empire_id: str
+    count: int
+
+
 class GalaxySystemOut(BaseModel):
     id: str
     name: str
@@ -153,6 +158,7 @@ class GalaxySystemOut(BaseModel):
     stationary_ships: int
     stationary_regiments: int
     orbit_ships: list[OrbitShipOut]
+    enemy_ships: list[VisibleEnemyShipOut] = []
 
 
 class CityAllocationIn(Body):

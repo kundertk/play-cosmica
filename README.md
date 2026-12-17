@@ -117,9 +117,7 @@ Galaxy battle recordings, snapshots, results, and engine keyframes are kept unde
 
 The **Mockups** menu also includes sample screens for galaxy-game orders and management. Their shared demo queue lasts for the current visit.
 
-Open **Mockups** in the top navigation and select **Galaxy and planet** to explore three connected demo planets. Select a planet to see its generated horizon,
-use the corner arrows to visit its neighbors, and select **Galaxy map** to zoom out. Add industry in the side panel and
-select **Advance demo turn** to complete construction. The demo uses sample data that resets on reload.
+Open **Mockups** and select **Galaxy and planet** to explore fictional planets using the same management view. Select a planet and use the magnifying glass (or double-click it) to open its horizon and panel. The sample supports city allocation, construction, trade and simulated turn advancement; it is local to the visit and does not change the shared game demo. The market, shipyard, military and units sections are not simulated here yet.
 
 ## Playing Arena
 

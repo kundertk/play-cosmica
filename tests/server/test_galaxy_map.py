@@ -31,7 +31,7 @@ def test_galaxy_map_visibility_and_membership(server):
         assert system['connections'] == source['connectedSystems']
 
 
-def test_map_unit_markers_never_include_other_empires_units_or_orders(server):
+def test_map_shows_enemy_hulls_only_at_owned_systems_and_hides_their_orders(server):
     from cosmica_server import galaxies
     from battle_helpers import armed_designs, put_ships_in_system
     admin = server.admin()
@@ -44,6 +44,7 @@ def test_map_unit_markers_never_include_other_empires_units_or_orders(server):
     destination = galaxy.getMyCaptialSystem('2')
     mine = put_ships_in_system(galaxy, home, '1', [armed_designs(galaxy.empires['1'])[0].id] * 2)
     theirs = put_ships_in_system(galaxy, home, '2', [armed_designs(galaxy.empires['2'])[0].id] * 3)
+    put_ships_in_system(galaxy, destination, '2', [armed_designs(galaxy.empires['2'])[0].id])
     mine[0].toSystem = destination.id
     theirs[0].toSystem = destination.id
     theirs[1].toSystem = destination.id
@@ -56,6 +57,10 @@ def test_map_unit_markers_never_include_other_empires_units_or_orders(server):
     assert second_home['stationary_ships'] == 1
     assert first_home['orbit_ships'] == [{'hull': mine[1].myShipHull.abr, 'size': mine[1].myShipHull.size}]
     assert second_home['orbit_ships'] == [{'hull': theirs[2].myShipHull.abr, 'size': theirs[2].myShipHull.size}]
+    assert first_home['enemy_ships'] == [{'empire_id': '2', 'hull': theirs[2].myShipHull.abr, 'size': theirs[2].myShipHull.size, 'count': 1}]
+    assert next(item for item in first_map['systems'] if item['id'] == destination.id)['enemy_ships'] == []
+    assert second_home['enemy_ships'] == []
+    assert all(not item['enemy_ships'] for item in second_map['systems'])
     first_moves = [item for item in first_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
     second_moves = [item for item in second_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
     assert first_moves == [{'from_system': home.id, 'to_system': destination.id, 'kind': 'ship', 'count': 1}]
