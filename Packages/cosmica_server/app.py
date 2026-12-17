@@ -187,6 +187,22 @@ def create_app(settings=None, factory=None):
     def demo_map():
         return games.demo_map()
 
+    @demo.get('/battles', response_model=list[S.GalaxyBattleOut])
+    def demo_battles():
+        return games.demo_battles()
+
+    @demo.get('/battles/{battle_id}', response_model=S.GalaxyBattleOut)
+    def demo_battle(battle_id: str):
+        return games.demo_battles(battle_id)
+
+    @demo.get('/battles/{battle_id}/recording', response_class=FileResponse)
+    def demo_battle_recording(battle_id: str):
+        return FileResponse(games.demo_battles(battle_id, 'recording'), media_type='application/octet-stream')
+
+    @demo.get('/battles/{battle_id}/rules', response_class=FileResponse)
+    def demo_battle_rules(battle_id: str):
+        return FileResponse(games.demo_battles(battle_id, 'rules'), media_type='application/json')
+
     @demo.get('/production', response_model=S.ProductionOut)
     def demo_production():
         return games.demo_production()
@@ -323,6 +339,22 @@ def create_app(settings=None, factory=None):
     @gr.get('/{game_id}/map', response_model=S.GalaxyMapOut, summary='Galaxy map visible to your empire')
     def galaxy_map(game_id: str, account=Depends(current_account)):
         return games.galaxy_map(account, game_id)
+
+    @gr.get('/{game_id}/battles', response_model=list[S.GalaxyBattleOut])
+    def galaxy_battles(game_id: str, account=Depends(current_account)):
+        return games.galaxy_battles(account, game_id)
+
+    @gr.get('/{game_id}/battles/{battle_id}', response_model=S.GalaxyBattleOut)
+    def galaxy_battle(game_id: str, battle_id: str, account=Depends(current_account)):
+        return games.galaxy_battles(account, game_id, battle_id)
+
+    @gr.get('/{game_id}/battles/{battle_id}/recording', response_class=FileResponse)
+    def galaxy_battle_recording(game_id: str, battle_id: str, account=Depends(current_account)):
+        return FileResponse(games.galaxy_battles(account, game_id, battle_id, 'recording'), media_type='application/octet-stream')
+
+    @gr.get('/{game_id}/battles/{battle_id}/rules', response_class=FileResponse)
+    def galaxy_battle_rules(game_id: str, battle_id: str, account=Depends(current_account)):
+        return FileResponse(games.galaxy_battles(account, game_id, battle_id, 'rules'), media_type='application/json')
 
     @gr.get('/{game_id}/production', response_model=S.ProductionOut)
     def production(game_id: str, account=Depends(current_account)):

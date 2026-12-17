@@ -373,14 +373,31 @@ def write_rules(rules, directory):
     return path
 
 
-def run_battles(galaxy, battles, command, rules_dir, workers=4, options=None):
+def run_battles(galaxy, battles, command, rules_dir, workers=4, options=None, recording_dir=None):
     """Fight ship battles with the engine, several at the same time, then apply each result to the galaxy
     (one after the other, in the order of `battles`). Returns one message per battle in the same order,
     the same texts `Galaxy.runShipBattle` returns. A battle the engine fails on leaves the galaxy as it was."""
     rules = build_rules(galaxy)
     write_rules(rules, rules_dir)
-    requests = [build_request(battle, rules['version'], options) for battle in battles]
-    outcomes = run_engines(requests, list(command) + ['--rules-dir', rules_dir], workers=workers)
+    opts = dict(options or {})
+    if recording_dir:
+        opts['record'] = True
+        os.makedirs(recording_dir, exist_ok=True)
+    requests = [build_request(battle, rules['version'], opts) for battle in battles]
+    requests_by_id = {request['battle']['id']: request for request in requests}
+    base_command = list(command) + ['--rules-dir', rules_dir]
+    if recording_dir:
+        def command_for(request):
+            battle_id = request['battle']['id']
+            if not str(battle_id).isdigit():
+                raise ValueError('Invalid battle id')
+            folder = os.path.join(recording_dir, str(battle_id))
+            os.makedirs(folder, exist_ok=True)
+            return base_command + ['--recording-file', os.path.join(folder, 'recording.json.gz'),
+                                   '--record-file', os.path.join(folder, 'keyframes.jsonl')]
+        outcomes = run_engines(requests, command_for, workers=workers)
+    else:
+        outcomes = run_engines(requests, base_command, workers=workers)
     messages = []
     for battle in battles:
         outcome = outcomes[battle.id]
@@ -389,8 +406,23 @@ def run_battles(galaxy, battles, command, rules_dir, workers=4, options=None):
             continue
         result, stats = outcome
         try:
+            if recording_dir:
+                folder = os.path.join(recording_dir, str(battle.id))
+                if not os.path.isfile(os.path.join(folder, 'recording.json.gz')) or not os.path.isfile(os.path.join(folder, 'keyframes.jsonl')):
+                    raise ValueError('battle recording or keyframes were not produced')
+                participants = sorted({ship['empireID'] for ship in battle.shipsDict.values()})
+                metadata = {'id': str(battle.id), 'round': battle.round, 'system_id': battle.systemID,
+                            'system_name': battle.systemName, 'rules_version': rules['version'],
+                            'participants': participants, 'ticks': result['ticks'], 'ended_by': result['endedBy'],
+                            'ships': len(result['ships']), 'survivors': sum(1 for ship in result['ships'].values() if ship['alive'])}
+                for filename, data in [('request.json', requests_by_id[battle.id]), ('result.json', result), ('metadata.json', metadata)]:
+                    with open(os.path.join(folder, filename), 'w') as out:
+                        json.dump(data, out)
             apply_result(galaxy, battle, result)
         except Exception as e:                      # a result that does not fit the galaxy must not stop the round
+            if recording_dir:
+                import shutil
+                shutil.rmtree(folder, ignore_errors=True)
             messages.append('galaxy->runShipBattle result error at %s: %s' % (battle.systemName, e))
             continue
         messages.append('ShipBattle success')

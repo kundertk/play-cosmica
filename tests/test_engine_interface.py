@@ -528,6 +528,15 @@ class TestRunningBattlesForTheGalaxy(object):
         assert len(messages) == 1 and 'result error' in messages[0]
         assert sorted(galaxy.ships) == ships
 
+    def test_missing_recording_does_not_apply_battle_result(self, galaxy, database, tmp_path):
+        arena, battle = build_scenario(galaxy, even=True)
+        ships = sorted(galaxy.ships)
+        messages = engineio.run_battles(galaxy, [battle], fake('file:%s' % self.ENGINE_RESULT),
+                                        str(tmp_path / 'rules'), recording_dir=str(tmp_path / 'recordings'))
+        assert 'battle recording or keyframes were not produced' in messages[0]
+        assert sorted(galaxy.ships) == ships
+        assert not list((tmp_path / 'recordings').glob('*/metadata.json'))
+
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = os.path.join(ROOT, 'engine-cli', 'dist', 'cli.bundle.mjs')
@@ -565,3 +574,24 @@ class TestDefaultEngine(object):
         messages = engineio.run_battles(galaxy, [battle], server_main().DEFAULT_ENGINE, str(tmp_path / 'rules'))
         assert messages == ['ShipBattle success']
         assert all(sid not in galaxy.ships for sid in enemy)   # three strong ships against one weak one
+
+    @pytest.mark.skipif(not (os.path.isfile(BUNDLE) and __import__('shutil').which('node')), reason='needs node and the engine bundle')
+    def test_a_galaxy_battle_records_snapshot_result_and_playback(self, galaxy, database, tmp_path):
+        import gzip
+        arena, battle = build_scenario(galaxy)
+        records = tmp_path / 'battles'
+        messages = engineio.run_battles(galaxy, [battle], server_main().DEFAULT_ENGINE, str(tmp_path / 'rules'), recording_dir=str(records))
+        assert messages == ['ShipBattle success']
+        folder = records / battle.id
+        request = json.loads((folder / 'request.json').read_text())
+        result = json.loads((folder / 'result.json').read_text())
+        metadata = json.loads((folder / 'metadata.json').read_text())
+        with gzip.open(folder / 'recording.json.gz', 'rt') as recording:
+            assert json.load(recording)['battleId'] == battle.id
+        frames = [json.loads(line) for line in (folder / 'keyframes.jsonl').read_text().splitlines()]
+        assert any(frame['kind'] == 'keyframe' for frame in frames)
+        assert any(frame['kind'] == 'hash' for frame in frames)
+        assert request['options']['record'] is True
+        assert result['battleId'] == battle.id
+        assert metadata['rules_version'] == request['rulesVersion']
+        assert set(metadata['participants']) == {ship['empireID'] for ship in battle.shipsDict.values()}

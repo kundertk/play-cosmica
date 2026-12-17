@@ -16,7 +16,7 @@ import { DEFAULT_SHINE } from '@/viewer/shipVisual';
 import type { BattleScene, CameraMode, SceneOptions } from '@/viewer/scene';
 import { EventLog } from './EventLog';
 import { ShipDetails, ShipList } from './ShipPanel';
-import { useArenaBattle, useBattle } from './useBattle';
+import { useArenaBattle, useBattle, useGalaxyBattle } from './useBattle';
 import type { LoadedBattle } from './useBattle';
 import { usePlayback } from './usePlayback';
 
@@ -34,6 +34,15 @@ export function ArenaBattlePage() {
   const state = useArenaBattle(id, Number(round));
   if (state.status === 'loading') return <Centered to={`/games/${id}`}>Loading battle…</Centered>;
   if (state.status === 'error') return <Centered to={`/games/${id}`}>Could not load the battle: {state.message}</Centered>;
+  return <BattleScreen battle={state.battle} />;
+}
+
+export function GalaxyBattlePage({ demo = false }: { demo?: boolean }) {
+  const { id, battleId } = useParams();
+  const back = demo ? '/game-demo/reports' : `/games/${id}/reports`;
+  const state = useGalaxyBattle(id, battleId, demo);
+  if (state.status === 'loading') return <Centered to={back}>Loading battle…</Centered>;
+  if (state.status === 'error') return <Centered to={back}>Could not load the battle: {state.message}</Centered>;
   return <BattleScreen battle={state.battle} />;
 }
 

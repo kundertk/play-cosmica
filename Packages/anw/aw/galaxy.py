@@ -1592,7 +1592,8 @@ class Galaxy(root.Root):
             if engineBattles:
                 from anw.war import engineio
                 rulesDir = globals.battleRulesDir or '../Database/%s/rules' % self.name
-                resultslist.extend(engineio.run_battles(self, engineBattles, globals.battleEngineCommand, rulesDir))
+                resultslist.extend(engineio.run_battles(self, engineBattles, globals.battleEngineCommand, rulesDir,
+                                                       recording_dir=getattr(self, '_web_battle_recording_dir', None)))
                     
             return str(resultslist)
         except:

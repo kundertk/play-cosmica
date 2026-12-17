@@ -7,6 +7,7 @@ export type GalaxyMap = Schemas['GalaxyMapOut'];
 export type CityAllocation = Schemas['CityAllocationIn'];
 export type Research = Schemas['ResearchOut'];
 export type GalaxyMessage = Schemas['GalaxyMessageOut'];
+export type GalaxyBattle = Schemas['GalaxyBattleOut'];
 export type GalaxyMessageIn = Schemas['GalaxyMessageIn'];
 export type GalaxyUnit = Schemas['GalaxyUnitOut'];
 export type UnitMovement = Schemas['UnitMovementIn'];
@@ -87,6 +88,8 @@ export const api = {
     post<Account>('/auth/password', { current_password, new_password }),
 
   demoProduction: () => get<Production>('/demo/production'),
+  galaxyBattles: (base: string) => get<GalaxyBattle[]>(`${base}/battles`),
+  galaxyBattle: (base: string, battleId: string) => get<GalaxyBattle>(`${base}/battles/${encodeURIComponent(battleId)}`),
   galaxyDesigner: (base: string) => get<GalaxyDesigner>(`${base}/designer`),
   galaxyCheckDesign: (base: string, body: DesignIn) => post<DesignCheck>(`${base}/designer/check`, body),
   galaxySaveDesign: (base: string, body: DesignIn, id?: string) => id ? request<string>('PUT', `${base}/designer/designs/${encodeURIComponent(id)}`, body) : post<string>(`${base}/designer/designs`, body),

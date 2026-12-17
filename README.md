@@ -111,7 +111,9 @@ simulation runs in the browser and opens the regular battle viewer. Choose a pil
 
 ## Planet demo
 
-Open **Game demo** in the navigation for a shared galaxy. The server creates it on first use, and all visitors can inspect it, end a turn, or reset it to its initial state. The demo is shared across visitors and persists in the server data directory. The demo includes the galaxy and planet views, city production, research, industry construction, unit movement, and round reports. Additional galaxy operations are still being connected.
+Open **Game demo** in the navigation for a shared galaxy. The server creates it on first use, and all visitors can inspect it, end a turn, or reset it to its initial state. The demo is shared across visitors and persists in the server data directory. The demo includes the galaxy and planet views, research, designs, production, movement, trade, and round reports. Open **Round reports** to watch recorded battles from completed rounds. Resetting the demo clears its battle history. Additional galaxy operations are still being connected.
+
+Galaxy battle recordings, snapshots, results, and engine keyframes are kept under `server-data/games/<game-id>/battles/<round>/<battle-id>/` (the shared demo uses `server-data/demo-galaxy/battles/`). Players can view battles their empire participated in. Battles fought before recording was enabled do not have web replays.
 
 The **Mockups** menu also includes sample screens for galaxy-game orders and management. Their shared demo queue lasts for the current visit.
 

@@ -6,7 +6,7 @@ import { Layout } from '@/features/auth/Layout';
 import { DesignerPage } from '@/features/arena/DesignerPage';
 import { DesignsPage } from '@/features/arena/DesignsPage';
 import { RoundPage } from '@/features/arena/RoundPage';
-import { ArenaBattlePage, BattlePage } from '@/features/battles/BattlePage';
+import { ArenaBattlePage, BattlePage, GalaxyBattlePage } from '@/features/battles/BattlePage';
 import { ComparePage } from '@/features/battles/ComparePage';
 import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
@@ -85,7 +85,9 @@ export function App() {
           {/* the battle viewer takes the whole screen */}
           <Route element={<RequireAuth />}>
             <Route path="/games/:id/rounds/:round/battle" element={<ArenaBattlePage />} />
+            <Route path="/games/:id/battles/:battleId" element={<GalaxyBattlePage />} />
           </Route>
+          <Route path="/game-demo/battles/:battleId" element={<GalaxyBattlePage demo />} />
           <Route path="/simulator" element={<Navigate to="/mockups/simulator" replace />} />
           <Route path="/battle/:id" element={<BattlePage />} />
           {/* development tool: the recording next to a re-simulation in the browser */}

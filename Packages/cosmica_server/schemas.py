@@ -253,6 +253,18 @@ class GalaxyMessageOut(BaseModel):
     body: list[str]
 
 
+class GalaxyBattleOut(BaseModel):
+    id: str
+    round: int
+    system_id: str
+    system_name: str
+    rules_version: str
+    ticks: int
+    ended_by: str
+    ships: int
+    survivors: int
+
+
 class ResearchTechnologyOut(BaseModel):
     id: str
     completed: bool

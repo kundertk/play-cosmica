@@ -11,6 +11,7 @@ import os
 import pickle
 import shutil
 import threading
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -989,16 +990,82 @@ class GameService:
             directory = Path(self.settings.data_dir) / 'demo-galaxy'
             galaxy = galaxies.load_galaxy(directory / 'initial.pickle')
             galaxies.save_galaxy(galaxy, directory / 'galaxy.pickle')
+            shutil.rmtree(directory / 'battles', ignore_errors=True)
             return self._map_view(galaxy, '1')
 
     def demo_end_round(self):
         with self.lock:
             galaxy = self._demo_galaxy()
-            result = galaxy.endRound()
+            result = self._recorded_galaxy_round(galaxy, Path(self.settings.data_dir) / 'demo-galaxy')
             if result != 1:
                 raise conflict('round_failed', 'The demo round could not be completed: %s' % result)
             galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
             return self._map_view(galaxy, '1')
+
+    @staticmethod
+    def _recorded_galaxy_round(galaxy, directory):
+        """Stage recordings until the round succeeds; unpublished rounds stay inaccessible."""
+        directory.mkdir(parents=True, exist_ok=True)
+        round_number = galaxy.currentRound
+        with tempfile.TemporaryDirectory(prefix='battle-stage-', dir=directory) as stage:
+            galaxy._web_battle_recording_dir = stage
+            try:
+                result = galaxy.endRound()
+            finally:
+                del galaxy._web_battle_recording_dir
+            if result == 1:
+                root = directory / 'battles'
+                root.mkdir(exist_ok=True)
+                destination = root / str(round_number)
+                if destination.exists():
+                    shutil.rmtree(destination)
+                # Move each finished battle, leaving the temporary directory itself for cleanup.
+                destination.mkdir()
+                for item in Path(stage).iterdir():
+                    if (item / 'metadata.json').is_file():
+                        shutil.move(str(item), str(destination / item.name))
+            return result
+
+    @staticmethod
+    def _battle_history(galaxy, empire_id, directory):
+        root = directory / 'battles'
+        visible = set(galaxy.empires[empire_id].myShipBattles)
+        battles = []
+        if root.is_dir():
+            for metadata_path in root.glob('*/*/metadata.json'):
+                try:
+                    with metadata_path.open() as source:
+                        meta = json.load(source)
+                    if (str(meta['id']) in visible and empire_id in meta['participants'] and
+                            meta['round'] < galaxy.currentRound and (metadata_path.parent / 'recording.json.gz').is_file()):
+                        battles.append(meta)
+                except (OSError, ValueError, KeyError, TypeError):
+                    log.warning('Skipping invalid battle metadata %s', metadata_path)
+        return sorted(battles, key=lambda battle: (battle['round'], int(battle['id'])), reverse=True)
+
+    def galaxy_battles(self, account, game_id, battle_id=None, file=None):
+        with self.lock, self.db() as s:
+            game, member = self.member_game(s, account, game_id)
+            if game.kind != 'galaxy' or game.state not in ('running', 'finished') or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not available.')
+            return self._battle_access(self._galaxy(game), member.empire_id, self._game_dir(game_id), battle_id, file)
+
+    def demo_battles(self, battle_id=None, file=None):
+        with self.lock:
+            return self._battle_access(self._demo_galaxy(), '1', Path(self.settings.data_dir) / 'demo-galaxy', battle_id, file)
+
+    def _battle_access(self, galaxy, empire_id, directory, battle_id, file):
+        battles = self._battle_history(galaxy, empire_id, directory)
+        if battle_id is None:
+            return battles
+        battle = next((row for row in battles if row['id'] == battle_id), None)
+        if battle is None:
+            raise not_found('Battle is unavailable.')
+        if file == 'recording':
+            return directory / 'battles' / str(battle['round']) / battle['id'] / 'recording.json.gz'
+        if file == 'rules':
+            return self.arena.rules_file(battle['rules_version'])
+        return battle
 
     def list_games(self, account, all_games=False):
         with self.db() as s:
@@ -1270,7 +1337,7 @@ class GameService:
             old_round = galaxy.currentRound
             galaxies.copy_file(path, path.parent / 'backups' / ('round-%d.pickle' % old_round))
             self._prune(path.parent / 'backups', 'round-*.pickle')
-            result = galaxy.endRound()
+            result = self._recorded_galaxy_round(galaxy, path.parent)
             now = utcnow()
             if result != 1:
                 log.error('endRound failed in game %s: %s', game_id, result)

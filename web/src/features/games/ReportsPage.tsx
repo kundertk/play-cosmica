@@ -11,6 +11,7 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoMail() : api.galaxyMail(id), [demo, id]);
   const diplomacy = useAsync(() => demo ? api.demoDiplomacy() : api.diplomacy(id), [demo, id]);
+  const battles = useAsync(() => api.galaxyBattles(demo ? '/demo' : `/games/${encodeURIComponent(id)}`), [demo, id]);
   const [recipient, setRecipient] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,10 +23,10 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = data?.find((message) => message.id === selectedId) ?? data?.[0];
   useEffect(() => {
-    if (!demo) return onEvent((event) => { if (event.game_id === id) void reload(); });
-    const timer = window.setInterval(() => void reload(), 10000);
+    if (!demo) return onEvent((event) => { if (event.game_id === id) { void reload(); void battles.reload(); } });
+    const timer = window.setInterval(() => { void reload(); void battles.reload(); }, 10000);
     return () => window.clearInterval(timer);
-  }, [demo, id, onEvent, reload]);
+  }, [demo, id, onEvent, reload, battles.reload]);
   async function send(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setProblem(''); setNotice('');
     const signature = JSON.stringify([target, message]);
@@ -40,6 +41,7 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
   return <div className="space-y-4">
     <Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link>
     <h1 className="text-xl font-semibold">Round reports</h1>
+    <section aria-label="Battle history" className="space-y-2 rounded-lg border border-border p-4"><h2 className="font-semibold">Battle history</h2>{battles.error && <p role="alert">{battles.error}</p>}{battles.data?.length === 0 && <p className="text-sm text-muted-foreground">No recorded battles yet.</p>}{battles.data?.map((battle) => <div key={battle.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Round {battle.round} · {battle.system_name} · {battle.survivors} of {battle.ships} ships survived</span><Link className="underline" to={`${demo ? '/game-demo' : `/games/${id}`}/battles/${encodeURIComponent(battle.id)}`}>Watch replay</Link></div>)}</section>
     {(error || diplomacy.error || problem) && <p role="alert">{problem || error || diplomacy.error}</p>}{notice && <p role="status">{notice}</p>}
     <form className="space-y-3 rounded-lg border border-border p-4" onSubmit={(event) => void send(event)}>
       <h2 className="font-semibold">Send message</h2>
