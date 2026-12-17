@@ -25,11 +25,24 @@ interface Drag {
   top: number;
 }
 
+interface TouchPoint { x: number; y: number }
+interface Pinch {
+  distance: number;
+  zoom: number;
+  worldX: number;
+  worldY: number;
+}
+
 export function GalaxyViewport({ center, children, points = demoPoints, connections = demoConnections, widthPercent = 160, heightPercent = 150 }: { center: readonly [number, number]; children: ReactNode; points?: MapPoint[]; connections?: [number, number][]; widthPercent?: number; heightPercent?: number }) {
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [zoom, setZoom] = useState(1);
-  const zoomCenter = useRef<{ x: number; y: number } | null>(null);
+  const zoomValue = useRef(1);
+  const zoomCenter = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const touches = useRef(new Map<number, TouchPoint>());
+  const touchStart = useRef<TouchPoint | null>(null);
+  const pinch = useRef<Pinch | null>(null);
+  const suppressClick = useRef(false);
   const [windowRect, setWindowRect] = useState({ left: 0, top: 0, width: 100, height: 100 });
 
   function syncWindow() {
@@ -58,7 +71,7 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
     const view = viewport.current;
     const target = zoomCenter.current;
     if (view && target) {
-      view.scrollTo(target.x * view.scrollWidth - view.clientWidth / 2, target.y * view.scrollHeight - view.clientHeight / 2);
+      view.scrollTo(target.x * view.scrollWidth - target.offsetX, target.y * view.scrollHeight - target.offsetY);
       zoomCenter.current = null;
       syncWindow();
     }
@@ -67,15 +80,34 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
   function changeZoom(next: number) {
     const view = viewport.current;
     const clamped = Math.min(2.5, Math.max(0.5, Math.round(next * 10) / 10));
-    if (!view || clamped === zoom) return;
+    if (!view || clamped === zoomValue.current) return;
     zoomCenter.current = {
       x: (view.scrollLeft + view.clientWidth / 2) / view.scrollWidth,
       y: (view.scrollTop + view.clientHeight / 2) / view.scrollHeight,
+      offsetX: view.clientWidth / 2, offsetY: view.clientHeight / 2,
     };
+    zoomValue.current = clamped;
     setZoom(clamped);
   }
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      const view = event.currentTarget;
+      if (touches.current.size === 0) { suppressClick.current = false; touchStart.current = { x: event.clientX, y: event.clientY }; }
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (touches.current.size === 1) drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
+      if (touches.current.size === 2) {
+        const [a, b] = [...touches.current.values()];
+        const bounds = view.getBoundingClientRect();
+        const midpoint = { x: (a!.x + b!.x) / 2 - bounds.left, y: (a!.y + b!.y) / 2 - bounds.top };
+        pinch.current = { distance: Math.hypot(a!.x - b!.x, a!.y - b!.y) || 1, zoom: zoomValue.current,
+          worldX: (view.scrollLeft + midpoint.x) / view.scrollWidth, worldY: (view.scrollTop + midpoint.y) / view.scrollHeight };
+        suppressClick.current = true;
+        drag.current = null;
+      }
+      return;
+    }
+    if (event.pointerType === 'mouse') suppressClick.current = false;
     if (event.pointerType !== 'mouse' || event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
     const view = event.currentTarget;
     drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, left: view.scrollLeft, top: view.scrollTop };
@@ -84,12 +116,48 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
   }
 
   function pan(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      if (!touches.current.has(event.pointerId)) return;
+      const view = event.currentTarget;
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const start = touchStart.current;
+      if (start && Math.hypot(start.x - event.clientX, start.y - event.clientY) > 6) suppressClick.current = true;
+      if (pinch.current && touches.current.size >= 2) {
+        const [a, b] = [...touches.current.values()];
+        const bounds = view.getBoundingClientRect();
+        const next = Math.min(2.5, Math.max(0.5, pinch.current.zoom * Math.hypot(a!.x - b!.x, a!.y - b!.y) / pinch.current.distance));
+        const offsetX = (a!.x + b!.x) / 2 - bounds.left;
+        const offsetY = (a!.y + b!.y) / 2 - bounds.top;
+        const target = { x: pinch.current.worldX, y: pinch.current.worldY, offsetX, offsetY };
+        if (Math.abs(next - zoomValue.current) > 0.001) {
+          zoomCenter.current = target;
+          zoomValue.current = next;
+          setZoom(next);
+        } else {
+          view.scrollTo(target.x * view.scrollWidth - offsetX, target.y * view.scrollHeight - offsetY);
+        }
+      } else if (drag.current?.pointer === event.pointerId && suppressClick.current) {
+        view.scrollTo(drag.current.left + drag.current.x - event.clientX, drag.current.top + drag.current.y - event.clientY);
+      }
+      return;
+    }
     const start = drag.current;
     if (start?.pointer !== event.pointerId) return;
     event.currentTarget.scrollTo(start.left + start.x - event.clientX, start.top + start.y - event.clientY);
   }
 
   function stopDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      touches.current.delete(event.pointerId);
+      pinch.current = null;
+      const remaining = [...touches.current.entries()][0];
+      if (remaining) {
+        const [pointer, point] = remaining;
+        drag.current = { pointer, x: point.x, y: point.y, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop };
+        touchStart.current = point;
+      } else { drag.current = null; touchStart.current = null; }
+      return;
+    }
     if (drag.current?.pointer === event.pointerId) drag.current = null;
   }
 
@@ -118,7 +186,8 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
     <>
       <div ref={viewport} role="region" aria-label="Pannable galaxy map" tabIndex={0}
         className="planet-map-viewport" onScroll={syncWindow}
-        onPointerDown={startDrag} onPointerMove={pan} onLostPointerCapture={stopDrag}>
+        onPointerDown={startDrag} onPointerMove={pan} onPointerUp={stopDrag} onPointerCancel={stopDrag} onLostPointerCapture={stopDrag}
+        onClickCapture={(event) => { if (suppressClick.current && event.detail !== 0) { event.preventDefault(); event.stopPropagation(); suppressClick.current = false; } }}>
         <div className="planet-map-world-size" style={{ width: `${widthPercent * zoom}%`, height: `${heightPercent * zoom}%` }}>
           <div className="planet-map-world-space" style={{ width: `${100 / zoom}%`, height: `${100 / zoom}%`, transform: `scale(${zoom})` }}>{children}</div>
         </div>

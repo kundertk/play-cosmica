@@ -109,10 +109,10 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
           <Button size="sm" variant="outline" onClick={() => { setReturnCenter(points.find((point) => point.id === selected.id)?.map ?? initialCenter.current); setTradeSource(selected.id); setTradePicking(false); setTradeProblem(''); setRouteId(null); setPlanetOpen(false); setFacility(null); }}>Create trade route</Button>
           {tradeProblem && <p role="alert">{tradeProblem}</p>}
         </section>}
-        {selected.owner_id === galaxy.empire_id && selected.city_allocation && onCityAllocation && <CityProduction key={selected.id} system={selected} onSave={(allocation) => onCityAllocation(selected.id, allocation)} />}
+        {selected.owner_id === galaxy.empire_id && selected.city_allocation && onCityAllocation && <CityProduction key={`city-${selected.id}`} system={selected} onSave={(allocation) => onCityAllocation(selected.id, allocation)} />}
         <section className="planet-panel-section"><h3>Development</h3>{selected.industry ? <ul className="planet-facilities">{industryIds.filter((id) => built[id]).map((id) => <li key={id}><button type="button" onClick={() => setFacility(id)}><span>{INDUSTRIES[id].name}</span><strong>{built[id]}</strong></button></li>)}</ul> : <p>Detailed industry is unavailable.</p>}{selected.industry && !industryIds.some((id) => built[id]) && <p>No modeled facilities.</p>}</section>
         {selected.owner_id === galaxy.empire_id && onIndustry && onIndustryChange && <IndustryPanel key={`industry-${selected.id}`} system={selected} options={galaxy.industry_options} onSave={(industryId, amount) => onIndustry(selected.id, industryId, amount)} onChange={(industryId, amount, targetId) => onIndustryChange(selected.id, industryId, amount, targetId)} />}
-        {(demo || gameId) && <MovementPanel key={selected.id} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} onChanged={onUnitsChanged} />}
+        {(demo || gameId) && <MovementPanel key={`movement-${selected.id}`} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} onChanged={onUnitsChanged} />}
         <ConnectedSystems current={selected} neighbors={neighbors} onSelect={(id) => { setSelectedId(id); setFacility(null); }} />
       </aside></div></div>;
   }
