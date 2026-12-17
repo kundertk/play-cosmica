@@ -261,7 +261,19 @@ class Empire(root.Root):
                 if myOrder.round == self.myGalaxy.currentRound:
                     result = 'empire->buildIndustry: Order Type not recognized'
                     mySystem = self.myGalaxy.systems[myOrder.system]
-                    if myOrder.type == 'Add City':
+                    if hasattr(myOrder, 'web_industry_change'):
+                        change = myOrder.web_industry_change
+                        if mySystem.myEmpireID != self.id:
+                            result = 'Industry change failed: %s is no longer owned by your empire' % mySystem.name
+                        elif mySystem.myIndustry[change['source_id']] < change['amount']:
+                            result = 'Industry change failed: facilities are unavailable on %s' % mySystem.name
+                        else:
+                            mySystem.removeIndustry(change['amount'], change['source_id'])
+                            if change['target_id']:
+                                mySystem.addIndustry(change['amount'], change['target_id'])
+                            mySystem.payResources(*[-value for value in change['refund']])
+                            result = 'Changed %d facilities on %s' % (change['amount'], mySystem.name)
+                    elif myOrder.type == 'Add City':
                         result = mySystem.addCity(myOrder.value)
                     elif myOrder.type == 'Add Industry':
                         (amount, indType) = myOrder.value.split('-')
@@ -1503,4 +1515,3 @@ class Empire(root.Root):
             
         text.append('===================================================')    
         return (myExp+exp, text)
-    

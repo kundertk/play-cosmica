@@ -31,6 +31,35 @@ def test_galaxy_map_visibility_and_membership(server):
         assert system['connections'] == source['connectedSystems']
 
 
+def test_map_unit_markers_never_include_other_empires_units_or_orders(server):
+    from cosmica_server import galaxies
+    from battle_helpers import armed_designs, put_ships_in_system
+    admin = server.admin()
+    game = server.create_game(admin)
+    first = server.player(game['code'], 1)
+    second = server.player(game['code'], 2)
+    server.start(admin, game['id'])
+    galaxy = server.games._galaxies[game['id']]
+    home = galaxy.getMyCaptialSystem('1')
+    destination = galaxy.getMyCaptialSystem('2')
+    mine = put_ships_in_system(galaxy, home, '1', [armed_designs(galaxy.empires['1'])[0].id] * 2)
+    theirs = put_ships_in_system(galaxy, home, '2', [armed_designs(galaxy.empires['2'])[0].id] * 3)
+    mine[0].toSystem = destination.id
+    theirs[0].toSystem = destination.id
+    theirs[1].toSystem = destination.id
+    galaxies.save_galaxy(galaxy, server.games._galaxy_path(game['id']))
+    path = API + '/games/' + game['id'] + '/map'
+    first_map, second_map = first.get(path).json(), second.get(path).json()
+    first_home = next(item for item in first_map['systems'] if item['id'] == home.id)
+    second_home = next(item for item in second_map['systems'] if item['id'] == home.id)
+    assert first_home['stationary_ships'] == 1
+    assert second_home['stationary_ships'] == 1
+    first_moves = [item for item in first_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
+    second_moves = [item for item in second_map['unit_movements'] if item['from_system'] == home.id and item['to_system'] == destination.id and item['kind'] == 'ship']
+    assert first_moves == [{'from_system': home.id, 'to_system': destination.id, 'kind': 'ship', 'count': 1}]
+    assert second_moves == [{'from_system': home.id, 'to_system': destination.id, 'kind': 'ship', 'count': 2}]
+
+
 def test_shared_demo_advance_and_reset(server):
     first = server.browser()
     second = server.browser()
@@ -421,6 +450,54 @@ def test_demo_regiment_production_reserves_cancels_and_completes(server):
     units_before = visitor.get(API + '/demo/units').json()
     assert visitor.post(API + '/demo/end-round').status_code == 200
     assert len(visitor.get(API + '/demo/units').json()) == len(units_before) + 1
+
+
+def test_industry_removal_and_upgrade_are_atomic_and_resolve_next_turn(server):
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    original = system.myIndustry['1']
+    system.myIndustry['1'] = original + 2
+    system.citiesUsed += 2
+    galaxy.empires['1'].CR = 1000000
+    system.AL = system.EC = system.IA = 100000
+    galaxy.empires['1'].techTree[galaxy.industrydata['2'].techReq].complete = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    path = API + '/demo/systems/%s/industry/1/change' % system.id
+    before = visitor.get(API + '/demo/map').json()
+    assert visitor.put(path, json={'amount': 1, 'target_id': '3'}).status_code == 400
+    assert visitor.put(path, json={'amount': 1, 'target_id': '2'}).status_code == 400
+    assert visitor.get(API + '/demo/map').json() == before
+    assert visitor.put(path, json={'amount': 10000, 'target_id': None}).status_code == 400
+    queued = visitor.put(path, json={'amount': 1, 'target_id': None})
+    assert queued.status_code == 200, queued.text
+    row = next(item for item in queued.json()['systems'] if item['id'] == system.id)
+    assert row['industry']['1'] == original + 2
+    assert row['resources'] == next(item for item in before['systems'] if item['id'] == system.id)['resources']
+    assert row['pending_industry_changes'] == [{'source_id': '1', 'target_id': None, 'amount': 1}]
+    assert visitor.put(path, json={'amount': 0}).status_code == 200
+    assert visitor.get(API + '/demo/map').json() == before
+    galaxy = server.games._demo_galaxy()
+    galaxy.empires['1'].techTree[galaxy.industrydata['2'].techReq].complete = 1
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    upgrade = visitor.put(path, json={'amount': 1, 'target_id': '2'})
+    assert upgrade.status_code == 200, upgrade.text
+    row = next(item for item in upgrade.json()['systems'] if item['id'] == system.id)
+    assert row['industry']['1'] == original + 2
+    assert row['pending_industry_changes'][0]['target_id'] == '2'
+    result = visitor.post(API + '/demo/end-round')
+    assert result.status_code == 200, result.text
+    after = next(item for item in result.json()['systems'] if item['id'] == system.id)
+    assert after['industry']['1'] == original + 1
+    assert after['industry']['2'] == row['industry']['2'] + 1
+    assert after['pending_industry_changes'] == []
+    assert visitor.put(path, json={'amount': 1, 'target_id': None}).status_code == 200
+    finished = visitor.post(API + '/demo/end-round')
+    assert finished.status_code == 200, finished.text
+    removed = next(item for item in finished.json()['systems'] if item['id'] == system.id)
+    assert removed['industry']['1'] == original
 
 
 def test_demo_ship_production_enforces_technology_and_completes(server):

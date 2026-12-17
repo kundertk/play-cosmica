@@ -287,6 +287,10 @@ def create_app(settings=None, factory=None):
     def demo_industry(system_id: str, industry_id: str, body: S.IndustryAllocationIn):
         return games.demo_set_industry(system_id, industry_id, body.amount)
 
+    @demo.put('/systems/{system_id}/industry/{industry_id}/change', response_model=S.GalaxyMapOut)
+    def demo_change_industry(system_id: str, industry_id: str, body: S.IndustryChangeIn):
+        return games.demo_industry_change(system_id, industry_id, body.amount, body.target_id)
+
     @demo.get('/units', response_model=list[S.GalaxyUnitOut])
     def demo_units():
         return games.demo_units()
@@ -439,6 +443,10 @@ def create_app(settings=None, factory=None):
     @gr.put('/{game_id}/systems/{system_id}/industry/{industry_id}', response_model=S.GalaxyMapOut)
     def set_industry(game_id: str, system_id: str, industry_id: str, body: S.IndustryAllocationIn, account=Depends(current_account)):
         return games.set_industry(account, game_id, system_id, industry_id, body.amount)
+
+    @gr.put('/{game_id}/systems/{system_id}/industry/{industry_id}/change', response_model=S.GalaxyMapOut)
+    def change_industry(game_id: str, system_id: str, industry_id: str, body: S.IndustryChangeIn, account=Depends(current_account)):
+        return games.industry_change(account, game_id, system_id, industry_id, body.amount, body.target_id)
 
     @gr.get('/{game_id}/units', response_model=list[S.GalaxyUnitOut])
     def galaxy_units(game_id: str, account=Depends(current_account)):

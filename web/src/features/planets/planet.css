@@ -52,6 +52,9 @@
 .planet-map-resources b { color: #9dc6ed; }
 .planet-map-resources em { color: #a7e8b4; font-style: normal; }
 .planet-map-world { position: relative; display: block; }
+.planet-map-forces { position: absolute; left: calc(100% + .3rem); top: 0; display: flex; gap: .2rem; white-space: nowrap; color: #b9f1db; font-size: .7rem; }
+.planet-map-forces span, .planet-map-movement { display: inline-flex; align-items: center; gap: .12rem; }
+.planet-map-movement { position: absolute; transform: translate(-50%, -50%); padding: .12rem .25rem; border: 1px solid #74bca2; border-radius: .3rem; background: #102b29; color: #b9f1db; font-size: .7rem; white-space: nowrap; }
 .planet-map-symbols {
   position: absolute;
   right: calc(100% + .18rem);

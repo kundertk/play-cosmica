@@ -823,6 +823,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/systems/{system_id}/industry/{industry_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Demo Change Industry */
+        put: operations["demo_change_industry_api_v1_demo_systems__system_id__industry__industry_id__change_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo/trade": {
         parameters: {
             query?: never;
@@ -1626,6 +1643,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{game_id}/systems/{system_id}/industry/{industry_id}/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Industry */
+        put: operations["change_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__change_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{game_id}/trade": {
         parameters: {
             query?: never;
@@ -2258,6 +2292,8 @@ export interface components {
             systems: components["schemas"]["GalaxySystemOut"][];
             /** Trade Routes */
             trade_routes: components["schemas"]["GalaxyTradeRouteOut"][];
+            /** Unit Movements */
+            unit_movements: components["schemas"]["GalaxyMovementOut"][];
         };
         /** GalaxyMessageIn */
         GalaxyMessageIn: {
@@ -2282,6 +2318,20 @@ export interface components {
             sender_id: string;
             /** Subject */
             subject: string;
+        };
+        /** GalaxyMovementOut */
+        GalaxyMovementOut: {
+            /** Count */
+            count: number;
+            /** From System */
+            from_system: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ship" | "regiment";
+            /** To System */
+            to_system: string;
         };
         /** GalaxyResourcesOut */
         GalaxyResourcesOut: {
@@ -2314,8 +2364,14 @@ export interface components {
             pending_industry: {
                 [key: string]: number;
             } | null;
+            /** Pending Industry Changes */
+            pending_industry_changes: components["schemas"]["IndustryChangeOut"][] | null;
             production: components["schemas"]["GalaxyResourcesOut"] | null;
             resources: components["schemas"]["GalaxyResourcesOut"] | null;
+            /** Stationary Regiments */
+            stationary_regiments: number;
+            /** Stationary Ships */
+            stationary_ships: number;
             /** X */
             x: number;
             /** Y */
@@ -2467,6 +2523,22 @@ export interface components {
         IndustryAllocationIn: {
             /** Amount */
             amount: number;
+        };
+        /** IndustryChangeIn */
+        IndustryChangeIn: {
+            /** Amount */
+            amount: number;
+            /** Target Id */
+            target_id?: string | null;
+        };
+        /** IndustryChangeOut */
+        IndustryChangeOut: {
+            /** Amount */
+            amount: number;
+            /** Source Id */
+            source_id: string;
+            /** Target Id */
+            target_id: string | null;
         };
         /** IndustryOptionOut */
         IndustryOptionOut: {
@@ -7093,6 +7165,96 @@ export interface operations {
             };
         };
     };
+    demo_change_industry_api_v1_demo_systems__system_id__industry__industry_id__change_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                system_id: string;
+                industry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalaxyMapOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     demo_trade_api_v1_demo_trade_put: {
         parameters: {
             query?: never;
@@ -11407,6 +11569,97 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["IndustryAllocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GalaxyMapOut"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__change_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                system_id: string;
+                industry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IndustryChangeIn"];
             };
         };
         responses: {

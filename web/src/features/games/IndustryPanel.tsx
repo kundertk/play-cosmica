@@ -4,18 +4,25 @@ import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { errorText } from '@/lib/useAsync';
 
-export function IndustryPanel({ system, options, onSave }: {
+export function IndustryPanel({ system, options, onSave, onChange }: {
   system: GalaxyMap['systems'][number];
   options: GalaxyMap['industry_options'];
   onSave: (industryId: string, amount: number) => Promise<void>;
+  onChange: (industryId: string, amount: number, targetId: string | null) => Promise<void>;
 }) {
   const [industryId, setIndustryId] = useState(options[0]?.id ?? '');
   const [amount, setAmount] = useState(() => String(system.pending_industry?.[options[0]?.id ?? ''] ?? 0));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [problem, setProblem] = useState('');
+  const [existingId, setExistingId] = useState('');
+  const [changeAmount, setChangeAmount] = useState('1');
   const selected = options.find((option) => option.id === industryId);
   const pending = Object.entries(system.pending_industry ?? {}).filter(([, count]) => count > 0);
+  const existing = options.filter((option) => (system.industry?.[option.id] ?? 0) > 0);
+  const existingChoice = existing.find((option) => option.id === existingId) ?? existing[0];
+  const upgrade = existingChoice && Number(existingChoice.id) % 3 !== 0 ? options.find((option) => Number(option.id) === Number(existingChoice.id) + 1 && option.name.split(' ').slice(1).join(' ') === existingChoice.name.split(' ').slice(1).join(' ')) : undefined;
+  const changes = system.pending_industry_changes ?? [];
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -24,6 +31,11 @@ export function IndustryPanel({ system, options, onSave }: {
       await onSave(industryId, Number(amount));
       setNotice(Number(amount) ? 'Construction queued for this turn.' : 'Construction removed from the queue.');
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
+  }
+  async function change(sourceId: string, quantity: number, targetId: string | null) {
+    setBusy(true); setNotice(''); setProblem('');
+    try { await onChange(sourceId, quantity, targetId); setNotice(quantity ? 'Industry change queued for this turn.' : 'Industry change cancelled.'); }
+    catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
 
   return <section className="planet-panel-section" aria-label="Build industry">
@@ -39,5 +51,14 @@ export function IndustryPanel({ system, options, onSave }: {
     </form>
     <h3>Construction queue</h3>
     {pending.length === 0 ? <p>No construction queued.</p> : <ul>{pending.map(([id, count]) => <li key={id}>+{count} {options.find((option) => option.id === id)?.name ?? id}</li>)}</ul>}
+    <h3>Remove or upgrade facilities</h3>
+    {existing.length === 0 ? <p>No facilities to change.</p> : <><label>Existing facility<NativeSelect value={existingChoice?.id ?? ''} onChange={(event) => { setExistingId(event.target.value); setChangeAmount('1'); }}>
+      {existing.map((option) => <option key={option.id} value={option.id}>{option.name} · {system.industry?.[option.id]} built</option>)}
+    </NativeSelect></label>
+      <label>Facilities to change<Input type="number" min="1" max={system.industry?.[existingChoice?.id ?? ''] ?? 0} step="1" value={changeAmount} onChange={(event) => setChangeAmount(event.target.value)} /></label>
+      <p>Removal refunds resources next turn. An upgrade applies the refund toward the new facility; net costs are reserved now.</p>
+      <div className="planet-panel-actions"><Button size="sm" variant="outline" disabled={busy || !existingChoice || !Number.isInteger(Number(changeAmount)) || Number(changeAmount) < 1 || Number(changeAmount) > (system.industry?.[existingChoice.id] ?? 0)} onClick={() => existingChoice && void change(existingChoice.id, Number(changeAmount), null)}>Queue removal</Button>
+        {upgrade && <Button size="sm" disabled={busy || !upgrade.researched || !Number.isInteger(Number(changeAmount)) || Number(changeAmount) < 1 || Number(changeAmount) > (system.industry?.[existingChoice?.id ?? ''] ?? 0)} title={upgrade.researched ? `Upgrade to ${upgrade.name}` : `Research required for ${upgrade.name}`} onClick={() => existingChoice && void change(existingChoice.id, Number(changeAmount), upgrade.id)}>Upgrade to {upgrade.name}{upgrade.researched ? '' : ' · research required'}</Button>}</div></>}
+    {changes.map((item) => <div key={item.source_id}><p>{item.amount} {options.find((option) => option.id === item.source_id)?.name ?? item.source_id} → {item.target_id ? options.find((option) => option.id === item.target_id)?.name ?? item.target_id : 'removed'}</p><Button size="sm" variant="outline" disabled={busy} onClick={() => void change(item.source_id, 0, null)}>Cancel industry change</Button></div>)}
   </section>;
 }

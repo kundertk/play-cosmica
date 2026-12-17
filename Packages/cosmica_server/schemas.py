@@ -125,6 +125,12 @@ class GalaxyResourcesOut(BaseModel):
     intelligent_arrays: float
 
 
+class IndustryChangeOut(BaseModel):
+    source_id: str
+    target_id: str | None
+    amount: int
+
+
 class GalaxySystemOut(BaseModel):
     id: str
     name: str
@@ -138,6 +144,9 @@ class GalaxySystemOut(BaseModel):
     industry: dict[str, int] | None
     city_allocation: list[int] | None
     pending_industry: dict[str, int] | None
+    pending_industry_changes: list[IndustryChangeOut] | None
+    stationary_ships: int
+    stationary_regiments: int
 
 
 class CityAllocationIn(Body):
@@ -373,12 +382,25 @@ class IndustryAllocationIn(Body):
     amount: int = Field(ge=0, le=10000)
 
 
+class IndustryChangeIn(Body):
+    amount: int = Field(ge=0, le=10000)
+    target_id: str | None = Field(default=None, max_length=40)
+
+
+class GalaxyMovementOut(BaseModel):
+    from_system: str
+    to_system: str
+    kind: Literal['ship', 'regiment']
+    count: int
+
+
 class GalaxyMapOut(BaseModel):
     trade_routes: list[GalaxyTradeRouteOut]
     industry_options: list[IndustryOptionOut]
     empire_id: str
     round: int
     systems: list[GalaxySystemOut]
+    unit_movements: list[GalaxyMovementOut]
 
 
 class MapOut(BaseModel):

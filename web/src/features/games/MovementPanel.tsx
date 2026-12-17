@@ -6,8 +6,8 @@ import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 
-export function MovementPanel({ system, galaxy, demo, gameId }: {
-  system: GalaxyMap['systems'][number]; galaxy: GalaxyMap; demo: boolean; gameId?: string;
+export function MovementPanel({ system, galaxy, demo, gameId, onChanged }: {
+  system: GalaxyMap['systems'][number]; galaxy: GalaxyMap; demo: boolean; gameId?: string; onChanged?: () => Promise<void>;
 }) {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoUnits() : api.galaxyUnits(gameId!), [demo, gameId]);
@@ -32,6 +32,7 @@ export function MovementPanel({ system, galaxy, demo, gameId }: {
       if (demo) await api.demoMoveUnits(body);
       else await api.moveUnits(gameId!, body);
       await reload();
+      await onChanged?.();
       setSelected([]);
       setNotice(target ? 'Movement ordered.' : 'Movement cancelled.');
     } catch (err) { setProblem(errorText(err)); } finally { setBusy(false); }

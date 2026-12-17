@@ -1525,6 +1525,13 @@
             },
             "title": "Trade Routes",
             "type": "array"
+          },
+          "unit_movements": {
+            "items": {
+              "$ref": "#/components/schemas/GalaxyMovementOut"
+            },
+            "title": "Unit Movements",
+            "type": "array"
           }
         },
         "required": [
@@ -1532,7 +1539,8 @@
           "industry_options",
           "empire_id",
           "round",
-          "systems"
+          "systems",
+          "unit_movements"
         ],
         "title": "GalaxyMapOut",
         "type": "object"
@@ -1606,6 +1614,38 @@
           "body"
         ],
         "title": "GalaxyMessageOut",
+        "type": "object"
+      },
+      "GalaxyMovementOut": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "from_system": {
+            "title": "From System",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ship",
+              "regiment"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "to_system": {
+            "title": "To System",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_system",
+          "to_system",
+          "kind",
+          "count"
+        ],
+        "title": "GalaxyMovementOut",
         "type": "object"
       },
       "GalaxyResourcesOut": {
@@ -1698,6 +1738,20 @@
             ],
             "title": "Pending Industry"
           },
+          "pending_industry_changes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IndustryChangeOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Industry Changes"
+          },
           "production": {
             "anyOf": [
               {
@@ -1717,6 +1771,14 @@
                 "type": "null"
               }
             ]
+          },
+          "stationary_regiments": {
+            "title": "Stationary Regiments",
+            "type": "integer"
+          },
+          "stationary_ships": {
+            "title": "Stationary Ships",
+            "type": "integer"
           },
           "x": {
             "title": "X",
@@ -1739,7 +1801,10 @@
           "production",
           "industry",
           "city_allocation",
-          "pending_industry"
+          "pending_industry",
+          "pending_industry_changes",
+          "stationary_ships",
+          "stationary_regiments"
         ],
         "title": "GalaxySystemOut",
         "type": "object"
@@ -2115,6 +2180,64 @@
           "amount"
         ],
         "title": "IndustryAllocationIn",
+        "type": "object"
+      },
+      "IndustryChangeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Amount",
+            "type": "integer"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "IndustryChangeIn",
+        "type": "object"
+      },
+      "IndustryChangeOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "integer"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          }
+        },
+        "required": [
+          "source_id",
+          "target_id",
+          "amount"
+        ],
+        "title": "IndustryChangeOut",
         "type": "object"
       },
       "IndustryOptionOut": {
@@ -8138,6 +8261,127 @@
         ]
       }
     },
+    "/api/v1/demo/systems/{system_id}/industry/{industry_id}/change": {
+      "put": {
+        "operationId": "demo_change_industry_api_v1_demo_systems__system_id__industry__industry_id__change_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "industry_id",
+            "required": true,
+            "schema": {
+              "title": "Industry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndustryChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Demo Change Industry",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
     "/api/v1/demo/trade": {
       "put": {
         "operationId": "demo_trade_api_v1_demo_trade_put",
@@ -13597,6 +13841,136 @@
           }
         },
         "summary": "Set Industry",
+        "tags": [
+          "games"
+        ]
+      }
+    },
+    "/api/v1/games/{game_id}/systems/{system_id}/industry/{industry_id}/change": {
+      "put": {
+        "operationId": "change_industry_api_v1_games__game_id__systems__system_id__industry__industry_id__change_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_id",
+            "required": true,
+            "schema": {
+              "title": "Game Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "system_id",
+            "required": true,
+            "schema": {
+              "title": "System Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "industry_id",
+            "required": true,
+            "schema": {
+              "title": "Industry Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndustryChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GalaxyMapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Change Industry",
         "tags": [
           "games"
         ]
