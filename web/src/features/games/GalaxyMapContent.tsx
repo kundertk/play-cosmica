@@ -7,9 +7,9 @@ import type { TradeResource } from '@/features/planets/TradeArrow';
 type MapPoint = { id: string; map: readonly [number, number] };
 
 /** Shared map layers for the full galaxy and the compact planet workspace map. */
-export function GalaxyMapContent({ galaxy, points, connections, selectedId, onSelect, onRoute, onViewPlanet, compact = false, choosingTrade = false }: {
+export function GalaxyMapContent({ galaxy, points, connections, selectedId, onSelect, onRoute, onViewPlanet, onOpenPlanet, compact = false, choosingTrade = false }: {
   galaxy: GalaxyMap; points: MapPoint[]; connections: [number, number][]; selectedId?: string | null;
-  onSelect: (id: string) => void; onRoute: (id: string) => void; onViewPlanet?: () => void; compact?: boolean; choosingTrade?: boolean;
+  onSelect: (id: string) => void; onRoute: (id: string) => void; onViewPlanet?: () => void; onOpenPlanet?: (id: string) => void; compact?: boolean; choosingTrade?: boolean;
 }) {
   return <>
     <div className="planet-map-grid" /><MapConnections points={points} connections={connections} />
@@ -34,7 +34,7 @@ export function GalaxyMapContent({ galaxy, points, connections, selectedId, onSe
     })}</div>
     {galaxy.systems.map((system, index) => <button key={system.id} type="button" className="planet-map-node" aria-pressed={!compact && selectedId === system.id ? true : undefined}
       aria-label={compact ? (selectedId === system.id ? `${system.name}, current planet` : choosingTrade ? `Select ${system.name} as trade destination` : `Warp to ${system.name}`) : undefined} aria-current={compact && selectedId === system.id ? 'location' : undefined} aria-disabled={compact && selectedId === system.id ? true : undefined}
-      onClick={() => { if (!compact || selectedId !== system.id) onSelect(system.id); }} style={{ left: `${points[index]!.map[0]}%`, top: `${points[index]!.map[1]}%` }}>
+      onClick={() => { if (!compact || selectedId !== system.id) onSelect(system.id); }} onDoubleClick={onOpenPlanet ? () => onOpenPlanet(system.id) : undefined} style={{ left: `${points[index]!.map[0]}%`, top: `${points[index]!.map[1]}%` }}>
       <span className="planet-map-world"><span className="planet-map-globe" style={{ backgroundColor: system.owner_id === galaxy.empire_id ? '#52745b' : '#697f9c', color: '#b4cbeb' }} />{((system.stationary_ships ?? 0) > 0 || (system.stationary_regiments ?? 0) > 0) && <span className="planet-map-forces">{(system.stationary_ships ?? 0) > 0 && <span aria-label={`${system.stationary_ships} ships stationed`}><Rocket size={13} aria-hidden="true" />{system.stationary_ships}</span>}{(system.stationary_regiments ?? 0) > 0 && <span aria-label={`${system.stationary_regiments} regiments stationed`}><Users size={13} aria-hidden="true" />{system.stationary_regiments}</span>}</span>}</span>
       <strong>{system.name}</strong><small>{system.cities} cities · {system.owner_id === galaxy.empire_id ? 'Your empire' : `Empire ${system.owner_id}`}</small>
       {system.resources && <span className="planet-map-resources"><span>AL {system.resources.alloy} <em>+{system.production?.alloy ?? 0}</em></span><span>EC {system.resources.energy_crystals} <em>+{system.production?.energy_crystals ?? 0}</em></span><span>IA {system.resources.intelligent_arrays} <em>+{system.production?.intelligent_arrays ?? 0}</em></span></span>}

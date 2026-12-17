@@ -156,7 +156,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
     <div><h1 className="text-xl font-semibold">Galaxy map</h1><p className="text-sm text-muted-foreground">Round {galaxy.round} · Empire {galaxy.empire_id}</p></div>
     <div className="planet-map game-galaxy-map" aria-label="Galaxy map">
       <GalaxyViewport center={returnCenter ?? initialCenter.current} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent}>
-        <GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected?.id} onSelect={(id) => void selectSystem(id)} onRoute={(id) => { setRouteId(id); setTradeSource(null); setTradePicking(false); }} onViewPlanet={selected && !tradeSource ? () => { compactCenter.current = null; setPlanetOpen(true); } : undefined} />
+        <GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected?.id} onSelect={(id) => void selectSystem(id)} onRoute={(id) => { setRouteId(id); setTradeSource(null); setTradePicking(false); }} onViewPlanet={selected && !tradeSource ? () => { compactCenter.current = null; setPlanetOpen(true); } : undefined} onOpenPlanet={!tradeSource && !tradeBusy ? (id) => { setSelectedId(id); setRouteId(null); compactCenter.current = null; setPlanetOpen(true); } : undefined} />
       </GalaxyViewport>
       {galaxy.trade_routes.length > 0 && <div className="planet-map-trade-legend"><TradeLegend /></div>}
       {tradeSource && <aside className="planet-map-actions" aria-label="Create trade route"><strong>Trade from {galaxy.systems.find((system) => system.id === tradeSource)?.name}</strong>

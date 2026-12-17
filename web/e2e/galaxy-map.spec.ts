@@ -85,4 +85,6 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   expect(returnPosition).toBeLessThan(3);
   await page.getByRole('button', { name: /^Farpoint/ }).click();
   await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('Detailed resources are unavailable.');
+  await page.getByRole('button', { name: /^Haven/ }).dblclick();
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
 });
