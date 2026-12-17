@@ -17,7 +17,7 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from . import galaxies, security
+from . import galaxies, galaxy_designs, security
 from .arena import ArenaService, normalize_settings
 from .db import backup_sqlite
 from .errors import ApiError, bad_request, conflict, forbidden, not_found
@@ -347,6 +347,44 @@ class GameService:
     def demo_production_preview(self, body):
         with self.lock:
             return self._production_preview(self._demo_galaxy(), '1', body)
+
+    def _designer_action(self, galaxy, empire_id, action, spec=None, ref=None):
+        empire = galaxy.empires[empire_id]
+        lab = self.arena.lab
+        if action == 'check':
+            from .arena_lab import normalize_quads
+            return galaxy_designs.checked(lab, galaxy, empire, {**spec, 'quads': normalize_quads(spec['quads'])})
+        if action == 'save':
+            return galaxy_designs.save(lab, galaxy, empire, spec, ref)
+        return {'catalog': galaxy_designs.catalog_for(lab, galaxy, empire),
+                'designs': galaxy_designs.library(lab, galaxy, empire), 'designs_left': empire.designsLeft}
+
+    def designer(self, account, game_id, action='read', spec=None, ref=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            original = self._galaxy(game)
+            if action == 'save' and original.empires[member.empire_id].roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing designs.')
+            galaxy = pickle.loads(pickle.dumps(original))
+            result = self._designer_action(galaxy, member.empire_id, action, spec, ref)
+            if action == 'save':
+                galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
+                self._galaxies[game_id] = galaxy
+                self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return result
+
+    def demo_designer(self, action='read', spec=None, ref=None):
+        with self.lock:
+            galaxy = self._demo_galaxy()
+            result = self._designer_action(galaxy, '1', action, spec, ref)
+            if action == 'save':
+                galaxies.save_galaxy(galaxy, Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle')
+            return result
 
     @staticmethod
     def _command_view(galaxy, empire_id):

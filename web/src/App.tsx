@@ -15,6 +15,7 @@ import { MockupPage } from '@/features/mockups/MockupGame';
 import { MockupLayout } from '@/features/mockups/MockupLayout';
 import { OrdersPage } from '@/features/games/OrdersPage';
 import { EmpirePage } from '@/features/games/EmpirePage';
+import { GalaxyDesignsPage } from '@/features/games/GalaxyDesignsPage';
 import { ProductionPage } from '@/features/games/ProductionPage';
 import { CommandPage } from '@/features/games/CommandPage';
 import { DiplomacyPage } from '@/features/games/DiplomacyPage';
@@ -36,6 +37,9 @@ export function App() {
             <Route path="/game-demo" element={<DemoGalaxyPage />} />
             <Route path="/game-demo/orders" element={<OrdersPage demo />} />
             <Route path="/game-demo/empire" element={<EmpirePage demo />} />
+            <Route path="/game-demo/designs" element={<GalaxyDesignsPage demo />} />
+            <Route path="/game-demo/designs/new/:kind" element={<DesignerPage galaxy="demo" />} />
+            <Route path="/game-demo/designs/:designRef" element={<DesignerPage galaxy="demo" />} />
             <Route path="/game-demo/production" element={<ProductionPage demo />} />
             <Route path="/game-demo/command" element={<CommandPage demo />} />
             <Route path="/game-demo/diplomacy" element={<DiplomacyPage demo />} />
@@ -50,6 +54,9 @@ export function App() {
               <Route path="/games/:id/galaxy" element={<GalaxyPage />} />
               <Route path="/games/:id/orders" element={<OrdersPage />} />
               <Route path="/games/:id/empire" element={<EmpirePage />} />
+              <Route path="/games/:id/designs" element={<GalaxyDesignsPage />} />
+              <Route path="/games/:id/designs/new/:kind" element={<DesignerPage galaxy="live" />} />
+              <Route path="/games/:id/designs/:designRef" element={<DesignerPage galaxy="live" />} />
               <Route path="/games/:id/production" element={<ProductionPage />} />
               <Route path="/games/:id/command" element={<CommandPage />} />
               <Route path="/games/:id/diplomacy" element={<DiplomacyPage />} />

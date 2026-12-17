@@ -20,7 +20,7 @@ export interface Lookup {
   hull: (kind: 'ship' | 'drone', id: string) => HullInfo | undefined;
 }
 
-function lookup(catalog: Catalog): Lookup {
+export function lookup(catalog: Catalog): Lookup {
   const components = new Map((catalog.components as ComponentInfo[]).map((c) => [c.id as string, c]));
   const weapons = new Map((catalog.weapons as WeaponInfo[]).map((w) => [w.id as string, w]));
   const ships = new Map((catalog.ship_hulls as HullInfo[]).map((h) => [h.id as string, h]));
@@ -43,15 +43,16 @@ export function loadCatalog(): Promise<Lookup> {
   return cached;
 }
 
-export function useCatalog(): Lookup | null {
+export function useCatalog(enabled = true): Lookup | null {
   const [value, setValue] = useState<Lookup | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     void loadCatalog().then((l) => live && setValue(l), () => undefined);
     return () => {
       live = false;
     };
-  }, []);
+  }, [enabled]);
   return value;
 }
 

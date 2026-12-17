@@ -199,6 +199,22 @@ def create_app(settings=None, factory=None):
     def demo_production_preview(body: S.ProductionOrderIn):
         return games.demo_production_preview(body.model_dump())
 
+    @demo.get('/designer', response_model=S.GalaxyDesignerOut)
+    def demo_designer():
+        return games.demo_designer()
+
+    @demo.post('/designer/check', response_model=S.DesignCheck)
+    def demo_check_design(body: S.DesignIn):
+        return games.demo_designer('check', body.model_dump())
+
+    @demo.post('/designer/designs', response_model=str)
+    def demo_save_design(body: S.DesignIn):
+        return games.demo_designer('save', body.model_dump())
+
+    @demo.put('/designer/designs/{ref}', response_model=str)
+    def demo_update_design(ref: str, body: S.DesignIn):
+        return games.demo_designer('save', body.model_dump(), ref)
+
     @demo.delete('/production/orders/{order_id}', response_model=S.ProductionOut)
     def demo_cancel_production(order_id: str):
         return games.demo_production(cancel_id=order_id)
@@ -319,6 +335,22 @@ def create_app(settings=None, factory=None):
     @gr.post('/{game_id}/production/preview', response_model=S.ProductionPreviewOut)
     def production_preview(game_id: str, body: S.ProductionOrderIn, account=Depends(current_account)):
         return games.production_preview(account, game_id, body.model_dump())
+
+    @gr.get('/{game_id}/designer', response_model=S.GalaxyDesignerOut)
+    def galaxy_designer(game_id: str, account=Depends(current_account)):
+        return games.designer(account, game_id)
+
+    @gr.post('/{game_id}/designer/check', response_model=S.DesignCheck)
+    def galaxy_check_design(game_id: str, body: S.DesignIn, account=Depends(current_account)):
+        return games.designer(account, game_id, 'check', body.model_dump())
+
+    @gr.post('/{game_id}/designer/designs', response_model=str)
+    def galaxy_save_design(game_id: str, body: S.DesignIn, account=Depends(current_account)):
+        return games.designer(account, game_id, 'save', body.model_dump())
+
+    @gr.put('/{game_id}/designer/designs/{ref}', response_model=str)
+    def galaxy_update_design(game_id: str, ref: str, body: S.DesignIn, account=Depends(current_account)):
+        return games.designer(account, game_id, 'save', body.model_dump(), ref)
 
     @gr.delete('/{game_id}/production/orders/{order_id}', response_model=S.ProductionOut)
     def cancel_production(game_id: str, order_id: str, account=Depends(current_account)):

@@ -25,6 +25,7 @@ export type MapInfo = Schemas['MapOut'];
 export type AdminStatus = Schemas['AdminStatus'];
 export type GameCreate = Schemas['GameCreateIn'];
 export type DesignIn = Schemas['DesignIn'];
+export type GalaxyDesigner = Schemas['GalaxyDesignerOut'];
 export type DesignOut = Schemas['DesignOut'];
 export type DesignCheck = Schemas['DesignCheck'];
 export type DesignStats = Schemas['DesignStats'];
@@ -86,6 +87,9 @@ export const api = {
     post<Account>('/auth/password', { current_password, new_password }),
 
   demoProduction: () => get<Production>('/demo/production'),
+  galaxyDesigner: (base: string) => get<GalaxyDesigner>(`${base}/designer`),
+  galaxyCheckDesign: (base: string, body: DesignIn) => post<DesignCheck>(`${base}/designer/check`, body),
+  galaxySaveDesign: (base: string, body: DesignIn, id?: string) => id ? request<string>('PUT', `${base}/designer/designs/${encodeURIComponent(id)}`, body) : post<string>(`${base}/designer/designs`, body),
   demoProductionOrder: (body: ProductionOrder) => post<Production>('/demo/production/orders', body),
   demoProductionPreview: (body: ProductionOrder) => post<ProductionPreview>('/demo/production/preview', body),
   demoCancelProduction: (id: string) => request<Production>('DELETE', `/demo/production/orders/${encodeURIComponent(id)}`),

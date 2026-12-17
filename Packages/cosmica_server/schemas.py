@@ -480,6 +480,16 @@ class CatalogOut(BaseModel):
     weapon_limits: dict[str, list[str]]
 
 
+class GalaxyDesignOut(DesignOut):
+    researched: bool
+
+
+class GalaxyDesignerOut(BaseModel):
+    catalog: CatalogOut
+    designs: list[GalaxyDesignOut]
+    designs_left: int
+
+
 # ---- Arena: fleets and rounds ------------------------------------------------------------------------------------------
 class FleetEntryIn(Body):
     design_id: str = Field(max_length=40, description='A library design id or stock:XXX.')

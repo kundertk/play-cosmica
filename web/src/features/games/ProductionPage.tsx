@@ -72,7 +72,7 @@ export function ProductionPage({ demo = false }: { demo?: boolean }) {
       setNotice('Production order cancelled.');
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
-  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Shipyard and military production</h1>
+  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Shipyard and military production</h1><Link className="text-sm underline" to={demo ? "/game-demo/designs" : `/games/${id}/designs`}>Manage designs</Link>
     {demo && <p className="text-sm text-muted-foreground">Shared demo production · orders affect everyone.</p>}
     {(problem || production.error || galaxy.error || units.error) && <p role="alert">{problem || production.error || galaxy.error || units.error}</p>}{notice && <p role="status">{notice}</p>}
     {production.data && galaxy.data && units.data && <div className="grid gap-4 lg:grid-cols-2"><section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-semibold">Queue production</h2>

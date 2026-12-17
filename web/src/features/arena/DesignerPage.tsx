@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
-import { QUADS, QUAD_FACING, QUAD_LABEL, allowedComponent, allowedWeapon, componentGroup, componentNote, slotsUsed, useCatalog, weaponGroup } from './catalog';
+import { QUADS, QUAD_FACING, QUAD_LABEL, allowedComponent, allowedWeapon, componentGroup, componentNote, lookup as makeLookup, slotsUsed, useCatalog, weaponGroup } from './catalog';
 import { QuadrantLoadout } from './QuadrantLoadout';
 import type { ComponentInfo, HullInfo, Lookup, Quad, WeaponInfo } from './catalog';
 
@@ -35,22 +35,30 @@ function grouped<T>(items: T[], group: (t: T) => string): [string, T[]][] {
 }
 
 /** The designer: /designs/new/ship, /designs/new/drone (optionally ?from=<design id> to start from a copy), /designs/:id. */
-export function DesignerPage() {
-  const { id, kind: newKind } = useParams();
+export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
+  const params = useParams();
+  const id = galaxy ? params.designRef : params.id;
+  const newKind = params.kind;
+  const base = galaxy === 'demo' ? '/demo' : `/games/${encodeURIComponent(params.id ?? '')}`;
+  const designPath = galaxy === 'demo' ? '/game-demo/designs' : galaxy ? `/games/${params.id}/designs` : '/designs';
   const [search] = useSearchParams();
   const from = search.get('from');
   const navigate = useNavigate();
-  const lookup = useCatalog();
-  const library = useAsync(() => api.designs());
+  const arenaLookup = useCatalog(!galaxy);
+  const gameData = useAsync(() => galaxy ? api.galaxyDesigner(base) : Promise.resolve(null), [galaxy, base]);
+  const lookup = useMemo(() => galaxy && gameData.data ? makeLookup(gameData.data.catalog) : arenaLookup, [galaxy, gameData.data, arenaLookup]);
+  const library = useAsync(() => galaxy ? Promise.resolve(gameData.data?.designs ?? []) : api.designs(), [galaxy, gameData.data]);
   const loaded = useAsync(async () => {
     const source = id ?? from;
-    return source ? api.design(source) : null;
-  }, [id, from]);
+    if (!source) return null;
+    return galaxy ? gameData.data?.designs.find((design) => design.id === source) ?? null : api.design(source);
+  }, [id, from, galaxy, gameData.data]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [quad, setQuad] = useState<Quad>('fore');
   const [check, setCheck] = useState<DesignCheck | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [researchedOnly, setResearchedOnly] = useState(true);
   const stock = id !== undefined && loaded.data?.stock === true;
 
   // the starting point: a saved design, a copy of one, or an empty design of the kind asked for
@@ -59,7 +67,8 @@ export function DesignerPage() {
     else if (!id && !from && newKind && lookup) {
       const kind = newKind === 'drone' ? 'drone' : 'ship';
       const hulls = (kind === 'ship' ? lookup.catalog.ship_hulls : lookup.catalog.drone_hulls) as HullInfo[];
-      setDraft({ kind, name: kind === 'ship' ? 'New ship' : 'New drone', hull: hulls[0]!.id as string, quads: emptyQuads() });
+      const first = hulls.find((item) => !galaxy || item.researched);
+      if (first) setDraft({ kind, name: kind === 'ship' ? 'New ship' : 'New drone', hull: first.id as string, quads: emptyQuads() });
     }
   }, [loaded.data, id, from, newKind, lookup]);
 
@@ -68,15 +77,15 @@ export function DesignerPage() {
     if (!draft) return undefined;
     let live = true;
     const timer = setTimeout(() => {
-      api.checkDesign(draft).then((c) => live && setCheck(c), (e: unknown) => live && setCheck({ ok: false, errors: [errorText(e)], warnings: [], stats: null }));
+      (galaxy ? api.galaxyCheckDesign(base, draft) : api.checkDesign(draft)).then((c) => live && setCheck(c), (e: unknown) => live && setCheck({ ok: false, errors: [errorText(e)], warnings: [], stats: null }));
     }, 250);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [draft]);
+  }, [draft, galaxy, base]);
 
-  if (loaded.error) return <p role="alert" className="text-sm text-red-400">{loaded.error}</p>;
+  if (loaded.error || gameData.error) return <p role="alert" className="text-sm text-red-400">{loaded.error || gameData.error}</p>;
   if (!draft || !lookup) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const hulls = (draft.kind === 'ship' ? lookup.catalog.ship_hulls : lookup.catalog.drone_hulls) as HullInfo[];
@@ -84,7 +93,7 @@ export function DesignerPage() {
   const fn = (hull?.function as string | undefined) ?? 'warship';
   const quads = draft.kind === 'drone' ? (['fore'] as Quad[]) : [...QUADS];
   const q = draft.quads[quad] ?? { components: [], weapons: [] };
-  const dronesAvailable = (library.data ?? []).filter((d) => d.kind === 'drone' && d.ok);
+  const dronesAvailable = galaxy ? (gameData.data?.designs ?? []).filter((d) => d.kind === 'drone' && (!researchedOnly || d.researched)) : (library.data ?? []).filter((d) => d.kind === 'drone' && d.ok);
   const readOnly = stock;
 
   const setQuadSpec = (next: DraftQuad) => setDraft({ ...draft, quads: { ...draft.quads, [quad]: next } });
@@ -95,10 +104,11 @@ export function DesignerPage() {
 
   const capacity = (hull?.slots as number | undefined) ?? 0;
   const freeSlots = (target: Quad) => capacity - slotsUsed(lookup, draft.quads[target]);
-  const components = (lookup.catalog.components as ComponentInfo[]).filter((part) => allowedComponent(lookup, fn, draft.hull, part));
+  const components = (lookup.catalog.components as ComponentInfo[]).filter((part) => allowedComponent(lookup, fn, draft.hull, part) && (!galaxy || !researchedOnly || part.researched));
+  const usableComponents = components.filter((part) => !galaxy || part.researched);
 
   const addComponent = (target: Quad, id: string) => {
-    if (readOnly || freeSlots(target) <= 0 || !components.some((part) => part.id === id)) return;
+    if (readOnly || freeSlots(target) <= 0 || !usableComponents.some((part) => part.id === id)) return;
     setQuad(target);
     change((design) => {
       const spec = design.quads[target];
@@ -111,6 +121,13 @@ export function DesignerPage() {
     setBusy(true);
     setMessage(null);
     try {
+      if (galaxy) {
+        const saved = await api.galaxySaveDesign(base, draft, id);
+        navigate(`${designPath}/${encodeURIComponent(saved)}`);
+        await gameData.reload();
+        setMessage({ text: 'Saved.', ok: true });
+        return;
+      }
       if (id && !stock) {
         await api.updateDesign(id, draft);
         await loaded.reload();
@@ -145,7 +162,7 @@ export function DesignerPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="truncate text-xl font-semibold">{id ? (stock ? 'Stock design' : 'Edit design') : `New ${draft.kind} design`}</h1>
-        <Link to="/designs" className="text-sm underline">All designs</Link>
+        <Link to={designPath} className="text-sm underline">All designs</Link>
       </div>
       {stock && (
         <Card size="sm">
@@ -158,16 +175,17 @@ export function DesignerPage() {
 
       <Card size="sm">
         <CardContent className="grid gap-3 sm:grid-cols-2">
+          {galaxy && <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={researchedOnly} onChange={(event) => setResearchedOnly(event.target.checked)} />Show only researched technology</label>}
           <Field label="Name" htmlFor="design-name">
             <Input id="design-name" value={draft.name} maxLength={40} disabled={readOnly} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
           </Field>
           <Field label="Hull" htmlFor="design-hull">
             <NativeSelect id="design-hull" value={draft.hull} disabled={readOnly} onChange={(e) => change((d) => ({ ...d, hull: e.target.value }))}>
-              {grouped(hulls, (h) => h.function as string).map(([group, items]) => (
+              {grouped(hulls.filter((h) => !galaxy || !researchedOnly || h.researched || h.id === draft.hull), (h) => h.function as string).map(([group, items]) => (
                 <optgroup key={group} label={group[0]!.toUpperCase() + group.slice(1)}>
                   {items.map((h) => (
-                    <option key={h.id as string} value={h.id as string}>
-                      {h.name as string}, {h.slots as number} slots a side
+                    <option key={h.id as string} value={h.id as string} disabled={!!galaxy && !h.researched}>
+                      {h.name as string}, {h.slots as number} slots a side{galaxy && !h.researched ? ` · Requires ${h.required_technology}` : ''}
                     </option>
                   ))}
                 </optgroup>
@@ -204,13 +222,13 @@ export function DesignerPage() {
           onSelect={setQuad}
           freeSlots={freeSlots}
           capacity={capacity}
-          components={components}
+          components={usableComponents}
           readOnly={readOnly}
           onAdd={addComponent}
         />
       )}
 
-      <QuadEditor components={components} lookup={lookup} quad={quad} spec={q} hull={hull} fn={fn} readOnly={readOnly} drones={dronesAvailable}
+      <QuadEditor components={components} lookup={lookup} quad={quad} spec={q} hull={hull} fn={fn} readOnly={readOnly} drones={dronesAvailable} galaxy={!!galaxy} researchedOnly={researchedOnly}
         drone={draft.kind === 'drone'} onChange={setQuadSpec} />
 
       {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-sm text-green-400' : 'text-sm text-red-400'}>{message.text}</p>}
@@ -231,15 +249,17 @@ interface QuadEditorProps {
   hull: HullInfo | undefined;
   fn: string;
   readOnly: boolean;
-  drones: DesignOut[];
+  drones: (DesignOut & { researched?: boolean })[];
   drone: boolean;
+  galaxy: boolean;
+  researchedOnly: boolean;
   onChange: (q: DraftQuad) => void;
 }
 
-function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones, drone, onChange }: QuadEditorProps) {
+function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones, drone, onChange, galaxy, researchedOnly }: QuadEditorProps) {
   const [component, setComponent] = useState('');
   const [weapon, setWeapon] = useState('');
-  const weapons = useMemo(() => (lookup.catalog.weapons as WeaponInfo[]).filter((w) => allowedWeapon(lookup, fn, w)), [lookup, fn]);
+  const weapons = useMemo(() => (lookup.catalog.weapons as WeaponInfo[]).filter((w) => allowedWeapon(lookup, fn, w) && (!galaxy || !researchedOnly || w.researched)), [lookup, fn, galaxy, researchedOnly]);
   const used = slotsUsed(lookup, spec);
   const total = (hull?.slots as number | undefined) ?? 0;
   const points = ((hull?.hard_points as Record<string, unknown[]> | undefined)?.[quad] ?? []).length;
@@ -278,7 +298,7 @@ function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones
                     <NativeSelect className="w-44" value={w.drone ?? ''} disabled={readOnly} aria-label={`Drone design of weapon ${i + 1}`}
                       onChange={(e) => onChange({ ...spec, weapons: spec.weapons.map((x, k) => (k === i ? { ...x, drone: e.target.value || null } : x)) })}>
                       <option value="">Choose…</option>
-                      {drones.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                      {drones.filter((d) => !galaxy || (lookup.hull('drone', d.hull)?.abr as string | undefined)?.slice(0, 2) === (info.abr as string).slice(0, 2)).map((d) => <option key={d.id} value={d.id} disabled={galaxy && (!d.researched || !d.ok)}>{d.name}{galaxy && !d.ok ? ` · ${d.errors.join(' ')}` : ''}</option>)}
                     </NativeSelect>
                   </label>
                 )}
@@ -292,7 +312,7 @@ function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones
                 <option value="">Add a weapon…</option>
                 {grouped(weapons, weaponGroup).map(([group, items]) => (
                   <optgroup key={group} label={group}>
-                    {items.map((w) => <option key={w.id as string} value={w.id as string}>{w.name as string} ({w.slots as number} slots)</option>)}
+                    {items.map((w) => <option key={w.id as string} value={w.id as string} disabled={galaxy && !w.researched}>{w.name as string} ({w.slots as number} slots){galaxy && !w.researched ? ` · Requires ${w.required_technology}` : ''}</option>)}
                   </optgroup>
                 ))}
               </NativeSelect>
@@ -331,7 +351,7 @@ function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones
                 <option value="">Choose a component to fill slots…</option>
                 {grouped(components, componentGroup).map(([group, items]) => (
                   <optgroup key={group} label={group}>
-                    {items.map((c) => <option key={c.id as string} value={c.id as string}>{c.name as string}: {componentNote(c)}</option>)}
+                    {items.map((c) => <option key={c.id as string} value={c.id as string} disabled={galaxy && !c.researched}>{c.name as string}: {componentNote(c)}{galaxy && !c.researched ? ` · Requires ${c.required_technology}` : ''}</option>)}
                   </optgroup>
                 ))}
               </NativeSelect>
