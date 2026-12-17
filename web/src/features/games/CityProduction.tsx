@@ -37,11 +37,14 @@ export function CityProduction({ system, onSave }: {
 
   return <section className="planet-panel-section" aria-label="City production">
     <h3>City production</h3>
-    <p>Assign all {system.cities} cities to produce resources.</p>
+    <p>Assign all {system.cities} cities to produce resources. Remove cities from one resource before assigning them to another.</p>
     <form className="space-y-2" onSubmit={(event) => void save(event)}>
-      {resources.map((resource, index) => <label key={resource.key} className="grid grid-cols-[1fr_5rem] items-center gap-2">
-        <span>{resource.label}</span><Input type="number" min="0" max={system.cities} step="1" required value={values[index]} onChange={(event) => setValues((current) => current.map((value, i) => i === index ? event.target.value : value))} />
-      </label>)}
+      {resources.map((resource, index) => <div key={resource.key} className="city-allocation-row">
+        <label htmlFor={`city-${system.id}-${resource.key}`}>{resource.label}</label>
+        <Button type="button" size="sm" variant="outline" aria-label={`Remove one city from ${resource.label}`} disabled={busy || Number(values[index]) <= 0} onClick={() => setValues((current) => current.map((value, i) => i === index ? String(Math.max(0, Number(value) - 1)) : value))}>−</Button>
+        <Input id={`city-${system.id}-${resource.key}`} type="number" min="0" max={system.cities} step="1" required value={values[index]} onChange={(event) => setValues((current) => current.map((value, i) => i === index ? event.target.value : value))} />
+        <Button type="button" size="sm" variant="outline" aria-label={`Add one city to ${resource.label}`} disabled={busy || total >= system.cities} onClick={() => setValues((current) => current.map((value, i) => i === index ? String(Number(value) + 1) : value))}>+</Button>
+      </div>)}
       <p>{total} / {system.cities} cities assigned</p>
       <Button type="submit" size="sm" disabled={busy || total !== system.cities}>Save production</Button>
       {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}

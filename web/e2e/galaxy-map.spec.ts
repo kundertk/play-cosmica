@@ -51,10 +51,13 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await page.getByRole('button', { name: 'View planet' }).click();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('20');
+  const sections = page.getByRole('navigation', { name: 'Planet management sections' });
+  await sections.getByRole('button', { name: 'Industry' }).click();
   const industry = page.getByRole('region', { name: 'Build industry' });
-  await industry.getByLabel('Queued amount').fill('1');
+  await industry.getByLabel('Queued amount', { exact: true }).fill('1');
   await industry.getByRole('button', { name: 'Set construction' }).click();
   await expect(industry.getByRole('alert')).toHaveText('Not enough Alloy');
+  await sections.getByRole('button', { name: 'Units' }).click();
   const movement = page.getByRole('region', { name: 'Unit movement' });
   await movement.getByLabel('Resolute').check();
   await movement.getByLabel('Destination').selectOption('2');
@@ -63,6 +66,7 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await movement.getByLabel(/Resolute/).check();
   await movement.getByRole('button', { name: 'Cancel movement' }).click();
   await expect(movement).not.toContainText('moving to Farpoint');
+  await sections.getByRole('button', { name: 'City' }).click();
   const production = page.getByRole('region', { name: 'City production' });
   await production.getByLabel('Alloy', { exact: true }).fill('0');
   await production.getByLabel('Energy Crystals', { exact: true }).fill('10');

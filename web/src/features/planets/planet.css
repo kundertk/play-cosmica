@@ -143,6 +143,35 @@
 .planet-panel-actions { display: flex; flex-wrap: wrap; gap: .35rem; }
 .planet-panel-section [role=status]:empty { display: none; }
 .planet-panel-section [role=status] { color: #a7e8b4; }
+.game-planet .planet-management-workspace { grid-template-columns: minmax(15rem, 22rem) minmax(0, 1fr); align-items: start; }
+.game-planet .planet-visual-column { display: grid; gap: .65rem; min-width: 0; }
+.game-planet .planet-visual-column .planet-viewport { min-height: 15rem; height: clamp(15rem, 28vh, 22rem); }
+.game-planet .planet-caption h1 { font-size: 1.5rem; }
+.game-planet .planet-visual-column .connected-systems { border: 1px solid #293a57; border-radius: .9rem; background: #101b2c; }
+.planet-management-main { min-width: 0; }
+.planet-owner { font-size: .85rem; font-weight: 400; color: #a7beda; }
+.planet-resource-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.planet-resource-grid > div { display: grid; gap: .15rem; padding: .55rem; border: 1px solid #334b6b; border-radius: .45rem; background: #14253c; font-variant-numeric: tabular-nums; }
+.planet-resource-grid strong { color: #e8efff; }
+.city-allocation-row { display: grid; grid-template-columns: minmax(7rem, 1fr) auto minmax(3rem, 5rem) auto; align-items: center; gap: .4rem; max-width: 28rem; }
+.planet-section-nav { display: flex; flex-wrap: wrap; gap: .3rem; padding: .65rem 1rem; border-bottom: 1px solid #293a57; }
+.planet-section-nav button { padding: .4rem .65rem; border: 1px solid #405675; border-radius: .35rem; color: #bdcee6; font-size: .8rem; }
+.planet-section-nav button[aria-pressed=true] { background: #35577d; border-color: #8db6e1; color: white; }
+.industry-grid-wrap { overflow-x: auto; }
+.industry-grid { width: 100%; border-collapse: collapse; text-align: left; font-size: .75rem; }
+.industry-grid th, .industry-grid td { padding: .2rem; }
+.industry-grid thead th { color: #91a6c3; font-weight: 500; }
+.industry-grid tbody th { color: #dce9fa; font-weight: 500; }
+.industry-grid td { width: 17%; }
+.industry-grid td button { width: 100%; min-height: 2rem; border: 1px solid #38526f; border-radius: .3rem; background: #17283f; font-variant-numeric: tabular-nums; }
+.industry-grid td button[aria-pressed=true] { border-color: #9ac9f6; background: #35577d; }
+.industry-grid td button span { color: #a7e8b4; }
+.industry-detail { display: grid; gap: .5rem; margin-top: .5rem; padding-top: .75rem; border-top: 1px solid #344661; }
+@media (min-width: 1100px) {
+  .industry-management { grid-template-columns: minmax(0, 1.5fr) minmax(15rem, .8fr); align-items: start; }
+  .industry-management > h3 { grid-column: 1 / -1; }
+  .industry-detail { margin: 0; padding: 0 0 0 .75rem; border-top: 0; border-left: 1px solid #344661; }
+}
 .planet-zoom-out { animation: planet-zoom-out .42s ease-out both; }
 .planet-warp { animation: planet-warp .45s ease-out both; }
 @keyframes planet-zoom-out { from { opacity: .4; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
@@ -153,7 +182,16 @@
 @media (max-width: 800px) {
   .planet-workspace { grid-template-columns: 1fr; }
   .planet-viewport { min-height: clamp(320px, 55vh, 470px); }
+  .game-planet .planet-management-workspace { grid-template-columns: 1fr; }
+  .game-planet .planet-visual-column { grid-template-columns: minmax(0, 1fr) minmax(8rem, .65fr); }
+  .game-planet .planet-visual-column .planet-viewport { min-height: 12rem; height: 12rem; }
+  .game-planet .planet-visual-column .connected-systems { padding: .5rem; }
+  .game-planet .planet-visual-column .connected-systems-map { height: 9rem; }
   .planet-panel-section select { font-size: 1rem; }
+}
+@media (max-width: 430px) {
+  .planet-resource-grid { grid-template-columns: 1fr; }
+  .planet-resource-grid > div { grid-template-columns: 1fr 1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .planet-arrive, .planet-zoom-out, .planet-warp, .planet-construction { animation: none; }

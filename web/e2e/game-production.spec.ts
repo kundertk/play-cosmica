@@ -15,12 +15,13 @@ test('queue and cancel regiment production', async ({ page }) => {
   });
   await page.goto('/game-demo/production');
   await page.getByLabel('Operation').selectOption('Add Regiment');
-  await page.getByLabel('Quantity').fill('2');
+  await page.getByRole('button', { name: 'Add 1 quantity' }).click();
+  await expect(page.getByLabel('Quantity', { exact: true })).toHaveValue('2');
   await page.getByRole('button', { name: 'Preview cost' }).click();
   await expect(page.getByLabel('Production cost preview')).toContainText('Military capacity 200 of 500 available');
-  await page.getByLabel('Quantity').fill('3');
+  await page.getByLabel('Quantity', { exact: true }).fill('3');
   await expect(page.getByLabel('Production cost preview')).toHaveCount(0);
-  await page.getByLabel('Quantity').fill('2');
+  await page.getByLabel('Quantity', { exact: true }).fill('2');
   await page.getByRole('button', { name: 'Queue order' }).click();
   await expect(page.getByText('Haven · Add Regiment · 2-1')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
