@@ -595,3 +595,37 @@ class TestDefaultEngine(object):
         assert result['battleId'] == battle.id
         assert metadata['rules_version'] == request['rulesVersion']
         assert set(metadata['participants']) == {ship['empireID'] for ship in battle.shipsDict.values()}
+
+
+def test_ai_learns_only_observed_survivors_from_battle_result(galaxy, database, monkeypatch):
+    arena, battle = build_scenario(galaxy, even=True)
+    ai = galaxy.empires['2'].myAIPlayer
+    arena.intelReport['2'] = {'round': max(1, battle.round - 1), 'shipReport': {},
+                               'marineReport': {'0': '3 - Marines'}, 'industryReport': {}}
+    ai.rememberRadarReport(arena)
+    # This ship was not in the battle snapshot, so its presence must not leak.
+    hidden = put_ships_in_system(galaxy, arena, '1', [armed_designs(galaxy.empires['1'])[0].id])[0]
+    assert hidden.id not in battle.shipsDict
+    result = roundtrip(run_legacy_and_collect(galaxy, battle, monkeypatch))
+    expected = 0
+    for ship_id, ship in battle.shipsDict.items():
+        row = result['ships'][ship_id]
+        owner = row['takenOverBy'] or ship['empireID']
+        if row['alive'] and owner != '2':
+            design = battle.empiresDict[ship['empireID']]['shipDesigns'][ship['designID']]
+            expected += galaxy.shiphulldata[design['shipHullID']].mass
+    engineio.apply_result(galaxy, battle, result)
+    arena.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    assert ai.calcFleetStrength(arena, False) == expected
+    assert ai.calcMarineStrength(arena, False) == 3
+    assert ai.lastKnownIntel[arena.id]['shipReport']['source'] == 'battle'
+    assert ai.lastKnownIntel[arena.id]['shipReport']['round'] == battle.round
+    # A same-round radar snapshot from before the battle cannot overwrite the result.
+    arena.intelReport['2'] = {'round': battle.round, 'shipReport': {'0': '99 - invalid'},
+                               'marineReport': {}, 'industryReport': {}}
+    assert ai.calcFleetStrength(arena, False) == expected
+    assert ai.lastKnownIntel[arena.id]['shipReport']['source'] == 'battle'
+    arena.intelReport['2'] = {'round': battle.round + 1, 'shipReport': {},
+                               'marineReport': {}, 'industryReport': {}}
+    assert ai.calcFleetStrength(arena, False) == 0
+    assert ai.lastKnownIntel[arena.id]['shipReport']['source'] == 'radar'

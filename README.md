@@ -57,6 +57,7 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 | Web typecheck | `scripts/node run npm run typecheck -w web` |
 | Browser tests | `scripts/e2e test <spec> --project=desktop` (projects: `desktop`, `phone`, `firefox`, `webkit`, `iphone-webkit`; specs in `web/e2e/`) |
 | Python tests | `scripts/py3 test tests` |
+| Long AI stock-map campaign (opt in) | `scripts/py3 run env COSMICA_STOCK_CAMPAIGN=1 python -m pytest tests/test_ai_stock_campaign.py -s -q` |
 | Old game server, probed end to end | `scripts/py3 server-test` |
 | Old battle simulator, repeatability probe | `scripts/py3 battle-test [ships per side]` |
 | Shell in a container | `scripts/node shell`, `scripts/py3 shell` |

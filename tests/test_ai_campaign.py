@@ -147,8 +147,8 @@ def test_ai_queues_and_pays_for_a_marine_installation(galaxy, monkeypatch):
     assert capital.myIndustry['34'] == 1
 
 
-@pytest.mark.parametrize('risk_roll, expected_early_invasion', [(0.5, False), (0.05, True)])
-def test_ai_usually_clears_orbit_before_sending_transports(galaxy, monkeypatch, risk_roll, expected_early_invasion):
+@pytest.mark.parametrize('risk_roll', [0.5, 0.05])
+def test_ai_clears_orbit_before_sending_transports(galaxy, monkeypatch, risk_roll):
     from anw.aw import ai
     rival = galaxy.empires['2'].myAIPlayer
     rival.myEmpireID = '2'
@@ -156,12 +156,13 @@ def test_ai_usually_clears_orbit_before_sending_transports(galaxy, monkeypatch, 
     target = next(system for system in galaxy.systems.values()
                   if system.myEmpireID == '0' and any(galaxy.systems[neighbor].myEmpireID == '2' for neighbor in system.connectedSystems))
     monkeypatch.setattr(rival, 'calcFleetStrength', lambda system, calcMyStrength=True: 100 if calcMyStrength else 10)
+    monkeypatch.setattr(rival, 'knownIntel', lambda system, field: {'round': 1, 'source': 'radar', 'data': {'0': 'known'}})
     monkeypatch.setattr(rival, 'calcMarineStrength', lambda system, calcMyStrength=True: 10 if calcMyStrength else 1)
     monkeypatch.setattr(ai.random, 'random', lambda: risk_roll)
     orders = []
     monkeypatch.setattr(rival, 'warpEverythingToSystem', lambda system, sendRegiments=True: orders.append((system.id, sendRegiments)))
     rival.invasionAnalysis(target)
-    assert orders == [(target.id, expected_early_invasion)]
+    assert orders == [(target.id, False)]
 
 
 def test_ai_uses_radar_reports_instead_of_hidden_enemy_units(galaxy):
@@ -259,3 +260,378 @@ def test_prepared_ai_invasion_captures_an_undefended_neutral_system(galaxy, game
     assert all(unit.toSystem == target.id for unit in regiments)
     assert galaxy.endRound(doAITurn=0) == 1
     assert target.myEmpireID == '2', 'The invasion force did not capture the neutral system'
+
+
+def test_ai_map_coordinates_match_generated_maze(galaxy):
+    """Every generated planet must map to its own walkable maze cell."""
+    rival = galaxy.empires['2'].myAIPlayer
+    assert len(galaxy.galaxyMaze) > 1
+    for system in galaxy.systems.values():
+        x = rival.getSystemGridX(system)
+        y = rival.getSystemGridY(system)
+        assert (x, y) == (int(system.x / galaxy.systemSize) - 1,
+                          int(system.y / galaxy.systemSize) - 1)
+        assert galaxy.galaxyMaze[y][x] == 1
+
+
+def test_ai_can_build_ships_when_it_already_has_eight(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.round = max(galaxy.currentRound, 7)
+    galaxy.currentRound = rival.round
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    home = galaxy.getMyCaptialSystem('2')
+    design = armed_designs(rival.myEmpire)[0]
+    put_ships_in_system(galaxy, home, '2', [design.id] * 8)
+    monkeypatch.setattr(rival, 'getValidDesignsToBuild', lambda: [design.id])
+    rival.myEmpire.CR = 1000000
+    home.AL = home.EC = home.IA = 1000000
+    home.availSYC = design.getSYCRequired() * 2
+    home.usedSYC = 0
+    rival.buildShips()
+    orders = [order for order in rival.myEmpire.industryOrders.values()
+              if order.type == 'Add Ship' and order.system == home.id]
+    assert len(orders) == 2
+    assert home.usedSYC == home.availSYC
+
+
+def test_ai_reserves_resources_and_queues_warp_gate(galaxy, game_cwd, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    home = galaxy.getMyCaptialSystem('2')
+    gate = galaxy.industrydata['37']
+    rival.myEmpire.techTree[gate.techReq].complete = 1
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    for industry_id in home.myIndustry:
+        home.myIndustry[industry_id] = 0
+    home.resetCitiesUsed()
+    home.AL, home.EC, home.IA = gate.costAL, gate.costEC, gate.costIA
+    rival.myEmpire.CR = 100000
+    before = (rival.myEmpire.CR, home.AL, home.EC, home.IA)
+    rival.ensureWarpGates()
+    orders = [order for order in rival.myEmpire.industryOrders.values()
+              if order.system == home.id and order.type == 'Add Industry' and order.value == '1-37']
+    assert len(orders) == 1
+    assert (rival.myEmpire.CR, home.AL, home.EC, home.IA) == tuple(
+        value - cost for value, cost in zip(before, orders[0].reserved_cost))
+    rival.ensureWarpGates()
+    assert len([order for order in rival.myEmpire.industryOrders.values()
+                if order.system == home.id and order.type == 'Add Industry' and order.value == '1-37']) == 1
+    monkeypatch.setattr(galaxy, 'printResults', lambda lines: None)
+    assert galaxy.endRound(doAITurn=0) == 1
+    assert home.myIndustry['37'] == 1
+
+
+def test_ai_keeps_gate_reserve_and_funds_neighbor(galaxy, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    home, remote = next((system, galaxy.systems[neighbor])
+                        for system in galaxy.systems.values() if system.myEmpireID == '2'
+                        for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '2')
+    rival.myHomeworldID = home.id
+    rival.myEmpire.techTree[galaxy.industrydata['37'].techReq].complete = 1
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    for system in (home, remote):
+        for industry_id in system.myIndustry:
+            if galaxy.industrydata[industry_id].abr[1:] == 'WG':
+                system.myIndustry[industry_id] = 0
+    rival.mySystemOrders = {home.id: {'closestID': home.id}, remote.id: {'closestID': home.id}}
+    home.AL, home.EC, home.IA = 500, 250, 125
+    remote.AL = remote.EC = remote.IA = 0
+    galaxy.tradeRoutes = {}
+    rival.depotOrders()
+    route = galaxy.tradeRoutes[f'{home.id}-{remote.id}-REG']
+    assert (route.AL, route.EC, route.IA) == (100, 50, 25)
+    assert (home.AL, home.EC, home.IA) == (400, 200, 100)
+
+
+def test_ai_routes_reinforcements_through_warp_gates(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    home, remote = [s for s in galaxy.systems.values() if s.myEmpireID == '2'][:2]
+    target = next(s for s in galaxy.systems.values() if s.myEmpireID == '0')
+    for system in galaxy.systems.values():
+        system.connectedSystems = []
+        system.availWGC = system.usedWGC = 0
+    home.availWGC = remote.availWGC = 3
+    remote.connectedSystems = [target.id]
+    target.connectedSystems = [remote.id]
+    monkeypatch.setattr(rival, 'findTargetSystems', lambda system: [target])
+    monkeypatch.setattr(rival, 'moveRegimentsToFleet', lambda: None)
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    ships = put_ships_in_system(galaxy, home, '2', [armed_designs(rival.myEmpire)[0].id] * 6)
+    rival.moveFleets()
+    assert sum(ship.toSystem == remote.id for ship in ships) == 3
+    assert home.usedWGC == remote.usedWGC == 3
+
+
+def test_ai_uses_available_gate_as_trade_shortcut(galaxy, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    home, middle, remote = [s for s in galaxy.systems.values() if s.myEmpireID == '2'][:3]
+    for system in galaxy.systems.values():
+        system.connectedSystems = []
+        system.warpGateSystems = []
+        system.availWGC = system.usedWGC = 0
+    home.connectedSystems = [middle.id]
+    middle.connectedSystems = [home.id, remote.id]
+    remote.connectedSystems = [middle.id]
+    home.warpGateSystems = [remote.id]
+    remote.warpGateSystems = [home.id]
+    home.availWGC = remote.availWGC = 5
+    for system in (home, middle, remote):
+        system.myIndustry['37'] = 1
+        system.AL = system.EC = system.IA = 0
+    remote.AL = 100
+    galaxy.tradeRoutes = {}
+    rival.myHomeworldID = home.id
+    rival.mySystemOrders = {home.id: {'closestID': home.id}, middle.id: {'closestID': home.id},
+                            remote.id: {'closestID': middle.id}}
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    rival.depotOrders()
+    route = galaxy.tradeRoutes[f'{remote.id}-{home.id}-REG']
+    assert route.AL == 100
+    assert home.usedWGC == remote.usedWGC == 1
+
+
+def test_ai_remembers_radar_after_coverage_is_lost(galaxy):
+    from anw.func import storedata
+    rival = galaxy.empires['2'].myAIPlayer
+    target = galaxy.getMyCaptialSystem('1')
+    hull = next(iter(galaxy.shiphulldata.values()))
+    target.intelReport['2'] = {'round': 7, 'shipReport': {'0': f'2 - {hull.name}'},
+                               'marineReport': {'0': '3 - Marines'}, 'industryReport': {}}
+    assert rival.calcFleetStrength(target, False) == 2 * hull.mass
+    assert rival.calcMarineStrength(target, False) == 3
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    assert rival.calcFleetStrength(target, False) == 2 * hull.mass
+    assert rival.calcMarineStrength(target, False) == 3
+    restored = storedata.loadFromString(storedata.saveToString(galaxy)).empires['2'].myAIPlayer
+    assert restored.lastKnownIntel[target.id]['shipReport']['round'] == 7
+    assert restored.lastKnownIntel[target.id]['shipReport']['source'] == 'radar'
+    target.intelReport['2'] = {'round': 8, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    assert rival.calcFleetStrength(target, False) == 0
+    assert rival.calcMarineStrength(target, False) == 0
+    assert rival.lastKnownIntel[target.id]['shipReport']['round'] == 8
+
+
+def test_ai_scouts_unknown_orbit_with_its_lowest_value_ship(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    source, target = next((system, galaxy.systems[neighbor])
+                          for system in galaxy.systems.values() if system.myEmpireID == '2'
+                          for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    designs = armed_designs(rival.myEmpire)
+    ships = put_ships_in_system(galaxy, source, '2', [designs[-1].id, designs[0].id, designs[1].id])
+    troops = [galaxy.setNewRegiment('2', source.id, '2') for _ in range(2)]
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    rival.invasionAnalysis(target)
+    assert [ship.id for ship in ships if ship.toSystem == target.id] == [ships[1].id]
+    assert all(reg.toSystem == source.id for reg in troops)
+    rival.invasionAnalysis(target)
+    assert sum(ship.toSystem == target.id for ship in ships) == 1
+
+
+def test_ai_can_scout_before_building_four_ships(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    source, target = next((system, galaxy.systems[neighbor])
+                          for system in galaxy.systems.values() if system.myEmpireID == '2'
+                          for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    scout = put_ships_in_system(galaxy, source, '2', [armed_designs(rival.myEmpire)[0].id])[0]
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    monkeypatch.setattr(rival, 'findTargetSystems', lambda system: [target])
+    monkeypatch.setattr(rival, 'moveRegimentsToFleet', lambda: None)
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    rival.moveFleets()
+    assert scout.toSystem == target.id
+
+
+def test_ai_does_not_scout_again_after_battle_intelligence(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.aggressiveness = 1.0
+    source, target = next((system, galaxy.systems[neighbor])
+                          for system in galaxy.systems.values() if system.myEmpireID == '2'
+                          for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    ships = put_ships_in_system(galaxy, source, '2', [armed_designs(rival.myEmpire)[0].id] * 2)
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    rival.lastKnownIntel[target.id] = {'shipReport': {'round': 2, 'source': 'battle', 'data': {}}}
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    monkeypatch.setattr('anw.aw.ai.random.random', lambda: 0.5)
+    rival.invasionAnalysis(target)
+    assert all(ship.toSystem == target.id for ship in ships)
+
+
+def test_ai_remembers_scouted_empty_orbit_without_reading_incoming_orders(galaxy):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    target = next(system for system in galaxy.systems.values() if system.myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.fromSystem == target.id:
+            galaxy.removeShip(ship.id)
+    scout = put_ships_in_system(galaxy, target, '2', [armed_designs(rival.myEmpire)[0].id])[0]
+    other = galaxy.getMyCaptialSystem('1')
+    incoming = put_ships_in_system(galaxy, other, '1', [armed_designs(galaxy.empires['1'])[0].id])[0]
+    incoming.toSystem = target.id
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    rival.rememberOccupiedOrbit(target)
+    observation = rival.knownIntel(target, 'shipReport')
+    assert observation['source'] == 'orbit'
+    assert observation['data'] == {}
+    assert observation['round'] == galaxy.currentRound
+    assert scout.fromSystem == target.id
+
+
+def test_ai_ground_battle_remembers_defenders_and_regenerating_militia(galaxy, monkeypatch):
+    from anw.war.regiment import Regiment
+    rival = galaxy.empires['2'].myAIPlayer
+    target = galaxy.getMyCaptialSystem('1')
+    for reg in list(galaxy.regiments.values()):
+        if reg.fromSystem == target.id or reg.toSystem == target.id:
+            galaxy.removeRegiment(reg.id)
+    for industry_id in target.myIndustry:
+        if galaxy.industrydata[industry_id].abr[1:] == 'MF':
+            target.myIndustry[industry_id] = 0
+    target.myIndustry['22'] = 1
+    defenders = [galaxy.setNewRegiment('1', target.id, '2') for _ in range(2)]
+    attacker = galaxy.setNewRegiment('2', target.id, '2')
+    # Both sides receive the real ground-combat report; the defender wins.
+    monkeypatch.setattr(Regiment, 'engageRegiment', lambda self, enemy: (1, 'defender won'))
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    result = target.processGroundInvasion()
+    assert 'defended' in result
+    assert attacker.id not in galaxy.regiments
+    report = rival.lastKnownIntel[target.id]['groundBattleReport']
+    assert report['source'] == 'ground battle'
+    assert report['defending_marines'] == len(defenders)
+    assert report['militia'] == 2
+    assert report['defender_losses'] == 0
+    assert rival.calcMarineStrength(target, False) == 4
+    # Later radar is newer and must supersede the battle report.
+    target.intelReport['2'] = {'round': galaxy.currentRound + 1, 'shipReport': {},
+                               'marineReport': {'0': '1 - Infantry'}, 'industryReport': {}}
+    assert rival.calcMarineStrength(target, False) == 1
+
+
+def test_ai_preserves_conservative_militia_estimate_after_losses(galaxy):
+    rival = galaxy.empires['2'].myAIPlayer
+    target = galaxy.getMyCaptialSystem('1')
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    rival.rememberGroundBattle(target, 9, defending_marines=4, militia=2, defender_losses=2)
+    assert rival.calcMarineStrength(target, False) == 6
+    rival.rememberGroundBattle(target, 10, defending_marines=4, militia=2, defender_losses=3)
+    assert rival.calcMarineStrength(target, False) == 5
+
+
+def test_ai_waits_until_reported_ground_defenses_can_be_overwhelmed(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.aggressiveness = 1.0
+    source, target = next((system, galaxy.systems[neighbor])
+                          for system in galaxy.systems.values() if system.myEmpireID == '2'
+                          for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    put_ships_in_system(galaxy, target, '2', [armed_designs(rival.myEmpire)[0].id])
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    rival.rememberGroundBattle(target, 9, defending_marines=3, militia=2, defender_losses=0)
+    for _ in range(5):
+        galaxy.setNewRegiment('2', source.id, '2')
+    calls = []
+    monkeypatch.setattr(rival, 'warpEverythingToSystem', lambda system, sendRegiments=True: calls.append(sendRegiments))
+    monkeypatch.setattr('anw.aw.ai.random.random', lambda: 0.5)
+    rival.invasionAnalysis(target)
+    assert calls == []
+    galaxy.setNewRegiment('2', source.id, '2')
+    rival.invasionAnalysis(target)
+    assert calls == [True]
+
+
+def test_ai_builds_more_than_eight_regiments_when_intelligence_requires_it(galaxy, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.round = max(galaxy.currentRound, 7)
+    galaxy.currentRound = rival.round
+    home = galaxy.getMyCaptialSystem('2')
+    target = galaxy.getMyCaptialSystem('1')
+    for reg in list(galaxy.regiments.values()):
+        if reg.empireID == '2':
+            galaxy.removeRegiment(reg.id)
+    for _ in range(8):
+        galaxy.setNewRegiment('2', home.id, '2')
+    for data_id in ('2', '5', '8'):
+        rival.myEmpire.techTree[galaxy.regimentdata[data_id].techReq].complete = 1
+    rival.myEmpire.CR = 1000000
+    home.AL = home.EC = home.IA = 1000000
+    home.availMIC, home.usedMIC = 1000, 0
+    target.intelReport['2'] = {'round': 0, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    rival.rememberGroundBattle(target, galaxy.currentRound, defending_marines=12, militia=0, defender_losses=0)
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    rival.buildMarines()
+    orders = [order for order in rival.myEmpire.industryOrders.values()
+              if order.type == 'Add Regiment' and order.system == home.id]
+    assert len(orders) == 5
+
+
+def test_ai_does_not_treat_ship_in_transit_as_cleared_orbit(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.aggressiveness = 1.0
+    source, target = next((system, galaxy.systems[neighbor])
+                          for system in galaxy.systems.values() if system.myEmpireID == '2'
+                          for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '0')
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    incoming = put_ships_in_system(galaxy, source, '2', [armed_designs(rival.myEmpire)[0].id])[0]
+    incoming.toSystem = target.id
+    target.intelReport['2'] = {'round': 1, 'shipReport': {}, 'marineReport': {}, 'industryReport': {}}
+    galaxy.setNewRegiment('2', source.id, '2')
+    calls = []
+    monkeypatch.setattr(rival, 'warpEverythingToSystem', lambda system, sendRegiments=True: calls.append(sendRegiments))
+    monkeypatch.setattr('anw.aw.ai.random.random', lambda: 0.5)
+    rival.invasionAnalysis(target)
+    assert True not in calls
+
+
+def test_ai_ship_redeployment_does_not_pull_troops_from_front(galaxy, monkeypatch):
+    from battle_helpers import armed_designs, put_ships_in_system
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    source, waypoint = next((system, galaxy.systems[neighbor])
+                            for system in galaxy.systems.values() if system.myEmpireID == '2'
+                            for neighbor in system.connectedSystems if galaxy.systems[neighbor].myEmpireID == '2')
+    target = next(system for system in galaxy.systems.values()
+                  if system.myEmpireID == '0' and system.id not in source.connectedSystems)
+    for ship in list(galaxy.ships.values()):
+        if ship.empireID == '2':
+            galaxy.removeShip(ship.id)
+    put_ships_in_system(galaxy, source, '2', [armed_designs(rival.myEmpire)[0].id] * 4)
+    calls = []
+    monkeypatch.setattr(rival, 'findTargetSystems', lambda system: [target])
+    monkeypatch.setattr(rival, 'moveCloserToTargetSystem', lambda system, destination: waypoint)
+    monkeypatch.setattr(rival, 'warpEverythingToSystem', lambda system, sendRegiments=True: calls.append((system.id, sendRegiments)))
+    monkeypatch.setattr(rival, 'moveRegimentsToFleet', lambda: None)
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    rival.moveFleets()
+    assert calls == [(waypoint.id, False)]

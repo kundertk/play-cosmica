@@ -57,3 +57,30 @@ test('pan the real galaxy map from a planet, visit a distant system and expand',
   expect(Math.abs(center[0]! - newCenter[0]!)).toBeLessThan(0.02);
   expect(Math.abs(center[1]! - newCenter[1]!)).toBeLessThan(0.02);
 });
+
+test('keep the management section when changing planets', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const resources = { alloy: 100, energy_crystals: 50, intelligent_arrays: 25 };
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources, production: resources, industry: {}, city_allocation: [10, 0, 0], pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 10, connections: ['1', '3'], resources, production: resources, industry: {}, city_allocation: [0, 10, 0], pending_industry: {} },
+    { id: '3', name: 'Frontier', x: 3, y: 3, owner_id: '2', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+  ] };
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  const sections = page.getByRole('navigation', { name: 'Planet management sections' });
+  const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await sections.getByRole('button', { name: 'City' }).click();
+  await map.getByRole('button', { name: 'Warp to Port' }).click();
+  await expect(sections.getByRole('button', { name: 'City' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('region', { name: 'City production' }).getByLabel('Energy Crystals', { exact: true })).toHaveValue('10');
+  await map.getByRole('button', { name: 'Warp to Frontier' }).click();
+  await expect(sections.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-pressed', 'true');
+  await map.getByRole('button', { name: 'Warp to Haven' }).click();
+  await expect(sections.getByRole('button', { name: 'City' })).toHaveAttribute('aria-pressed', 'true');
+  await sections.getByRole('button', { name: 'Trade' }).click();
+  await map.getByRole('button', { name: 'Warp to Port' }).click();
+  await expect(sections.getByRole('button', { name: 'Trade' })).toHaveAttribute('aria-pressed', 'true');
+});

@@ -267,6 +267,12 @@ def apply_result(galaxy, battle, result):
         if row['takenOverBy'] != '':
             galaxy.switchShiptoNewEmpire(ship_id, row['takenOverBy'])
 
+    # Participants can use the actual battle outcome as last-known intelligence.
+    for empire_id in battle.empiresDict:
+        empire = galaxy.empires[empire_id]
+        if empire.ai == 1 and empire.myAIPlayer is not None:
+            empire.myAIPlayer.rememberBattleResult(battle, result)
+
     subject = 'SHIP BATTLE RESULTS ON:%s, Round:%d' % (battle.systemName, battle.round)
     for empire_id in battle.empiresDict:
         galaxy.empires[empire_id].genMail({

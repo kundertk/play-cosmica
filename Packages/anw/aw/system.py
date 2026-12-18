@@ -534,6 +534,7 @@ class System(root.Root):
             defMilitia = 0
             defMarines = 0
             defLosses = 0
+            attackingEmpires = set()
             
             # first create militia regiments if applicable
             for industryID, myIndustryNum in self.myIndustry.items():
@@ -556,6 +557,7 @@ class System(root.Root):
                     if (myRegiment.empireID != self.myEmpireID and
                         globals.diplomacy[self.myGalaxy.empires[myRegiment.empireID].diplomacy[self.myEmpireID].diplomacyID]['invade'] == 1):
                         attackMarines += 1
+                        attackingEmpires.add(myRegiment.empireID)
                     else:
                         defMarines += 1
             
@@ -646,6 +648,13 @@ class System(root.Root):
             stats.append('Defending Total Regiment Losses:  %d' % defLosses)
             stats.append('==========================================================')
             
+            # An attacker may use the ground report it actually received.
+            for empireID in attackingEmpires:
+                myEmpire = self.myGalaxy.empires[empireID]
+                if myEmpire.ai == 1 and myEmpire.myAIPlayer is not None:
+                    myEmpire.myAIPlayer.rememberGroundBattle(
+                        self, self.myGalaxy.currentRound, defMarines, defMilitia, defLosses)
+
             # email stats of invasion to each empire
             for empireID in empireList:
                 dMail = {'fromEmpire':empireID, 'round':self.myGalaxy.currentRound+1,
