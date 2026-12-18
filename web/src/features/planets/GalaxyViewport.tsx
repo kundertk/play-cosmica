@@ -82,6 +82,7 @@ export function GalaxyViewport({ center, children, points = demoPoints, connecti
     const view = viewport.current;
     if (!compact || !view) return;
     function zoomWithWheel(event: WheelEvent) {
+      if (event.target instanceof Element && event.target.closest('.map-traffic-stack-list')) return;
       event.preventDefault();
       const element = view!;
       const next = Math.min(2.5, Math.max(0.5, zoomValue.current * Math.exp(-event.deltaY * 0.002)));

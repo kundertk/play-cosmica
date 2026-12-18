@@ -2399,6 +2399,8 @@ export interface components {
             industry: {
                 [key: string]: number;
             } | null;
+            /** Industry Cities Used */
+            industry_cities_used: number | null;
             /** Name */
             name: string;
             /** Orbit Ships */

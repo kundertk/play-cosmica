@@ -13,6 +13,7 @@ test('trade arrows show their resources in both galaxy views', async ({ page }) 
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [] }));
   await page.goto('/game-demo');
+  await page.getByRole('button', { name: '4 trade and movement orders' }).click();
   const alloy = page.getByRole('button', { name: 'Trade route from Haven to Port 2' });
   const mixed = page.getByRole('button', { name: 'Trade route from Haven to Port 3' });
   const production = page.getByRole('button', { name: 'Trade route from Haven to Port 4' });
@@ -38,6 +39,7 @@ test('trade arrows show their resources in both galaxy views', async ({ page }) 
   await page.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
   const compact = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await compact.getByRole('button', { name: /trade and movement orders/ }).first().click();
   const compactMixed = compact.getByRole('button', { name: 'Trade route from Haven to Port 3' });
   await expect(compactMixed.locator('[data-cargo]')).toHaveAttribute('data-cargo', 'energy_crystals,intelligent_arrays');
   await compactMixed.click();

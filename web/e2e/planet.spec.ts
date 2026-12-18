@@ -19,14 +19,18 @@ test('planet mockup uses the real layout with isolated interactive sample data',
   await expect(page.getByRole('region', { name: 'Vesper horizon' }).locator('.planet-marker-label').first()).toBeHidden();
   await expect(page.getByRole('region', { name: 'Galaxy map in planet view' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Planet production overview' })).toContainText('1,000 stored');
+  await expect(page.getByRole('region', { name: 'Planet production overview' })).toContainText('4 of 10 cities available for industry');
   await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Industry' }).click();
   const industry = page.getByRole('region', { name: 'Build industry' });
   await expect(industry.getByRole('button', { name: 'Basic Alloy Factory: 2 built' })).toBeVisible();
   await industry.getByLabel('Queued amount', { exact: true }).fill('1');
   await industry.getByRole('button', { name: 'Set construction' }).click();
   await expect(industry).toContainText('+1 Basic Alloy Factory');
+  await expect(page.getByLabel('Queued industry changes')).toContainText('Build 1 Basic Alloy Factory');
+  await expect(page.getByRole('region', { name: 'Planet production overview' })).toContainText('3 of 10 cities available for industry');
   await page.getByRole('button', { name: 'Advance mockup turn' }).click();
   await expect(industry.getByRole('button', { name: 'Basic Alloy Factory: 3 built' })).toBeVisible();
+  await expect(page.getByLabel('Queued industry changes')).toContainText('Nothing queued');
   await page.getByRole('button', { name: 'Expand planet view' }).click();
   await expect(page.getByRole('button', { name: 'Shrink planet view' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Vesper horizon' }).locator('.planet-marker-label').first()).toBeVisible();

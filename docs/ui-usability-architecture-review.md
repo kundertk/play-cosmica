@@ -4,7 +4,19 @@ Reviewed 18 December 2026. This is a proposal, not an implementation plan or a c
 
 ## Implementation progress
 
-The first selection and feedback slice is implemented: map markers open a unit-order popup on the galaxy map or unit details in planet view, and open trade details, destination selection has a shared prompt and cancellation, movement and trade show order feedback, and existing trade routes can be edited from either map. The server replaces edited routes atomically. The remaining recommendations below are proposals; industry, research and other order workflows have not yet been unified.
+The first selection and feedback slice is implemented: map markers open a unit-order popup on the galaxy map or unit details in planet view, and open trade details, destination selection has a shared prompt and cancellation, movement and trade show order feedback, and existing trade routes can be edited from either map. The server replaces edited routes atomically.
+
+The first planet-workspace slice is implemented: the shared game and mockup overview shows resources, production, queued industry and server-reported city capacity (including reserved construction); the server only exposes the capacity for owned planets. On phones the management panel comes first, with shortcuts to a full-width nearby map and the horizon. Map destination selection brings the nearby map into view. Industry selection shows built and queued counts and disables increases requiring research. Desktop and phone browser tests cover the mockup, planet navigation and map orders; a hands-on real-game usability session remains to be done.
+
+Crowded trade and movement markers now form selectable stacks close to their connections on both maps. Hover or focus opens a stack; click or tap keeps it open. Its scrollable list retains individual orders and their resource colors, and selecting one opens the existing order details. Desktop and phone tests cover crossing routes, trade and movement selection, and the compact map including zoom.
+
+Hovering or keyboard-focusing a traffic marker highlights its connection. A stack highlights all connections it contains, and an individual stack entry highlights its own connection.
+
+Galaxy-map resource and production details now appear on planet hover or keyboard focus, with the same visible data in the selected-system panel for touch. This reduces the space that labels occupy around trade markers. A larger planet containing its own data is a possible future visual experiment; the user asked to try the tooltip first.
+
+Planet diameter follows the original `.5 + .5 * cities / 40` scale on both maps, capped at the 80-city display size so exceptionally large systems do not obscure the map. Connection lines remain centered on the planets.
+
+**Next:** review the planet workspace and crowded-map behavior in a real game, improve facility costs and pending-change presentation where the rules can provide accurate figures, and extract shared workspace state and data fetching. Profile particularly large maps and check stack behavior at additional zoom levels. Industry, research and other order workflows have not yet been unified.
 
 ## Main finding
 

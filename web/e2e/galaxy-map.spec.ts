@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('open a live galaxy map and inspect visible systems', async ({ page }) => {
+test('open a live galaxy map and inspect visible systems', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', email: 'pilot@example.com', is_admin: false, created_at: '2026-01-01T00:00:00Z' } }));
   await page.route('**/api/v1/games/demo/map', (route) => route.fulfill({ json: {
@@ -21,6 +21,25 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Galaxy minimap' })).toBeVisible();
   const zoom = page.getByRole('group', { name: 'Galaxy zoom' });
   const viewport = page.getByRole('region', { name: 'Pannable galaxy map' });
+  const home = viewport.getByRole('button', { name: /^Haven/ });
+  const homeGlobe = home.locator('.planet-map-globe');
+  const otherGlobe = viewport.getByRole('button', { name: /^Farpoint/ }).locator('.planet-map-globe');
+  const homeWidth = await homeGlobe.evaluate((node) => parseFloat(getComputedStyle(node).width));
+  const otherWidth = await otherGlobe.evaluate((node) => parseFloat(getComputedStyle(node).width));
+  expect(homeWidth).toBeGreaterThan(otherWidth);
+  expect(homeWidth / otherWidth).toBeCloseTo((.5 + 10 / 80) / (.5 + 5 / 80), 2);
+  const tooltip = home.locator('[role="tooltip"]');
+  await expect(tooltip).toBeHidden();
+  if (info.project.name !== 'phone') {
+    await home.hover();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toContainText('Alloy');
+    await expect(tooltip).toContainText('20 +2');
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toBeHidden();
+    await home.focus();
+    await expect(tooltip).toBeVisible();
+  }
   const alignment = await viewport.evaluate((view) => {
     const line = view.querySelector('svg line')!;
     const svg = line.ownerSVGElement!;
@@ -48,6 +67,7 @@ test('open a live galaxy map and inspect visible systems', async ({ page }) => {
   await expect(zoom).toContainText('100%');
   await page.getByRole('button', { name: /^Haven/ }).click();
   await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('Alloy 20');
+  await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('+2 per turn');
   await page.getByRole('button', { name: 'View planet' }).click();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('20');

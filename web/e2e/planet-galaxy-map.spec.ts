@@ -14,6 +14,9 @@ test('pan the real galaxy map from a planet, visit a distant system and expand',
   await page.getByRole('button', { name: 'View planet' }).click();
   const panel = page.getByRole('region', { name: 'Galaxy map in planet view' });
   const map = panel.getByRole('region', { name: 'Pannable compact galaxy map' });
+  const homeSize = await panel.getByRole('button', { name: 'Haven, current planet' }).locator('.planet-map-globe').evaluate((node) => parseFloat(getComputedStyle(node).width));
+  const frontierSize = await panel.getByRole('button', { name: 'Warp to Frontier' }).locator('.planet-map-globe').evaluate((node) => parseFloat(getComputedStyle(node).width));
+  expect(homeSize).toBeGreaterThan(frontierSize);
   await expect(panel.getByRole('group', { name: /galaxy zoom/i })).toHaveCount(0);
   await expect(panel.getByRole('button', { name: 'Haven, current planet' })).toBeDisabled();
   await expect(map.locator('svg line')).toHaveCount(2);
@@ -58,7 +61,7 @@ test('pan the real galaxy map from a planet, visit a distant system and expand',
   expect(Math.abs(center[1]! - newCenter[1]!)).toBeLessThan(0.02);
 });
 
-test('keep the management section when changing planets', async ({ page }) => {
+test('keep the management section when changing planets', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   const resources = { alloy: 100, energy_crystals: 50, intelligent_arrays: 25 };
   const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
@@ -72,6 +75,15 @@ test('keep the management section when changing planets', async ({ page }) => {
   await page.getByRole('button', { name: 'View planet' }).click();
   const sections = page.getByRole('navigation', { name: 'Planet management sections' });
   const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  if (info.project.name === 'phone') {
+    const management = await page.getByRole('complementary', { name: 'Planet management' }).boundingBox();
+    const horizon = await page.getByRole('region', { name: 'Haven horizon' }).boundingBox();
+    expect(management!.y).toBeLessThan(horizon!.y);
+    await page.getByRole('button', { name: 'Nearby map' }).click();
+    await expect(map).toBeInViewport();
+    await map.getByRole('button', { name: 'Management' }).click();
+    await expect(sections).toBeInViewport();
+  }
   await sections.getByRole('button', { name: 'City' }).click();
   await map.getByRole('button', { name: 'Warp to Port' }).click();
   await expect(sections.getByRole('button', { name: 'City' })).toHaveAttribute('aria-pressed', 'true');

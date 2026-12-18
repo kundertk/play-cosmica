@@ -1738,6 +1738,17 @@
             ],
             "title": "Industry"
           },
+          "industry_cities_used": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry Cities Used"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1830,6 +1841,7 @@
           "production",
           "industry",
           "city_allocation",
+          "industry_cities_used",
           "pending_industry",
           "pending_industry_changes",
           "stationary_ships",

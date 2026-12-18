@@ -20,6 +20,8 @@ export function IndustryPanel({ system, options, onSave, onChange, family }: {
   const [existingId, setExistingId] = useState('');
   const [changeAmount, setChangeAmount] = useState('1');
   const selected = options.find((option) => option.id === industryId);
+  const quantity = Number(amount);
+  const validAmount = Number.isInteger(quantity) && quantity >= 0;
   const pending = Object.entries(system.pending_industry ?? {}).filter(([, count]) => count > 0);
   const existing = options.filter((option) => (system.industry?.[option.id] ?? 0) > 0);
   const existingChoice = existing.find((option) => option.id === existingId) ?? existing[0];
@@ -60,8 +62,9 @@ export function IndustryPanel({ system, options, onSave, onChange, family }: {
         {options.map((option) => <option key={option.id} value={option.id}>{option.name}{option.researched ? '' : ' · research required'}</option>)}
       </NativeSelect></label>
       {selected && <p>Per facility: {selected.cost_credits} credits · {selected.cost_alloy} alloy · {selected.cost_energy_crystals} crystals · {selected.cost_intelligent_arrays} arrays · {selected.cities} cities</p>}
+      {selected && <p>{system.industry?.[selected.id] ?? 0} built · {system.pending_industry?.[selected.id] ?? 0} queued{!selected.researched && ' · Research required to build more'}</p>}
       <AmountAdjust label="Queued amount" value={amount} onChange={setAmount} disabled={busy} />
-      <Button type="submit" size="sm" disabled={busy || !selected}>Set construction</Button>
+      <Button type="submit" size="sm" disabled={busy || !selected || !validAmount || (!selected.researched && quantity > (system.pending_industry?.[selected.id] ?? 0))}>Set construction</Button>
       {problem && <p role="alert">{problem}</p>}{notice && <p role="status">{notice}</p>}
     </form>
     <h3>Construction queue</h3>

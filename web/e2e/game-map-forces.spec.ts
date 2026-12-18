@@ -12,7 +12,11 @@ test('show stationed forces and movement orders on the galaxy map', async ({ pag
   await page.goto('/game-demo');
   await expect(page.getByLabel('4 ships stationed')).toBeVisible();
   await expect(page.getByLabel('4 ships stationed').locator('svg.lucide-rocket')).toBeVisible();
+  const globe = await page.getByRole('button', { name: /Haven 5 cities/ }).locator('.planet-map-globe').boundingBox();
+  const ships = await page.getByRole('button', { name: 'Inspect ships at Haven' }).boundingBox();
+  expect(ships!.x).toBeGreaterThanOrEqual(globe!.x + globe!.width - 1);
   await expect(page.getByLabel('2 regiments stationed')).toBeVisible();
+  await page.getByRole('button', { name: '2 movement orders' }).click();
   await expect(page.getByRole('button', { name: '2 ships ordered from Haven to Port' })).toBeVisible();
   await expect(page.getByRole('button', { name: '3 regiments ordered from Haven to Port' })).toBeVisible();
   await page.getByRole('button', { name: /Haven 5 cities/ }).click();

@@ -114,6 +114,13 @@ simulation runs in the browser and opens the regular battle viewer. Choose a pil
 
 Open **Game demo** in the navigation for a shared galaxy. The server creates it on first use, and all visitors can inspect it, end a turn, or reset it to its initial state. The demo is shared across visitors and persists in the server data directory. The demo includes the galaxy and planet views, research, designs, production, movement, trade, and round reports. Open **Round reports** to watch recorded battles from completed rounds. Resetting the demo clears its battle history. Additional galaxy operations are still being connected.
 
+In planet view, the overview shows stored resources, production, available industry cities and queued industry changes for your planets. On a phone, management comes first; **Nearby map** and **Planet view** jump to the map and horizon, and the map's **Management** button returns to the controls.
+
+Crowded trade and unit orders appear as a numbered stack near their connections. Hover or focus to reveal the orders, or click or tap to keep the list open; select an order to inspect and edit it. Hovering or focusing a marker highlights its connection; a stack highlights all of its connections until an individual order is pointed at.
+
+On the galaxy map, hover over or keyboard-focus a planet to see its available resource and production details. Selecting a planet also shows those details in the selected-system panel, including on touch screens.
+Planet size reflects its city count on the galaxy map and nearby map, following the original game's scaling with a visual cap for very large systems.
+
 Galaxy battle recordings, snapshots, results, and engine keyframes are kept under `server-data/games/<game-id>/battles/<round>/<battle-id>/` (the shared demo uses `server-data/demo-galaxy/battles/`). Players can view battles their empire participated in. Battles fought before recording was enabled do not have web replays.
 
 The **Mockups** menu also includes sample screens for galaxy-game orders and management. Their shared demo queue lasts for the current visit.

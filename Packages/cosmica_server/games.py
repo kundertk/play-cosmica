@@ -200,6 +200,7 @@ class GameService:
                 'production': resources('prod') if 'prodAL' in data else None,
                 'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
+                'industry_cities_used': galaxy.systems[data['id']].citiesUsed if data['myEmpireID'] == empire_id else None,
                 'pending_industry': pending.get(data['id'], {}) if data['myEmpireID'] == empire_id else None,
                 'pending_industry_changes': changes.get(data['id'], []) if data['myEmpireID'] == empire_id else None,
                 'stationary_ships': stationary.get((data['id'], 'ship'), 0),

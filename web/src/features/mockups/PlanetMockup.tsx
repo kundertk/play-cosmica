@@ -9,14 +9,21 @@ const options: GalaxyMap['industry_options'] = families.flatMap(([id, name]) => 
   cost_credits: 1000 * (index + 1), cost_alloy: 100 * (index + 1), cost_energy_crystals: 0, cost_intelligent_arrays: 0,
 })));
 
+function usedCities(system: GalaxyMap['systems'][number]) {
+  const cities = (id: string) => options.find((option) => option.id === id)?.cities ?? 0;
+  const total = (items: Record<string, number> | null) => Object.entries(items ?? {}).reduce((sum, [id, amount]) => sum + cities(id) * amount, 0);
+  return total(system.industry) + total(system.pending_industry) + (system.pending_industry_changes ?? []).reduce((sum, change) => sum + Math.max(0, (change.target_id ? cities(change.target_id) : 0) - cities(change.source_id)) * change.amount, 0);
+}
+
 function initialGalaxy(): GalaxyMap {
   const system = (id: string, name: string, x: number, y: number, industry: Record<string, number>, ships = 0): GalaxyMap['systems'][number] => ({
     id, name, x, y, owner_id: '1', cities: 10, connections: [], industry, pending_industry: {}, pending_industry_changes: [],
-    city_allocation: [5, 3, 2], resources: { alloy: 1000, energy_crystals: 500, intelligent_arrays: 250 },
+    city_allocation: [5, 3, 2], industry_cities_used: 0, resources: { alloy: 1000, energy_crystals: 500, intelligent_arrays: 250 },
     production: { alloy: 50, energy_crystals: 30, intelligent_arrays: 20 }, stationary_ships: ships, stationary_regiments: 0, enemy_ships: [],
     orbit_ships: Array.from({ length: ships }, () => ({ hull: 'SCT', size: 'small' as const })),
   });
   const systems = [system('1', 'Halcyon', 1, 1, { '1': 2, '4': 1, '16': 1, '31': 1 }, 3), system('2', 'Vesper', 2, 1, { '1': 2, '4': 1, '7': 1, '16': 1, '31': 1 }), system('3', 'Nereid', 2, 2, { '7': 3, '37': 1 })];
+  systems.forEach((item) => { item.industry_cities_used = usedCities(item); });
   systems[1]!.enemy_ships = [
     { empire_id: '2', hull: 'SCT', size: 'small', count: 2 },
     { empire_id: '2', hull: 'COR', size: 'small', count: 2 },
@@ -24,6 +31,7 @@ function initialGalaxy(): GalaxyMap {
     { empire_id: '2', hull: 'CRU', size: 'large', count: 1 },
   ];
   systems[2]!.owner_id = '2';
+  systems[2]!.industry_cities_used = null;
   systems[0]!.connections = ['2']; systems[1]!.connections = ['1', '3']; systems[2]!.connections = ['2'];
   return { empire_id: '1', round: 1, systems, industry_options: options, trade_routes: [], unit_movements: [] };
 }
@@ -31,7 +39,11 @@ function initialGalaxy(): GalaxyMap {
 export function PlanetMockup() {
   const [galaxy, setGalaxy] = useState(initialGalaxy);
   function updateSystem(id: string, change: (system: GalaxyMap['systems'][number]) => GalaxyMap['systems'][number]) {
-    setGalaxy((current) => ({ ...current, systems: current.systems.map((system) => system.id === id ? change(system) : system) }));
+    setGalaxy((current) => ({ ...current, systems: current.systems.map((system) => {
+      if (system.id !== id) return system;
+      const updated = change(system);
+      return { ...updated, industry_cities_used: updated.owner_id === current.empire_id ? usedCities(updated) : null };
+    }) }));
   }
   function advance() {
     setGalaxy((current) => ({ ...current, round: current.round + 1, systems: current.systems.map((system) => {
@@ -41,7 +53,8 @@ export function PlanetMockup() {
         industry[change.source_id] = Math.max(0, (industry[change.source_id] ?? 0) - change.amount);
         if (change.target_id) industry[change.target_id] = (industry[change.target_id] ?? 0) + change.amount;
       }
-      return { ...system, industry, pending_industry: {}, pending_industry_changes: [] };
+      const updated = { ...system, industry, pending_industry: {}, pending_industry_changes: [] };
+      return { ...updated, industry_cities_used: updated.owner_id === current.empire_id ? usedCities(updated) : null };
     }) }));
   }
   return <div className="planet-mockup flex min-h-0 flex-col gap-2">

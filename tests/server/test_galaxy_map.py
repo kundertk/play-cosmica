@@ -28,6 +28,7 @@ def test_galaxy_map_visibility_and_membership(server):
         source = visible[system['id']]
         assert (system['resources'] is not None) == ('AL' in source)
         assert (system['industry'] is not None) == ('myIndustry' in source)
+        assert system['industry_cities_used'] == (galaxy.systems[system['id']].citiesUsed if system['owner_id'] == result['empire_id'] else None)
         assert system['connections'] == source['connectedSystems']
 
 
@@ -225,6 +226,7 @@ def test_demo_industry_queue_replacement_refund_and_round(server):
     assert queued.status_code == 200, queued.text
     row = next(item for item in queued.json()['systems'] if item['id'] == system.id)
     assert row['pending_industry'] == {'1': 1}
+    assert row['industry_cities_used'] == before['industry_cities_used'] + industry.cities
     assert row['industry']['1'] == before['industry']['1']
     assert row['resources']['alloy'] == before['resources']['alloy'] - industry.costAL
     assert visitor.put(url, json={'amount': 10000}).status_code == 400

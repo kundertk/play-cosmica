@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('trade and unit movement markers on the same connection remain distinct', async ({ page }) => {
+test('crowded orders remain near their routes and expand for selection', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: {
     empire_id: '1', round: 1, industry_options: [],
@@ -20,29 +20,70 @@ test('trade and unit movement markers on the same connection remain distinct', a
       { from_system: '2', to_system: '1', kind: 'regiment', count: 3 },
     ],
   } }));
+  await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [
+    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '2' },
+    { id: 's2', name: 'Vigilant', kind: 'ship', from_system: '1', to_system: '2' },
+  ] }));
   await page.goto('/game-demo');
   const map = page.getByRole('region', { name: 'Pannable galaxy map' });
-  const markers = [
-    map.getByRole('button', { name: 'Trade route from Haven to Port' }),
-    map.getByRole('button', { name: 'Trade route from Port to Haven' }),
-    map.getByRole('button', { name: 'Trade route from Crossing to Outpost' }),
-    map.getByRole('button', { name: '2 ships ordered from Haven to Port' }),
-    map.getByRole('button', { name: '3 regiments ordered from Port to Haven' }),
-  ];
-  const boxes = await Promise.all(markers.map(async (marker) => { await expect(marker).toBeVisible(); return (await marker.boundingBox())!; }));
-  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
-    const a = boxes[i]!, b = boxes[j]!;
-    expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+  const stack = map.getByRole('button', { name: '5 trade and movement orders' });
+  await expect(stack).toBeVisible();
+  const stackBox = (await stack.boundingBox())!;
+  const from = (await map.getByRole('button', { name: /^Haven/ }).boundingBox())!;
+  const to = (await map.getByRole('button', { name: /^Port/ }).boundingBox())!;
+  const centerX = (from.x + from.width / 2 + to.x + to.width / 2) / 2;
+  const centerY = (from.y + 20 + to.y + 20) / 2;
+  expect(Math.abs(stackBox.x + stackBox.width / 2 - centerX)).toBeLessThan(100);
+  expect(Math.abs(stackBox.y + stackBox.height / 2 - centerY)).toBeLessThan(100);
+  if (info.project.name === 'phone') await stack.click();
+  else await stack.hover();
+  await expect(stack).toHaveAttribute('aria-expanded', 'true');
+  const list = map.getByRole('group', { name: 'Orders in stack' });
+  if (info.project.name !== 'phone') {
+    await expect(map.getByTestId('hovered-order-link')).toHaveCount(2);
+    await list.getByRole('button', { name: 'Trade route from Crossing to Outpost' }).hover();
+    await expect(map.getByTestId('hovered-order-link')).toHaveCount(1);
+    await expect(map.getByTestId('hovered-order-link')).toHaveAttribute('data-from', '3');
+    await expect(map.getByTestId('hovered-order-link')).toHaveAttribute('data-to', '4');
   }
-  const planetBoxes = await Promise.all(['Haven', 'Port', 'Crossing', 'Outpost'].map(async (name) => (await map.getByRole('button', { name: new RegExp(`^${name}`) }).boundingBox())!));
-  for (const marker of boxes) for (const planet of planetBoxes) {
-    expect(marker.x + marker.width <= planet.x || planet.x + planet.width <= marker.x || marker.y + marker.height <= planet.y || planet.y + planet.height <= marker.y).toBe(true);
-  }
-  await markers[0]!.click();
-  await expect(page.getByRole('complementary', { name: 'Trade route details' })).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Trade route from Haven to Port' })).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Trade route from Port to Haven' })).toBeVisible();
+  await expect(list.getByRole('button', { name: 'Trade route from Crossing to Outpost' })).toBeVisible();
+  await expect(list.getByRole('button', { name: '2 ships ordered from Haven to Port' })).toBeVisible();
+  await expect(list.getByRole('button', { name: '3 regiments ordered from Port to Haven' })).toBeVisible();
+  await list.getByRole('button', { name: 'Trade route from Haven to Port' }).click();
+  await expect(page.getByRole('complementary', { name: 'Trade route details' })).toContainText('Haven → Port');
+  await expect(stack).toHaveAttribute('data-selected', 'true');
+  await stack.click();
+  await page.keyboard.press('Escape');
+  await expect(stack).toHaveAttribute('aria-expanded', 'false');
+  await stack.click();
+  await map.getByRole('group', { name: 'Orders in stack' }).getByRole('button', { name: '2 ships ordered from Haven to Port' }).click();
+  const units = page.getByRole('complementary', { name: 'Map unit orders' });
+  await expect(units.getByLabel(/Resolute/)).toBeChecked();
+  await expect(units.getByLabel(/Vigilant/)).toBeChecked();
+  await map.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  const mini = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  const miniView = mini.getByRole('region', { name: 'Pannable compact galaxy map' });
+  await miniView.focus();
+  await page.keyboard.press('+');
+  await page.keyboard.press('+');
+  await page.keyboard.press('+');
+  const miniStack = mini.getByRole('button', { name: '5 trade and movement orders' });
+  await miniStack.click();
+  const miniList = mini.getByRole('group', { name: 'Orders in stack' });
+  const listBox = (await miniList.boundingBox())!, viewBox = (await miniView.boundingBox())!;
+  expect(listBox.x).toBeGreaterThanOrEqual(viewBox.x - 1);
+  expect(listBox.x + listBox.width).toBeLessThanOrEqual(viewBox.x + viewBox.width + 1);
+  expect(listBox.y).toBeGreaterThanOrEqual(viewBox.y - 1);
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(viewBox.y + viewBox.height + 1);
+  await miniList.getByRole('button', { name: 'Trade route from Port to Haven' }).click();
+  await expect(page.getByRole('region', { name: 'Selected trade route' })).toContainText('Port → Haven');
+
 });
 
-test('vertical trade markers do not cover planet resources', async ({ page }) => {
+test('vertical trade markers do not cover planet resources', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   const resources = { alloy: 100, energy_crystals: 4250, intelligent_arrays: 25 };
   const production = { alloy: 0, energy_crystals: 420, intelligent_arrays: 0 };
@@ -62,6 +103,15 @@ test('vertical trade markers do not cover planet resources', async ({ page }) =>
   for (const name of ['Haven', 'Port']) {
     const planet = (await map.getByRole('button', { name: new RegExp(`^${name}`) }).boundingBox())!;
     expect(box.x + box.width <= planet.x || planet.x + planet.width <= box.x || box.y + box.height <= planet.y || planet.y + planet.height <= box.y).toBe(true);
+  }
+  if (info.project.name !== 'phone') {
+    await marker.hover();
+    await expect(map.getByTestId('hovered-order-link')).toHaveAttribute('data-from', '1');
+    await expect(map.getByTestId('hovered-order-link')).toHaveAttribute('data-to', '2');
+    await page.mouse.move(0, 0);
+    await expect(map.getByTestId('hovered-order-link')).toHaveCount(0);
+    await marker.focus();
+    await expect(map.getByTestId('hovered-order-link')).toHaveCount(1);
   }
   await marker.click();
   await expect(page.getByRole('complementary', { name: 'Trade route details' })).toBeVisible();
