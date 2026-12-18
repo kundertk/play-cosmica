@@ -14,6 +14,10 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
   });
   await page.goto('/game-demo');
   await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('region', { name: 'Selected system' }).getByRole('button', { name: 'Trade' }).click();
+  await expect(page.getByRole('complementary', { name: 'Create trade route' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Galaxy map' }).click();
+  await expect(page.getByRole('complementary', { name: 'Create trade route' })).toHaveCount(0);
   await page.getByRole('button', { name: 'View planet' }).click();
   await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();
   const planetTrade = page.getByRole('region', { name: 'Planet trade routes' });
@@ -37,6 +41,8 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
   await page.getByRole('button', { name: 'Expand galaxy map' }).click();
   await page.getByRole('button', { name: 'Trade route from Haven to Port' }).click();
   await expect(page.getByRole('complementary', { name: 'Trade route details' })).toContainText('10 Alloy');
+  await page.getByRole('heading', { name: 'Galaxy map' }).click();
+  await expect(page.getByRole('complementary', { name: 'Trade route details' })).toHaveCount(0);
   await page.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
   await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();

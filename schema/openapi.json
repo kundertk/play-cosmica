@@ -3303,6 +3303,18 @@
             "title": "One Time",
             "type": "boolean"
           },
+          "replace_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replace Id"
+          },
           "to_system": {
             "title": "To System",
             "type": "string"

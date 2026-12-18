@@ -7,10 +7,10 @@ import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 
-export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, choosingDestination, onChooseDestination, initialMovement, onMovementHandled }: {
+export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, choosingDestination, onChooseDestination, initialMovement, onMovementHandled, initialKind }: {
   system: GalaxyMap['systems'][number]; galaxy: GalaxyMap; demo: boolean; gameId?: string; onChanged?: () => Promise<void>;
   mapDestination: string | null; choosingDestination: boolean; onChooseDestination: (choosing: boolean) => void;
-  initialMovement: MapMovement | null; onMovementHandled: () => void;
+  initialMovement: MapMovement | null; onMovementHandled: () => void; initialKind: GalaxyUnit['kind'] | null;
 }) {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoUnits() : api.galaxyUnits(gameId!), [demo, gameId]);
@@ -26,6 +26,8 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
     const timer = window.setInterval(() => void reload(), 10000);
     return () => window.clearInterval(timer);
   }, [demo, gameId, onEvent, reload]);
+
+  useEffect(() => { if (initialKind) { setKind(initialKind); setSelected([]); } }, [initialKind]);
 
   useEffect(() => {
     if (!initialMovement || !data || handledMovement.current === initialMovement) return;
@@ -48,6 +50,7 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
   const destinations = galaxy.systems.filter((candidate) => candidate.id !== system.id);
   async function move(target: string | null) {
     const body: UnitMovement = { kind, unit_ids: selected, destination: target };
+    const updating = !!initialMovement || units.some((unit) => selected.includes(unit.id) && unit.to_system !== unit.from_system);
     setBusy(true); setProblem(''); setNotice('');
     try {
       if (demo) await api.demoMoveUnits(body);
@@ -57,8 +60,8 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
       await onChanged?.();
       setSelected([]);
       onChooseDestination(false);
-      setNotice(target ? 'Movement ordered.' : 'Movement cancelled.');
-    } catch (err) { setProblem(errorText(err)); } finally { setBusy(false); }
+      setNotice(target ? `${updating ? 'Updated' : 'Queued'}: ${system.name} → ${galaxy.systems.find((item) => item.id === target)?.name ?? target}.` : 'Cancelled: movement order.');
+    } catch (err) { setProblem(`Couldn’t ${target ? 'queue movement' : 'cancel movement'}: ${errorText(err)}`); } finally { setBusy(false); }
   }
 
   return <section className="planet-panel-section" aria-label="Unit movement">

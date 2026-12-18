@@ -42,14 +42,14 @@ test('select all units and choose their destination on the planet map', async ({
   expect(requests).toHaveLength(1);
   await units.getByRole('button', { name: 'Choose destination on map' }).click();
   await map.getByRole('button', { name: 'Select Port as unit destination' }).click();
-  await expect(units).toContainText('Movement ordered.');
+  await expect(units).toContainText('Queued: Haven → Port.');
   expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '2' });
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await units.getByLabel('Unit type').selectOption('regiment');
   await units.getByRole('button', { name: 'Select all' }).click();
   await expect(units.getByLabel('Marines')).toBeChecked();
   await units.getByRole('button', { name: 'Choose destination on map' }).click();
-  await units.getByRole('button', { name: 'Cancel map selection' }).click();
+  await page.keyboard.press('Escape');
   await expect(map.getByRole('button', { name: 'Warp to Port' })).toBeVisible();
 });
 
@@ -82,6 +82,9 @@ test('edit and cancel a fleet movement from its minimap marker', async ({ page }
   await page.getByRole('button', { name: 'View planet' }).click();
   const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
   await map.getByRole('button', { name: '2 ships ordered from Haven to Port' }).click();
+  await expect(map.getByRole('button', { name: 'Haven, current planet' })).toHaveAttribute('data-order-endpoint', 'source');
+  await expect(map.getByRole('button', { name: 'Warp to Port' })).toHaveAttribute('data-order-endpoint', 'destination');
+  await expect(map.getByTestId('selected-order-link')).toBeAttached();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   const units = page.getByRole('region', { name: 'Unit movement' });
   await expect(units).toContainText('Editing 2 ships moving to Port.');
@@ -90,11 +93,46 @@ test('edit and cancel a fleet movement from its minimap marker', async ({ page }
   await expect(units.getByLabel('Guard')).not.toBeChecked();
   await units.getByRole('button', { name: 'Choose destination on map' }).click();
   await map.getByRole('button', { name: 'Select Outpost as unit destination' }).click();
-  await expect(units).toContainText('Movement ordered.');
+  await expect(units).toContainText('Updated: Haven → Outpost.');
   expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '3' });
   await map.getByRole('button', { name: '2 ships ordered from Haven to Outpost' }).click();
   await expect(units.getByLabel(/Resolute/)).toBeChecked();
   await units.getByRole('button', { name: 'Cancel movement' }).click();
-  await expect(units).toContainText('Movement cancelled.');
+  await expect(units).toContainText('Cancelled: movement order.');
+  await expect(map.getByTestId('selected-order-link')).toHaveCount(0);
   expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: null });
+});
+
+test('inspect stationed ships and regiments from map symbols', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], stationary_ships: 1, stationary_regiments: 1, resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+  ] } }));
+  await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [
+    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1' },
+    { id: 'r1', name: 'Marines', kind: 'regiment', from_system: '1', to_system: '1' },
+  ] }));
+  const orders: unknown[] = [];
+  await page.route('**/api/v1/demo/units/movement', (route) => { orders.push(route.request().postDataJSON()); return route.fulfill({ json: [] }); });
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: 'Inspect ships at Haven' }).click();
+  await expect(page.getByRole('button', { name: 'Inspect ships at Haven' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Haven/ })).not.toHaveAttribute('aria-pressed', 'true');
+  const units = page.getByRole('region', { name: 'Unit movement' });
+  await expect(units.getByLabel('Resolute')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Map unit orders' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Galaxy map' }).click();
+  await expect(page.getByRole('complementary', { name: 'Map unit orders' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Inspect ships at Haven' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'Inspect regiments at Haven' }).click();
+  await expect(page.getByRole('button', { name: 'Inspect regiments at Haven' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(units.getByLabel('Unit type')).toHaveValue('regiment');
+  await expect(units.getByLabel('Marines')).toBeVisible();
+  await units.getByRole('button', { name: 'Select all' }).click();
+  await units.getByRole('button', { name: 'Choose destination on map' }).click();
+  await page.getByRole('button', { name: 'Select Port as unit destination' }).click();
+  await expect(units).toContainText('Queued: Haven → Port.');
+  expect(orders).toEqual([{ kind: 'regiment', unit_ids: ['r1'], destination: '2' }]);
 });

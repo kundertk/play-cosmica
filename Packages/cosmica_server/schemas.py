@@ -370,6 +370,7 @@ class GalaxyTradeRouteOut(BaseModel):
 
 
 class TradeRouteIn(Body):
+    replace_id: str | None = Field(default=None, max_length=120)
     from_system: str
     to_system: str
     kind: Literal['REG', 'GEN'] = 'REG'

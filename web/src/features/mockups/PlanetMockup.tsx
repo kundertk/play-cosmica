@@ -51,7 +51,7 @@ export function PlanetMockup() {
       onCityAllocation={async (id, allocation) => { updateSystem(id, (system) => ({ ...system, city_allocation: [allocation.alloy, allocation.energy_crystals, allocation.intelligent_arrays] })); }}
       onIndustry={async (id, industryId, amount) => { updateSystem(id, (system) => ({ ...system, pending_industry: { ...system.pending_industry, [industryId]: amount } })); }}
       onIndustryChange={async (id, sourceId, amount, targetId) => { updateSystem(id, (system) => ({ ...system, pending_industry_changes: [...(system.pending_industry_changes ?? []).filter((change) => change.source_id !== sourceId), ...(amount ? [{ source_id: sourceId, amount, target_id: targetId }] : [])] })); }}
-      onTrade={async (route) => { setGalaxy((current) => ({ ...current, trade_routes: [...current.trade_routes.filter((item) => item.from_system !== route.from_system || item.to_system !== route.to_system), { ...route, id: `${route.from_system}-${route.to_system}`, can_cancel: true }] })); }}
+      onTrade={async (route) => { const { replace_id, ...values } = route; setGalaxy((current) => ({ ...current, trade_routes: [...current.trade_routes.filter((item) => item.id !== replace_id && (item.from_system !== route.from_system || item.to_system !== route.to_system || item.kind !== route.kind)), { ...values, id: `${route.from_system}-${route.to_system}-${route.kind}`, can_cancel: true }] })); }}
       onCancelTrade={async (id) => { setGalaxy((current) => ({ ...current, trade_routes: current.trade_routes.filter((route) => route.id !== id) })); }} />
   </div>;
 }

@@ -586,3 +586,30 @@ def test_demo_can_redirect_movement_atomically(server):
     assert visitor.put(API + '/demo/units/movement', json={**body, 'destination': destinations[1]}).status_code == 200
     units = visitor.get(API + '/demo/units').json()
     assert next(unit for unit in units if unit['id'] == regiment.id and unit['kind'] == 'regiment')['to_system'] == destinations[1]
+
+
+def test_trade_editor_replaces_route_atomically(server):
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    source = next(system for system in galaxy.systems.values() if system.myEmpireID == '1'
+                  and sum(galaxy.systems[sid].myEmpireID == '1' for sid in system.connectedSystems) >= 2)
+    destinations = [sid for sid in source.connectedSystems if galaxy.systems[sid].myEmpireID == '1'][:2]
+    source.AL, source.EC, source.IA = 1000, 1000, 1000
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    body = {'from_system': source.id, 'to_system': destinations[0], 'kind': 'REG', 'one_time': True,
+            'alloy': 10, 'energy_crystals': 20, 'intelligent_arrays': 0}
+    created = visitor.put(API + '/demo/trade', json=body)
+    assert created.status_code == 200, created.text
+    old_id = f'{source.id}-{destinations[0]}-REG'
+    assert visitor.put(API + '/demo/trade', json={**body, 'replace_id': 'missing'}).status_code == 404
+    failed = visitor.put(API + '/demo/trade', json={**body, 'replace_id': old_id, 'to_system': destinations[1], 'alloy': 100000})
+    assert failed.status_code == 400
+    assert visitor.get(API + '/demo/map').json() == created.json()
+    updated = visitor.put(API + '/demo/trade', json={**body, 'replace_id': old_id, 'to_system': destinations[1], 'alloy': 30})
+    assert updated.status_code == 200, updated.text
+    routes = {route['id']: route for route in updated.json()['trade_routes']}
+    assert old_id not in routes
+    assert routes[f'{source.id}-{destinations[1]}-REG']['alloy'] == 30
+    assert routes[f'{source.id}-{destinations[1]}-REG']['energy_crystals'] == 20

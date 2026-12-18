@@ -11,6 +11,8 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { PlanetScene } from '@/features/planets/PlanetScene';
 import { IndustryPanel } from './IndustryPanel';
 import { MovementPanel } from './MovementPanel';
+import { MapSelectionPrompt } from './MapSelectionPrompt';
+import { TradeRouteEditor } from './TradeRouteEditor';
 import { CityProduction } from './CityProduction';
 import { ProductionPage } from './ProductionPage';
 import { MarketPage } from './MarketPage';
@@ -39,12 +41,38 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
   const [tradeNotice, setTradeNotice] = useState('');
   const [planetTradePicking, setPlanetTradePicking] = useState(false);
   const [unitMapPicking, setUnitMapPicking] = useState(false);
+  const [mapUnitsOpen, setMapUnitsOpen] = useState(false);
   const [selectedMovement, setSelectedMovement] = useState<MapMovement | null>(null);
+  const [inspectedKind, setInspectedKind] = useState<'ship' | 'regiment' | null>(null);
   const [unitMapDestination, setUnitMapDestination] = useState<string | null>(null);
   const [planetTradeDestination, setPlanetTradeDestination] = useState('');
   const [tradeBusy, setTradeBusy] = useState(false);
   const [routeId, setRouteId] = useState<string | null>(null);
+  const [editingRoute, setEditingRoute] = useState(false);
+  const [editPicking, setEditPicking] = useState(false);
+  const [editDestination, setEditDestination] = useState<string | null>(null);
   const selected = galaxy.systems.find((system) => system.id === selectedId);
+  const selectedRoute = galaxy.trade_routes.find((route) => route.id === routeId);
+  const nameOf = (id: string) => galaxy.systems.find((system) => system.id === id)?.name ?? id;
+  const cancelMapSelection = () => { setTradePicking(false); setPlanetTradePicking(false); setUnitMapPicking(false); setEditPicking(false); };
+  useEffect(() => {
+    if (!tradePicking && !planetTradePicking && !unitMapPicking && !editPicking) return;
+    const cancel = (event: KeyboardEvent) => { if (event.key === 'Escape') cancelMapSelection(); };
+    window.addEventListener('keydown', cancel);
+    return () => window.removeEventListener('keydown', cancel);
+  }, [tradePicking, planetTradePicking, unitMapPicking, editPicking]);
+  useEffect(() => {
+    if (planetOpen || (!tradeSource && !routeId && !mapUnitsOpen)) return;
+    function dismissOutside(event: MouseEvent) {
+      if (tradePicking || unitMapPicking || editPicking || tradeBusy) return;
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest('.planet-map-actions, .planet-map-route-detail')) return;
+      setTradeSource(null); setRouteId(null); setEditingRoute(false);
+      setMapUnitsOpen(false); setSelectedMovement(null); setTradeProblem('');
+    }
+    document.addEventListener('click', dismissOutside, true);
+    return () => document.removeEventListener('click', dismissOutside, true);
+  }, [planetOpen, tradeSource, routeId, mapUnitsOpen, tradePicking, unitMapPicking, editPicking, tradeBusy]);
   const initialCenter = useRef<readonly [number, number] | null>(null);
   const [returnCenter, setReturnCenter] = useState<readonly [number, number] | null>(null);
   const compactCenter = useRef<readonly [number, number] | null>(null);
@@ -82,6 +110,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
   async function submitTrade(source: string, id: string) {
     if (!onTrade || tradeBusy) return;
     if (id === source) { setTradeProblem('Choose a different destination.'); return; }
+    const updating = galaxy.trade_routes.some((route) => route.from_system === source && route.to_system === id && route.kind === (tradeSchedule === 'production' ? 'GEN' : 'REG'));
     setTradeBusy(true); setTradeProblem(''); setTradeNotice('');
     try {
       await onTrade({ from_system: source, to_system: id, kind: tradeSchedule === 'production' ? 'GEN' : 'REG', one_time: tradeSchedule === 'one-time',
@@ -89,21 +118,43 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
         energy_crystals: tradeResource === 'energy_crystals' && tradeSchedule !== 'production' ? Number(tradeAmount) : 0,
         intelligent_arrays: tradeResource === 'intelligent_arrays' && tradeSchedule !== 'production' ? Number(tradeAmount) : 0 });
       setTradePicking(false); setTradeSource(null);
-      setPlanetTradePicking(false); setPlanetTradeDestination(''); setTradeNotice('Trade route created.');
+      setPlanetTradePicking(false); setPlanetTradeDestination(''); setTradeNotice(`${updating ? 'Updated' : 'Queued'}: trade from ${nameOf(source)} to ${nameOf(id)}.`);
     } catch (error) { setTradeProblem(errorText(error)); } finally { setTradeBusy(false); }
   }
 
+  async function updateRoute(route: TradeRoute) {
+    if (!onTrade) return;
+    await onTrade(route);
+    setRouteId(`${route.from_system}-${route.to_system}-${route.kind}`);
+    setEditingRoute(false); setEditPicking(false); setEditDestination(null);
+    setTradeNotice(`Updated: trade from ${nameOf(route.from_system)} to ${nameOf(route.to_system)}.`);
+  }
+  function editRoute() { setEditingRoute(true); setEditPicking(false); setEditDestination(null); setTradeProblem(''); setTradeNotice(''); }
+  function chooseEditDestination(choosing: boolean) {
+    if (choosing) { setEditDestination(null); setTradePicking(false); setPlanetTradePicking(false); setUnitMapPicking(false); }
+    setEditPicking(choosing);
+  }
+
+  function inspectForces(systemId: string, kind: 'ship' | 'regiment') {
+    if (unitMapPicking || planetTradePicking || tradePicking || editPicking || tradeBusy) return;
+    setSelectedId(systemId); setInspectedKind(kind); setSelectedMovement(null);
+    setFacility(null); setRouteId(null); setEditingRoute(false); setTradeSource(null);
+    setPlanetSection('units'); if (!planetOpen) setMapUnitsOpen(true);
+  }
+
   function selectMovement(movement: MapMovement) {
-    if (unitMapPicking || planetTradePicking || tradePicking || tradeBusy) return;
-    setSelectedMovement({ ...movement });
+    if (unitMapPicking || planetTradePicking || tradePicking || editPicking || tradeBusy) return;
+    setInspectedKind(null); setSelectedMovement({ ...movement });
     setSelectedId(movement.from_system);
-    setRouteId(null); setTradeSource(null); setFacility(null);
-    setUnitMapDestination(null); setPlanetSection('units'); setPlanetOpen(true);
+    setRouteId(null); setEditingRoute(false); setTradeSource(null); setFacility(null);
+    setUnitMapDestination(null); setPlanetSection('units'); if (!planetOpen) setMapUnitsOpen(true);
   }
 
   async function selectSystem(id: string) {
     if (tradeBusy) return;
-    if (!tradePicking || !tradeSource || !onTrade) { setSelectedId(id); setRouteId(null); return; }
+    if (editPicking) { setEditDestination(id); setEditPicking(false); return; }
+    if (unitMapPicking) { setUnitMapDestination(id); setUnitMapPicking(false); return; }
+    if (!tradePicking || !tradeSource || !onTrade) { setSelectedId(id); setRouteId(null); setEditingRoute(false); setTradeNotice(''); return; }
     await submitTrade(tradeSource, id);
   }
 
@@ -125,10 +176,10 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
     const selectedCenter = points.find((point) => point.id === selected.id)?.map ?? initialCenter.current;
     function expandMap() {
       setReturnCenter(compactCenter.current ?? selectedCenter);
-      setPlanetOpen(false); setFacility(null); setPlanetTradePicking(false); setUnitMapPicking(false); setUnitMapDestination(null); setSelectedMovement(null); setHorizonExpanded(false);
+      setPlanetOpen(false); setFacility(null); setPlanetTradePicking(false); setUnitMapPicking(false); setUnitMapDestination(null); setSelectedMovement(null); setEditingRoute(false); setEditPicking(false); setEditDestination(null); setHorizonExpanded(false);
     }
     const owned = selected.owner_id === galaxy.empire_id;
-    const planetRoute = galaxy.trade_routes.find((route) => route.id === routeId);
+    const planetRoute = selectedRoute;
     const activeSection = owned || planetSection === 'overview' || planetSection === 'units' || (planetSection === 'trade' && planetRoute)
       ? planetSection : 'overview';
     const sections = ['overview', 'city', 'industry', 'trade', 'market', 'shipyard', 'military', 'units'] as const;
@@ -138,54 +189,57 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
         <div className="planet-caption"><h1>{selected.name}</h1></div>
         {(selected.stationary_ships ?? 0) > 0 && <div className="planet-orbit-caption">{selected.stationary_ships} {selected.stationary_ships === 1 ? 'ship' : 'ships'} in orbit{selected.stationary_ships > (selected.orbit_ships?.length ?? 0) && ` · showing ${selected.orbit_ships?.length ?? 0}`}</div>}
         <Button type="button" size="sm" variant="outline" className="planet-viewport-expand" onClick={() => setHorizonExpanded((value) => !value)} aria-label={horizonExpanded ? 'Shrink planet view' : 'Expand planet view'}>{horizonExpanded ? <Minimize2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}{horizonExpanded ? 'Close' : 'Expand'}</Button>
-      </section><section className="compact-galaxy-panel" aria-label="Galaxy map in planet view"><div className="compact-galaxy-heading"><h3>Galaxy map</h3><Button size="sm" variant="outline" onClick={expandMap} aria-label="Expand galaxy map"><Maximize2 size={15} aria-hidden="true" /> Expand</Button></div>{(planetTradePicking || unitMapPicking) && <p role="status" className="text-xs">Select a destination on the map.</p>}<div className="planet-map compact-galaxy"><GalaxyViewport compact center={selectedCenter} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent} onViewChange={(center) => { compactCenter.current = center; }}><GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected.id} compact choosingTrade={planetTradePicking} choosingMovement={unitMapPicking} onMovement={!mockup && (demo || gameId) ? selectMovement : undefined} onSelect={(id) => { if (unitMapPicking) { setUnitMapDestination(id); setUnitMapPicking(false); return; } if (planetTradePicking) { void submitTrade(selected.id, id); return; } setSelectedId(id); setFacility(null); setSelectedMovement(null); setUnitMapPicking(false); setUnitMapDestination(null); setPlanetTradeDestination(''); setTradeProblem(''); setTradeNotice(''); setRouteId(null); }} onRoute={(id) => { if (unitMapPicking) return; setRouteId(id); setPlanetTradePicking(false); setTradeProblem(''); setTradeNotice(''); setPlanetSection('trade'); }} /></GalaxyViewport></div></section></div><aside className="planet-panel planet-management-main" aria-label="Planet management">
+      </section><section className="compact-galaxy-panel" aria-label="Galaxy map in planet view"><div className="compact-galaxy-heading"><h3>Galaxy map</h3><Button size="sm" variant="outline" onClick={expandMap} aria-label="Expand galaxy map"><Maximize2 size={15} aria-hidden="true" /> Expand</Button></div>{(planetTradePicking || unitMapPicking || editPicking) && <MapSelectionPrompt source={nameOf(editPicking && planetRoute ? planetRoute.from_system : selected.id)} action={unitMapPicking ? 'movement' : 'trade'} onCancel={cancelMapSelection} />}<div className="planet-map compact-galaxy"><GalaxyViewport compact center={selectedCenter} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent} onViewChange={(center) => { compactCenter.current = center; }}><GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected.id} compact choosingTrade={planetTradePicking || editPicking} choosingMovement={unitMapPicking} selectionSourceId={editPicking && planetRoute ? planetRoute.from_system : (planetTradePicking || unitMapPicking) ? selected.id : null} selectedRouteId={routeId} selectedMovement={selectedMovement} selectedForce={activeSection === 'units' && inspectedKind && !selectedMovement ? { systemId: selected.id, kind: inspectedKind } : null} onInspectForces={!mockup && (demo || gameId) ? inspectForces : undefined} onMovement={!mockup && (demo || gameId) ? selectMovement : undefined} onSelect={(id) => { if (editPicking) { setEditDestination(id); setEditPicking(false); return; } if (unitMapPicking) { setUnitMapDestination(id); setUnitMapPicking(false); return; } if (planetTradePicking) { void submitTrade(selected.id, id); return; } setSelectedId(id); setFacility(null); setInspectedKind(null); setSelectedMovement(null); setEditingRoute(false); setUnitMapPicking(false); setUnitMapDestination(null); setPlanetTradeDestination(''); setTradeProblem(''); setTradeNotice(''); setRouteId(null); }} onRoute={(id) => { if (unitMapPicking || planetTradePicking || editPicking) return; setSelectedMovement(null); setInspectedKind(null); setEditingRoute(false); setRouteId(id); setPlanetTradePicking(false); setTradeProblem(''); setTradeNotice(''); setPlanetSection('trade'); }} /></GalaxyViewport></div></section></div><aside className="planet-panel planet-management-main" aria-label="Planet management">
         <div className="planet-panel-heading"><p className="planet-kicker">System management · Round {galaxy.round}</p><h2>{selected.name} <span className="planet-owner">· {owned ? 'Your empire' : `Empire ${selected.owner_id}`} · {selected.cities} cities</span></h2></div>
         {(selected.enemy_ships?.length ?? 0) > 0 && <section className="planet-panel-section" aria-label="Enemy fleet in orbit"><h3>Enemy fleet in orbit</h3><p>Bombardment shown for illustration.</p><ul>{selected.enemy_ships!.map((ship) => <li key={`${ship.empire_id}-${ship.hull}`}>Empire {ship.empire_id} · {ship.count} × {ship.hull} hull</li>)}</ul></section>}
         <section className="planet-panel-section planet-dashboard" aria-label="Planet production overview"><h3>Planet resources and production</h3>{selected.resources && selected.production ? <div className="planet-resource-grid">
           {([['Alloy', 'alloy'], ['Energy Crystals', 'energy_crystals'], ['Intelligent Arrays', 'intelligent_arrays']] as const).map(([label, key], index) => <div key={key}><span>{label}</span><strong>{selected.resources![key].toLocaleString()} stored</strong><span>+{selected.production![key].toLocaleString()} per turn</span>{selected.city_allocation && <span>{selected.city_allocation[index]} cities assigned</span>}</div>)}
         </div> : <p>Detailed resources are unavailable.</p>}</section>
-        <nav className="planet-section-nav" aria-label="Planet management sections">{sections.filter((item) => owned || item === 'overview' || item === 'units' || (item === 'trade' && planetRoute)).map((item) => <button key={item} type="button" aria-pressed={activeSection === item} onClick={() => { setPlanetSection(item); if (item !== 'trade') setPlanetTradePicking(false); if (item !== 'units') { setUnitMapPicking(false); setUnitMapDestination(null); } }}>{item[0]!.toUpperCase() + item.slice(1)}</button>)}</nav>
+        <nav className="planet-section-nav" aria-label="Planet management sections">{sections.filter((item) => owned || item === 'overview' || item === 'units' || (item === 'trade' && planetRoute)).map((item) => <button key={item} type="button" aria-pressed={activeSection === item} onClick={() => { setPlanetSection(item); if (item !== 'trade') { setPlanetTradePicking(false); setEditingRoute(false); setEditPicking(false); } if (item !== 'units') { setUnitMapPicking(false); setUnitMapDestination(null); } }}>{item[0]!.toUpperCase() + item.slice(1)}</button>)}</nav>
         {activeSection === 'overview' && <section className="planet-panel-section"><h3>Development</h3>{selected.industry ? <ul className="planet-facilities">{industryIds.filter((id) => built[id]).map((id) => <li key={id}><button type="button" onClick={() => { setFacility(id); if (owned) setPlanetSection('industry'); }}><span>{INDUSTRIES[id].name}</span><strong>{built[id]}</strong></button></li>)}</ul> : <p>Detailed industry is unavailable.</p>}{selected.industry && !industryIds.some((id) => built[id]) && <p>No modeled facilities.</p>}{owned && <p>Choose a management section above to develop this planet.</p>}</section>}
         {activeSection === 'city' && owned && selected.city_allocation && onCityAllocation && <CityProduction key={`city-${selected.id}`} system={selected} onSave={(allocation) => onCityAllocation(selected.id, allocation)} />}
         {activeSection === 'industry' && owned && onIndustry && onIndustryChange && <IndustryPanel key={`industry-${selected.id}`} system={selected} options={galaxy.industry_options} family={facility ? groups[facility][0] : null} onSave={(industryId, amount) => onIndustry(selected.id, industryId, amount)} onChange={(industryId, amount, targetId) => onIndustryChange(selected.id, industryId, amount, targetId)} />}
         {activeSection === 'trade' && <section className="planet-panel-section" aria-label="Planet trade routes"><h3>Trade routes</h3><TradeLegend />
-          {planetRoute && <div className="planet-route-inspection" role="region" aria-label="Selected trade route"><strong>{galaxy.systems.find((system) => system.id === planetRoute.from_system)?.name ?? planetRoute.from_system} → {galaxy.systems.find((system) => system.id === planetRoute.to_system)?.name ?? planetRoute.to_system}</strong><p>{planetRoute.kind === 'GEN' ? 'All production' : `${planetRoute.alloy} Alloy · ${planetRoute.energy_crystals} Crystals · ${planetRoute.intelligent_arrays} Arrays`} · {planetRoute.one_time ? 'One time' : 'Every turn'}</p><div className="planet-panel-actions">{planetRoute.can_cancel && onCancelTrade && <Button type="button" size="sm" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(planetRoute.id).then(() => { setRouteId(null); setTradeNotice('Trade route cancelled.'); }, (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel selected route</Button>}<Button type="button" variant="outline" size="sm" onClick={() => setRouteId(null)}>Close details</Button></div></div>}
-          {owned && onTrade && <>
+          {planetRoute && <div className="planet-route-inspection" role="region" aria-label="Selected trade route"><strong>{galaxy.systems.find((system) => system.id === planetRoute.from_system)?.name ?? planetRoute.from_system} → {galaxy.systems.find((system) => system.id === planetRoute.to_system)?.name ?? planetRoute.to_system}</strong><p>{planetRoute.kind === 'GEN' ? 'All production' : `${planetRoute.alloy} Alloy · ${planetRoute.energy_crystals} Crystals · ${planetRoute.intelligent_arrays} Arrays`} · {planetRoute.one_time ? 'One time' : 'Every turn'}</p><div className="planet-panel-actions">{planetRoute.can_cancel && onTrade && <Button type="button" size="sm" variant="outline" onClick={editRoute}>Edit route</Button>}{planetRoute.can_cancel && onCancelTrade && <Button type="button" size="sm" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(planetRoute.id).then(() => { setRouteId(null); setEditingRoute(false); setTradeNotice('Cancelled: trade route.'); }, (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel selected route</Button>}<Button type="button" variant="outline" size="sm" onClick={() => { setRouteId(null); setEditingRoute(false); setEditPicking(false); setEditDestination(null); }}>Close details</Button></div>{editingRoute && onTrade && <TradeRouteEditor key={planetRoute.id} route={planetRoute} systems={galaxy.systems} mapDestination={editDestination} choosing={editPicking} onChoose={chooseEditDestination} onSave={updateRoute} onClose={() => { setEditingRoute(false); setEditPicking(false); }} />}</div>}
+          {owned && onTrade && !editingRoute && <>
           {galaxy.trade_routes.filter((route) => route.from_system === selected.id).length === 0 && <p>No outgoing routes.</p>}
-          {galaxy.trade_routes.filter((route) => route.from_system === selected.id).map((route) => <div key={route.id}><p>To {galaxy.systems.find((system) => system.id === route.to_system)?.name ?? route.to_system} · {route.kind === 'GEN' ? 'All production' : `${route.alloy} Alloy · ${route.energy_crystals} Crystals · ${route.intelligent_arrays} Arrays`} · {route.one_time ? 'One time' : 'Every turn'}</p>{route.can_cancel && onCancelTrade && <Button size="sm" variant="outline" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(route.id).catch((error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel route</Button>}</div>)}
+          {galaxy.trade_routes.filter((route) => route.from_system === selected.id).map((route) => <div key={route.id}><p>To {galaxy.systems.find((system) => system.id === route.to_system)?.name ?? route.to_system} · {route.kind === 'GEN' ? 'All production' : `${route.alloy} Alloy · ${route.energy_crystals} Crystals · ${route.intelligent_arrays} Arrays`} · {route.one_time ? 'One time' : 'Every turn'}</p>{route.can_cancel && onCancelTrade && <Button size="sm" variant="outline" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(route.id).then(() => setTradeNotice('Cancelled: trade route.'), (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel route</Button>}</div>)}
           <form className="planet-trade-form" onSubmit={(event) => { event.preventDefault(); if (planetTradeDestination) void submitTrade(selected.id, planetTradeDestination); }}>
             <h3>Create trade route</h3><label>Schedule<NativeSelect value={tradeSchedule} onChange={(event) => setTradeSchedule(event.target.value as typeof tradeSchedule)}><option value="recurring">Every turn</option><option value="one-time">One time</option><option value="production">All production</option></NativeSelect></label>
             {tradeSchedule !== 'production' && <><label>Resource<NativeSelect value={tradeResource} onChange={(event) => setTradeResource(event.target.value as typeof tradeResource)}><option value="alloy">Alloy</option><option value="energy_crystals">Energy Crystals</option><option value="intelligent_arrays">Intelligent Arrays</option></NativeSelect></label><label>Amount<Input type="number" min="1" step="1" required value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} /></label></>}
             <label>Destination<NativeSelect value={planetTradeDestination} onChange={(event) => { setPlanetTradeDestination(event.target.value); setPlanetTradePicking(false); }}><option value="">Choose a destination</option>{galaxy.systems.filter((system) => system.id !== selected.id).map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></label>
-            <div className="planet-panel-actions"><Button type="submit" size="sm" disabled={tradeBusy || !planetTradeDestination}>Create trade route</Button><Button type="button" size="sm" variant="outline" disabled={tradeBusy || (!planetTradePicking && tradeSchedule !== 'production' && (!Number.isFinite(Number(tradeAmount)) || Number(tradeAmount) <= 0))} onClick={() => { setPlanetTradePicking((value) => !value); setTradeProblem(''); }}>{planetTradePicking ? 'Cancel map selection' : 'Choose destination on map'}</Button></div>
+            <div className="planet-panel-actions"><Button type="submit" size="sm" disabled={tradeBusy || !planetTradeDestination}>Create trade route</Button><Button type="button" size="sm" variant="outline" disabled={tradeBusy || (!planetTradePicking && tradeSchedule !== 'production' && (!Number.isFinite(Number(tradeAmount)) || Number(tradeAmount) <= 0))} onClick={() => { setPlanetTradePicking((value) => !value); setUnitMapPicking(false); setEditPicking(false); setTradeProblem(''); }}>{planetTradePicking ? 'Cancel map selection' : 'Choose destination on map'}</Button></div>
           </form></>}
           {tradeProblem && <p role="alert">{tradeProblem}</p>}{tradeNotice && <p role="status">{tradeNotice}</p>}
         </section>}
         {activeSection === 'market' && owned && !mockup && <div className="planet-panel-section"><MarketPage key={`market-${selected.id}`} demo={demo} initialSystem={selected.id} embedded onChanged={onUnitsChanged} /></div>}
         {(activeSection === 'shipyard' || activeSection === 'military') && owned && !mockup && <div className="planet-panel-section"><ProductionPage key={`${activeSection}-${selected.id}`} demo={demo} initialSystem={selected.id} mode={activeSection} embedded onChanged={onUnitsChanged} /></div>}
         {mockup && ['market', 'shipyard', 'military', 'units'].includes(activeSection) && <p className="planet-panel-section">This section is not simulated in the mockup yet. Use the shared game demo to try it.</p>}
-        {activeSection === 'units' && !mockup && (demo || gameId) && <MovementPanel key={`movement-${selected.id}`} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} onChanged={onUnitsChanged} initialMovement={selectedMovement} onMovementHandled={() => setSelectedMovement(null)} mapDestination={unitMapDestination} choosingDestination={unitMapPicking} onChooseDestination={(choosing) => { if (choosing) { setUnitMapDestination(null); setPlanetTradePicking(false); } setUnitMapPicking(choosing); }} />}
+        {activeSection === 'units' && !mockup && (demo || gameId) && <MovementPanel key={`movement-${selected.id}`} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} onChanged={onUnitsChanged} initialKind={inspectedKind} initialMovement={selectedMovement} onMovementHandled={() => setSelectedMovement(null)} mapDestination={unitMapDestination} choosingDestination={unitMapPicking} onChooseDestination={(choosing) => { if (choosing) { setUnitMapDestination(null); setPlanetTradePicking(false); setEditPicking(false); } setUnitMapPicking(choosing); }} />}
       </aside></div></div>;
   }
 
   return <div className="game-galaxy">
     <div><h1 className="text-xl font-semibold">Galaxy map</h1><p className="text-sm text-muted-foreground">Round {galaxy.round} · Empire {galaxy.empire_id}</p></div>
     <div className="planet-map game-galaxy-map" aria-label="Galaxy map">
+      {(tradePicking || editPicking || unitMapPicking) && <MapSelectionPrompt source={nameOf(unitMapPicking ? selectedId ?? '' : editPicking && selectedRoute ? selectedRoute.from_system : tradeSource ?? '')} action={unitMapPicking ? 'movement' : 'trade'} onCancel={cancelMapSelection} />}
       <GalaxyViewport center={returnCenter ?? initialCenter.current} points={points} connections={connections} widthPercent={widthPercent} heightPercent={heightPercent}>
-        <GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected?.id} onMovement={!mockup && (demo || gameId) ? selectMovement : undefined} onSelect={(id) => void selectSystem(id)} onRoute={(id) => { setRouteId(id); setTradeSource(null); setTradePicking(false); }} onViewPlanet={selected && !tradeSource ? () => { compactCenter.current = null; setPlanetOpen(true); } : undefined} onOpenPlanet={!tradeSource && !tradeBusy ? (id) => { setSelectedId(id); setRouteId(null); compactCenter.current = null; setPlanetOpen(true); } : undefined} />
+        <GalaxyMapContent galaxy={galaxy} points={points} connections={connections} selectedId={selected?.id} choosingTrade={tradePicking || editPicking} choosingMovement={unitMapPicking} selectionSourceId={unitMapPicking ? selectedId : editPicking ? selectedRoute?.from_system : tradePicking ? tradeSource : null} selectedRouteId={routeId} selectedMovement={selectedMovement} selectedForce={mapUnitsOpen && inspectedKind && selectedId ? { systemId: selectedId, kind: inspectedKind } : null} onInspectForces={!mockup && (demo || gameId) ? inspectForces : undefined} onMovement={!mockup && (demo || gameId) ? selectMovement : undefined} onSelect={(id) => void selectSystem(id)} onRoute={(id) => { if (tradePicking || editPicking || unitMapPicking) return; setSelectedMovement(null); setInspectedKind(null); setMapUnitsOpen(false); setEditingRoute(false); setTradeNotice(''); setRouteId(id); setTradeSource(null); setTradePicking(false); }} onViewPlanet={selected && !tradeSource && !editPicking && !tradePicking && !unitMapPicking ? () => { compactCenter.current = null; setPlanetOpen(true); } : undefined} onOpenPlanet={!tradeSource && !tradeBusy && !editPicking && !tradePicking && !unitMapPicking ? (id) => { setSelectedId(id); setRouteId(null); compactCenter.current = null; setPlanetOpen(true); } : undefined} />
       </GalaxyViewport>
+      {mapUnitsOpen && selected && !mockup && (demo || gameId) && <aside className="planet-map-actions planet-map-unit-detail" aria-label="Map unit orders"><div className="planet-panel-actions"><strong>Units at {selected.name}</strong><Button type="button" size="sm" variant="ghost" onClick={() => { setMapUnitsOpen(false); setUnitMapPicking(false); setSelectedMovement(null); }}>Close</Button></div><MovementPanel key={`map-movement-${selected.id}`} system={selected} galaxy={galaxy} demo={demo} gameId={gameId} onChanged={onUnitsChanged} initialKind={inspectedKind} initialMovement={selectedMovement} onMovementHandled={() => setSelectedMovement(null)} mapDestination={unitMapDestination} choosingDestination={unitMapPicking} onChooseDestination={(choosing) => { if (choosing) { setUnitMapDestination(null); setTradePicking(false); setEditPicking(false); } setUnitMapPicking(choosing); }} /></aside>}
+      {tradeNotice && <div className="map-order-feedback" role="status">{tradeNotice}</div>}
       {galaxy.trade_routes.length > 0 && <div className="planet-map-trade-legend"><TradeLegend /></div>}
       {tradeSource && <aside className="planet-map-actions" aria-label="Create trade route"><strong>Trade from {galaxy.systems.find((system) => system.id === tradeSource)?.name}</strong>
-        {tradePicking ? <p>Choose a destination on the map.</p> : <form onSubmit={(event) => { event.preventDefault(); setTradePicking(true); setTradeProblem(''); }}>
+        {tradePicking ? <p>Select a destination on the map.</p> : <form onSubmit={(event) => { event.preventDefault(); setTradePicking(true); setTradeProblem(''); }}>
           <label>Schedule<NativeSelect value={tradeSchedule} onChange={(event) => setTradeSchedule(event.target.value as typeof tradeSchedule)}><option value="recurring">Every turn</option><option value="one-time">One time</option><option value="production">All production</option></NativeSelect></label>
           {tradeSchedule !== 'production' && <><label>Resource<NativeSelect value={tradeResource} onChange={(event) => setTradeResource(event.target.value as typeof tradeResource)}><option value="alloy">Alloy</option><option value="energy_crystals">Energy Crystals</option><option value="intelligent_arrays">Intelligent Arrays</option></NativeSelect></label><label>Amount<Input type="number" min="1" step="1" required value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} /></label></>}
           <Button type="submit" size="sm">Select destination</Button>
         </form>}
         <Button size="sm" variant="ghost" disabled={tradeBusy} onClick={() => { setTradeSource(null); setTradePicking(false); setTradeProblem(''); }}>Cancel</Button>{tradeProblem && <p role="alert">{tradeProblem}</p>}
       </aside>}
-      {routeId && (() => { const route = galaxy.trade_routes.find((item) => item.id === routeId); return route && <aside className="planet-map-route-detail" aria-label="Trade route details"><strong>{galaxy.systems.find((system) => system.id === route.from_system)?.name} → {galaxy.systems.find((system) => system.id === route.to_system)?.name}</strong><span>{route.kind === 'GEN' ? 'All production' : `${route.alloy} Alloy · ${route.energy_crystals} Crystals · ${route.intelligent_arrays} Arrays`} · {route.one_time ? 'One time' : 'Every turn'}</span>{route.can_cancel && onCancelTrade && <Button size="sm" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(route.id).then(() => setRouteId(null), (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel route</Button>}{tradeProblem && <p role="alert">{tradeProblem}</p>}</aside>; })()}
+      {routeId && (() => { const route = galaxy.trade_routes.find((item) => item.id === routeId); return route && <aside className="planet-map-route-detail" aria-label="Trade route details"><strong>{galaxy.systems.find((system) => system.id === route.from_system)?.name} → {galaxy.systems.find((system) => system.id === route.to_system)?.name}</strong><span>{route.kind === 'GEN' ? 'All production' : `${route.alloy} Alloy · ${route.energy_crystals} Crystals · ${route.intelligent_arrays} Arrays`} · {route.one_time ? 'One time' : 'Every turn'}</span>{route.can_cancel && onTrade && <Button size="sm" variant="outline" onClick={editRoute}>Edit route</Button>}{route.can_cancel && onCancelTrade && <Button size="sm" disabled={tradeBusy} onClick={() => { setTradeBusy(true); setTradeProblem(''); void onCancelTrade(route.id).then(() => { setRouteId(null); setEditingRoute(false); setTradeNotice('Cancelled: trade route.'); }, (error) => setTradeProblem(errorText(error))).finally(() => setTradeBusy(false)); }}>Cancel route</Button>}{editingRoute && onTrade && <TradeRouteEditor key={route.id} route={route} systems={galaxy.systems} mapDestination={editDestination} choosing={editPicking} onChoose={chooseEditDestination} onSave={updateRoute} onClose={() => { setEditingRoute(false); setEditPicking(false); }} />}{tradeProblem && <p role="alert">{tradeProblem}</p>}</aside>; })()}
     </div>
-    {selected && <section className="rounded-lg border border-border p-4" aria-label="Selected system">{selected.owner_id === galaxy.empire_id && onTrade && <Button size="sm" onClick={() => { setTradeSource(selected.id); setTradePicking(false); setTradeProblem(''); setRouteId(null); }}>Trade</Button>}<h2 className="font-semibold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.cities} cities · Empire {selected.owner_id}</p>{selected.resources ? <p className="text-sm">Alloy {selected.resources.alloy} · Energy Crystals {selected.resources.energy_crystals} · Intelligent Arrays {selected.resources.intelligent_arrays}</p> : <p className="text-sm text-muted-foreground">Detailed resources are unavailable.</p>}</section>}
+    {selected && <section className="rounded-lg border border-border p-4" aria-label="Selected system">{selected.owner_id === galaxy.empire_id && onTrade && <Button size="sm" onClick={() => { setMapUnitsOpen(false); setTradeSource(selected.id); setTradePicking(false); setTradeProblem(''); setRouteId(null); }}>Trade</Button>}{!mockup && (demo || gameId) && <Button size="sm" variant="outline" onClick={() => { setSelectedMovement(null); setInspectedKind(null); setMapUnitsOpen(true); }}>Units</Button>}<h2 className="font-semibold">{selected.name}</h2><p className="text-sm text-muted-foreground">{selected.cities} cities · Empire {selected.owner_id}</p>{selected.resources ? <p className="text-sm">Alloy {selected.resources.alloy} · Energy Crystals {selected.resources.energy_crystals} · Intelligent Arrays {selected.resources.intelligent_arrays}</p> : <p className="text-sm text-muted-foreground">Detailed resources are unavailable.</p>}</section>}
   </div>;
 }
 

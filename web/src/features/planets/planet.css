@@ -36,6 +36,17 @@
 }
 .planet-map-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .planet-map-links line { stroke: #809dc8; stroke-width: 1px; }
+.planet-map-selected-link line { stroke: #f3d77c; stroke-width: 3px; stroke-dasharray: 10 9; filter: drop-shadow(0 0 3px #f3d77c88); animation: map-traffic-line 2s linear infinite; }
+.planet-map-traffic-animation { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+.map-traffic-trade, .map-traffic-unit { position: absolute; left: var(--traffic-from-x); top: var(--traffic-from-y); pointer-events: none; transform: translate(-50%, -50%); opacity: 0; animation: map-traffic-travel 20s linear infinite; }
+.map-traffic-trade { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 .5rem currentColor; }
+.map-traffic-unit { display: grid; place-items: center; color: #85e2bb; filter: drop-shadow(0 0 3px currentColor); }
+.map-traffic-unit[data-traffic-unit=ship] svg { transform: rotate(var(--traffic-angle)); }
+.map-traffic-unit[data-traffic-unit=regiment] { color: #d4a7ff; }
+.map-traffic-trade[data-selected], .map-traffic-unit[data-selected] { animation-duration: 8s; }
+.map-traffic-trade[data-selected] { width: .55rem; height: .55rem; }
+@keyframes map-traffic-travel { 0%, 100% { opacity: 0; } 12%, 84% { opacity: .55; } 50% { opacity: .8; } 100% { left: var(--traffic-to-x); top: var(--traffic-to-y); } }
+@keyframes map-traffic-line { to { stroke-dashoffset: -19; } }
 .planet-map-node {
   position: absolute;
   width: 9rem;
@@ -197,7 +208,7 @@
 .planet-warp { animation: planet-warp .45s ease-out both; }
 @keyframes planet-zoom-out { from { opacity: .4; transform: scale(1.045); } to { opacity: 1; transform: scale(1); } }
 @keyframes planet-warp { from { opacity: .55; filter: brightness(1.75) blur(5px); } to { opacity: 1; filter: none; } }
-.planet-arrive { animation: planet-arrive .4s ease-out both; }
+.planet-arrive { animation: planet-arrive .4s ease-out backwards; }
 @keyframes planet-arrive { from { opacity: .35; transform: scale(.95); } to { opacity: 1; transform: scale(1); } }
 @keyframes planet-construction { 0%, 100% { box-shadow: 0 0 0 0 #ffc97e66; } 60% { box-shadow: 0 0 0 .32rem #ffc97e00; } }
 @media (max-width: 800px) {
@@ -266,6 +277,10 @@
   font-size: .8rem;
 }
 .planet-map-route-detail span { color: #bfd1ea; }
+.game-galaxy-map:has(> .map-selection-prompt) > .planet-map-route-detail,
+.game-galaxy-map:has(> .map-selection-prompt) > .planet-map-unit-detail,
+.game-galaxy-map:has(> .map-selection-prompt) .planet-minimap,
+.game-galaxy-map:has(> .map-selection-prompt) .planet-map-zoom { visibility: hidden; }
 .planet-map-fleet {
   position: absolute;
   top: 2%;
@@ -344,7 +359,14 @@
 .planet-map-actions-buttons { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .5rem; }
 .planet-map-actions [role=status]:empty { display: none; }
 .planet-map-actions [role=status] { margin-top: .5rem; color: #a7e8b4; }
+.planet-map-unit-detail { max-height: min(70%, 32rem); overflow: auto; }
+.planet-map-unit-detail .planet-panel-section { padding: .5rem 0 0; border: 0; }
 .planet-map-node[aria-pressed=true] .planet-map-globe { outline: 2px solid #a7e8b4; outline-offset: 4px; }
+.planet-map-node[data-order-endpoint=source] .planet-map-globe { outline: 3px solid #f3d77c; outline-offset: 4px; }
+.planet-map-node[data-order-endpoint=destination] .planet-map-globe { outline: 3px solid #78d6ff; outline-offset: 4px; }
+.planet-map-node[data-order-endpoint] .planet-map-endpoint-label { position: absolute; top: -.8rem; left: 50%; transform: translateX(-50%); padding: .08rem .25rem; border-radius: .2rem; background: #17263b; font-size: .6rem; line-height: 1; white-space: nowrap; }
+.planet-map-node[data-order-endpoint=source] .planet-map-endpoint-label { color: #ffe49a; }
+.planet-map-node[data-order-endpoint=destination] .planet-map-endpoint-label { color: #a7e6ff; }
 .connected-systems { display: grid; gap: .55rem; padding: .8rem 1rem; border-bottom: 1px solid #293a57; font-size: .8rem; }
 .connected-systems h3 { color: #edf4ff; font-weight: 650; }
 .connected-systems-map { position: relative; height: 10rem; border: 1px solid #405675; border-radius: .5rem; background: radial-gradient(ellipse at center, #203654, #0b1425); }
@@ -358,3 +380,23 @@
 
 .planet-map-view-button { position: absolute; z-index: 2; transform: translate(calc(-100% - 1.75rem), -50%); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border: 1px solid #7b9aba; border-radius: 50%; background: #101e32; color: #edf6ff; box-shadow: 0 2px 8px #0008; }
 .planet-map-view-button:is(:hover, :focus-visible) { background: #304d6f; outline: 2px solid #c0e2ff; outline-offset: 2px; }
+
+/* Map order selection uses the same visible source and prompt in both views. */
+.planet-map-node[data-selection-source] .planet-map-globe { outline: 3px solid #f3d77c; outline-offset: 4px; }
+.planet-map-movement:disabled, .planet-map-route:disabled { pointer-events: none; opacity: .5; }
+.map-selection-prompt { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .7rem; border: 1px solid #d9bd65; border-radius: .5rem; background: #302b1e; color: #fff0bd; font-size: .8rem; }
+.game-galaxy-map > .map-selection-prompt { position: absolute; z-index: 6; top: .6rem; left: 50%; transform: translateX(-50%); width: min(32rem, calc(100% - 2rem)); }
+.map-order-feedback { position: absolute; z-index: 5; right: 1rem; bottom: 1rem; max-width: min(25rem, calc(100% - 2rem)); padding: .55rem .7rem; border: 1px solid #74bca2; border-radius: .5rem; background: #102b29ef; color: #d2fbe8; font-size: .8rem; }
+
+.planet-map-movement[aria-pressed=true] { outline: 2px solid #f3d77c; outline-offset: 2px; }
+
+.planet-map-forces-actions { position: absolute; z-index: 3; display: flex; gap: .2rem; transform: translateY(-50%); }
+.planet-map-forces-actions button { min-width: 1.7rem; min-height: 1.7rem; border: 1px solid #74bca2; border-radius: .35rem; background: #102b29; color: #b9f1db; font-size: .7rem; }
+.planet-map-forces-actions button[aria-pressed=true] { outline: 2px solid #f3d77c; outline-offset: 2px; border-color: #f3d77c; background: #385044; }
+.planet-map-forces-actions button span { display: inline-flex; align-items: center; gap: .12rem; }
+.planet-map-forces-actions button:disabled { pointer-events: none; opacity: .5; }
+
+@media (prefers-reduced-motion: reduce) {
+  .planet-map-traffic-animation { display: none; }
+  .planet-map-selected-link line { animation: none; stroke-dasharray: none; }
+}

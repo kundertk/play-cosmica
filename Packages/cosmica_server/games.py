@@ -651,6 +651,16 @@ class GameService:
             if source.id == destination.id:
                 raise bad_request('invalid_trade', 'Choose a different destination.')
             route_id = '%s-%s-%s' % (source.id, destination.id, route['kind'])
+            replace_id = route.get('replace_id')
+            if replace_id is not None:
+                original = galaxy.tradeRoutes.get(replace_id)
+                if original is None or original.fromSystem != source.id:
+                    raise not_found('Trade route is unavailable.')
+                if route_id != replace_id and route_id in galaxy.tradeRoutes:
+                    raise bad_request('invalid_trade', 'A trade route already exists for that destination and type.')
+                result = galaxy.cancelTradeRoute(replace_id, galaxy.currentRound)
+                if result != 1:
+                    raise bad_request('invalid_trade', str(result))
             existing = galaxy.tradeRoutes.get(route_id)
             if existing and (existing.oneTime, existing.AL, existing.EC, existing.IA) == (
                     int(route['one_time']), route['alloy'], route['energy_crystals'], route['intelligent_arrays']):

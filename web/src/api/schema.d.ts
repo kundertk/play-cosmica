@@ -2982,6 +2982,8 @@ export interface components {
              * @default false
              */
             one_time: boolean;
+            /** Replace Id */
+            replace_id?: string | null;
             /** To System */
             to_system: string;
         };
