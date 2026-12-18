@@ -201,6 +201,7 @@ class GameService:
                 'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
                 'industry_cities_used': galaxy.systems[data['id']].citiesUsed if data['myEmpireID'] == empire_id else None,
+                'shipyard_capacity': data.get('availSYC'),
                 'pending_industry': pending.get(data['id'], {}) if data['myEmpireID'] == empire_id else None,
                 'pending_industry_changes': changes.get(data['id'], []) if data['myEmpireID'] == empire_id else None,
                 'stationary_ships': stationary.get((data['id'], 'ship'), 0),
@@ -220,7 +221,7 @@ class GameService:
                    'energy_crystals': route['EC'], 'intelligent_arrays': route['IA'],
                    'can_cancel': galaxy.systems[route['fromSystem']].myEmpireID == empire_id}
                   for route in galaxy.getMyTradeRouteInfo(empire_id).values()]
-        return {'empire_id': empire_id, 'round': galaxy.currentRound, 'systems': systems,
+        return {'empire_id': empire_id, 'research_points_available': empire.rpAvail, 'round': galaxy.currentRound, 'systems': systems,
                 'industry_options': options, 'trade_routes': routes,
                 'unit_movements': [{'from_system': start, 'to_system': end, 'kind': kind, 'count': count}
                                    for (start, end, kind), count in sorted(movements.items())]}
@@ -653,10 +654,27 @@ class GameService:
                 raise bad_request('invalid_trade', 'Choose a different destination.')
             route_id = '%s-%s-%s' % (source.id, destination.id, route['kind'])
             replace_id = route.get('replace_id')
+            request_id = route.get('request_id')
+            request_key = None
+            fingerprint = None
+            if request_id is not None:
+                if replace_id is not None or route['kind'] != 'REG':
+                    raise bad_request('invalid_trade', 'A trade request ID is only valid for a new regular trade.')
+                request_key = '%s:%s' % (empire_id, request_id)
+                fingerprint = {key: route[key] for key in ('from_system', 'to_system', 'kind', 'one_time', 'alloy', 'energy_crystals', 'intelligent_arrays')}
+                previous = getattr(galaxy, 'web_trade_requests', {}).get(request_key)
+                if previous is not None:
+                    if previous != fingerprint:
+                        raise conflict('request_id_reused', 'This trade request ID was already used for a different trade.')
+                    return
+                route_id += '-o' + request_id
             if replace_id is not None:
                 original = galaxy.tradeRoutes.get(replace_id)
                 if original is None or original.fromSystem != source.id:
                     raise not_found('Trade route is unavailable.')
+                legacy_id = '%s-%s-%s' % (original.fromSystem, original.toSystem, original.type)
+                if original.id != legacy_id and route['kind'] == 'REG':
+                    route_id = original.id
                 if route_id != replace_id and route_id in galaxy.tradeRoutes:
                     raise bad_request('invalid_trade', 'A trade route already exists for that destination and type.')
                 result = galaxy.cancelTradeRoute(replace_id, galaxy.currentRound)
@@ -666,12 +684,16 @@ class GameService:
             if existing and (existing.oneTime, existing.AL, existing.EC, existing.IA) == (
                     int(route['one_time']), route['alloy'], route['energy_crystals'], route['intelligent_arrays']):
                 return
-            data = {'fromSystem': source.id, 'toSystem': destination.id, 'type': route['kind'],
+            data = {'id': route_id, 'fromSystem': source.id, 'toSystem': destination.id, 'type': route['kind'],
                     'oneTime': int(route['one_time']), 'AL': route['alloy'],
                     'EC': route['energy_crystals'], 'IA': route['intelligent_arrays']}
             result = galaxy.genTradeRoute(data)
         if result != 1:
             raise bad_request('invalid_trade', str(result))
+        if cancel_id is None and request_key is not None:
+            if not hasattr(galaxy, 'web_trade_requests'):
+                galaxy.web_trade_requests = {}
+            galaxy.web_trade_requests[request_key] = fingerprint
 
     def trade(self, account, game_id, route=None, cancel_id=None):
         with self.lock, self.db() as s:

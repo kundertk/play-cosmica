@@ -80,13 +80,22 @@
 .planet-map-movement { pointer-events: auto; cursor: pointer; position: absolute; transform: translate(-50%, -50%); padding: .12rem .25rem; border: 1px solid #74bca2; border-radius: .3rem; background: #102b29; color: #b9f1db; font-size: .7rem; white-space: nowrap; }
 .planet-map-symbols {
   position: absolute;
-  right: calc(100% + .18rem);
-  display: grid;
-  grid-auto-flow: column;
+  z-index: 4;
+  transform: translate(-50%, calc(-100% - var(--planet-diameter) / 2 - var(--symbol-gap, .3rem)));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: .12rem;
+  width: max-content;
+  max-width: 7rem;
 }
-.planet-map-symbols-upper { top: 10%; }
-.planet-map-symbols-lower { bottom: 10%; }
+.planet-map-symbols:has(.planet-symbol-button:is(:hover, :focus-visible)) { z-index: 7; }
+.planet-symbol-button { position: relative; display: grid; place-items: center; min-width: 1.3rem; min-height: 1.3rem; border-radius: .25rem; background: #102034db; }
+.planet-symbol-button:focus-visible { outline: 2px solid #b6d6ff; }
+.planet-symbol-button:disabled { opacity: .45; }
+.planet-symbol-tooltip { position: absolute; z-index: 1; bottom: calc(100% + .25rem); left: 50%; transform: translateX(-50%); width: max-content; max-width: 13rem; padding: .35rem .5rem; border: 1px solid #587493; border-radius: .35rem; background: #101d30f7; color: #edf6ff; font-size: .7rem; line-height: 1.3; text-align: left; white-space: normal; pointer-events: none; visibility: hidden; }
+.planet-symbol-button:focus-visible .planet-symbol-tooltip { visibility: visible; }
+@media (hover: hover) { .planet-symbol-button:hover .planet-symbol-tooltip { visibility: visible; } }
 .planet-map-symbol {
   display: block;
   width: clamp(.74rem, 2.1vw, 1.25rem);
@@ -97,6 +106,7 @@
   mask-repeat: no-repeat;
 }
 .planet-map-symbol[data-pending=true] { background: #86efac; }
+.planet-map-symbol[data-removing=true]:not([data-pending]) { background: #ffb399; }
 .planet-map-globe {
   display: block;
   width: calc(clamp(1.8rem, 4vw, 2.5rem) * var(--planet-scale, 1));
@@ -187,6 +197,9 @@
 .compact-galaxy .planet-map-node { width: 5rem; transform: translate(-50%, calc(-.5rem * var(--planet-scale, 1))); gap: .1rem; font-size: .62rem; line-height: 1.1; }
 .compact-galaxy .planet-map-node small, .compact-galaxy .planet-map-resources { display: none; }
 .compact-galaxy .planet-map-globe { width: calc(1rem * var(--planet-scale, 1)); }
+.compact-galaxy .planet-map-symbols { max-width: 4.5rem; gap: .05rem; }
+.compact-galaxy .planet-symbol-button { min-width: 1rem; min-height: 1rem; }
+.compact-galaxy .planet-map-symbol { width: .65rem; }
 .compact-galaxy .planet-map-node[aria-current=location] .planet-map-globe { outline: 2px solid #a7e8b4; outline-offset: 2px; }
 .compact-galaxy .planet-map-forces { font-size: .55rem; }
 .compact-galaxy .planet-map-route { width: 1.4rem; height: 1.4rem; }
@@ -245,6 +258,7 @@
   .game-planet .planet-visual-column .compact-galaxy-panel { padding: .5rem; }
   .game-planet .planet-visual-column .compact-galaxy.planet-map { height: 14rem; }
   .planet-panel-section select { font-size: 1rem; }
+  .planet-symbol-button, .compact-galaxy .planet-symbol-button { min-width: 1.65rem; min-height: 1.65rem; }
 }
 @media (max-width: 430px) {
   .planet-resource-grid { grid-template-columns: 1fr; }

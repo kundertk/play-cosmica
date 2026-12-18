@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
@@ -45,16 +45,22 @@ export function ResearchTree({ addOrder, orders = [], research, onAllocate }: {
   const progressFor = (id: string) => research ? state.get(id)?.current_points ?? 0 : demoProgress[id] ?? 0;
   const selected = byId.get(selectedId)!;
   const allocated = (id: string) => research ? state.get(id)?.ordered_points ?? 0 : orders.reduce((sum, order) => sum + (order.research?.technologyId === id ? order.research.points : 0), 0);
-  const maximum = Math.max(0, selected.cost - progressFor(selected.id));
+  const remaining = Math.max(0, selected.cost - progressFor(selected.id));
+  const maximum = research ? Math.min(remaining, Math.max(0, research.available_points + allocated(selected.id))) : remaining;
+  useEffect(() => {
+    setAmount((current) => current === '' ? current : String(Math.min(maximum, Math.max(0, Number(current) || 0))));
+  }, [maximum]);
   const available = (tech: Technology) => tech.prerequisites.filter((id) => completedIds.has(id)).length >= tech.requiredPrerequisites;
   async function submitAllocation(event: React.FormEvent) {
     event.preventDefault();
+    const points = Math.min(maximum, Math.max(0, Math.floor(Number(amount) || 0)));
+    setAmount(String(points));
     setBusy(true);
     setError('');
     try {
-      if (onAllocate) await onAllocate(selected.id, Number(amount));
-      else addOrder?.(`Research: ${selected.name} · ${amount} points`, { technologyId: selected.id, points: Number(amount) });
-      setNotice(Number(amount) === 0 ? 'Research allocation removed.' : 'Research allocation updated.');
+      if (onAllocate) await onAllocate(selected.id, points);
+      else addOrder?.(`Research: ${selected.name} · ${points} points`, { technologyId: selected.id, points });
+      setNotice(points === 0 ? 'Research allocation removed.' : 'Research allocation updated.');
     } catch (err) { setError(errorText(err)); } finally { setBusy(false); }
   }
   const links = useMemo(() => technologies.flatMap((tech) => tech.prerequisites.flatMap((id) => {
@@ -110,7 +116,7 @@ export function ResearchTree({ addOrder, orders = [], research, onAllocate }: {
       <aside className="research-details" aria-label="Technology details">
         <h2>{selected.name}</h2><p>{selected.description}</p><p>{completedIds.has(selected.id) ? 'Completed' : available(selected) ? 'Available for research' : 'Locked'}</p><p>Accumulated: {progressFor(selected.id)} / {selected.cost} points</p><p>Current order: {allocated(selected.id)} points</p>{allocated(selected.id) > 0 && <p>Success chance: {Math.floor((progressFor(selected.id) + allocated(selected.id)) / selected.cost * 100)}%</p>}
         {selected.id !== '0' && <div><h3>Prerequisites</h3><p>{selected.requiredPrerequisites} required</p><ul>{selected.prerequisites.map((id) => <li key={id}>{byId.get(id)?.name ?? id}{completedIds.has(id) ? ' · completed' : ''}</li>)}</ul></div>}
-        {!completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} /></Field><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" onClick={() => setAmount(String(Math.min(maximum, (Number(amount) || 0) + step)))}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => setAmount('0')}>Clear</Button><Button type="submit" size="lg" disabled={busy}>Set allocation</Button></form>}
+        {!completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={amount} onChange={(event) => { const value = event.target.value; setAmount(value === '' ? '' : String(Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))))); }} /></Field><p>Maximum allocation: {maximum} points{research ? ` (${research.available_points} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={busy || Number(amount) >= maximum} onClick={() => setAmount(String(Math.min(maximum, (Number(amount) || 0) + step)))}>+{step}</Button>)}</div><Button type="button" variant="ghost" disabled={busy} onClick={() => setAmount('0')}>Clear</Button><Button type="submit" size="lg" disabled={busy}>Set allocation</Button></form>}
         <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}
       </aside>
     </div>

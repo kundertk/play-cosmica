@@ -18,11 +18,11 @@ function usedCities(system: GalaxyMap['systems'][number]) {
 function initialGalaxy(): GalaxyMap {
   const system = (id: string, name: string, x: number, y: number, industry: Record<string, number>, ships = 0): GalaxyMap['systems'][number] => ({
     id, name, x, y, owner_id: '1', cities: 10, connections: [], industry, pending_industry: {}, pending_industry_changes: [],
-    city_allocation: [5, 3, 2], industry_cities_used: 0, resources: { alloy: 1000, energy_crystals: 500, intelligent_arrays: 250 },
+    city_allocation: [5, 3, 2], industry_cities_used: 0, shipyard_capacity: null, resources: { alloy: 1000, energy_crystals: 500, intelligent_arrays: 250 },
     production: { alloy: 50, energy_crystals: 30, intelligent_arrays: 20 }, stationary_ships: ships, stationary_regiments: 0, enemy_ships: [],
     orbit_ships: Array.from({ length: ships }, () => ({ hull: 'SCT', size: 'small' as const })),
   });
-  const systems = [system('1', 'Halcyon', 1, 1, { '1': 2, '4': 1, '16': 1, '31': 1 }, 3), system('2', 'Vesper', 2, 1, { '1': 2, '4': 1, '7': 1, '16': 1, '31': 1 }), system('3', 'Nereid', 2, 2, { '7': 3, '37': 1 })];
+  const systems = [system('1', 'Halcyon', 1, 1, { '1': 2, '4': 1, '16': 1, '31': 1, '37': 1 }, 3), system('2', 'Vesper', 2, 1, { '1': 2, '4': 1, '7': 1, '16': 1, '31': 1 }), system('3', 'Nereid', 2, 2, { '7': 3, '37': 1 })];
   systems.forEach((item) => { item.industry_cities_used = usedCities(item); });
   systems[1]!.enemy_ships = [
     { empire_id: '2', hull: 'SCT', size: 'small', count: 2 },
@@ -33,7 +33,7 @@ function initialGalaxy(): GalaxyMap {
   systems[2]!.owner_id = '2';
   systems[2]!.industry_cities_used = null;
   systems[0]!.connections = ['2']; systems[1]!.connections = ['1', '3']; systems[2]!.connections = ['2'];
-  return { empire_id: '1', round: 1, systems, industry_options: options, trade_routes: [], unit_movements: [] };
+  return { empire_id: '1', research_points_available: 0, round: 1, systems, industry_options: options, trade_routes: [], unit_movements: [] };
 }
 
 export function PlanetMockup() {
@@ -64,7 +64,13 @@ export function PlanetMockup() {
       onCityAllocation={async (id, allocation) => { updateSystem(id, (system) => ({ ...system, city_allocation: [allocation.alloy, allocation.energy_crystals, allocation.intelligent_arrays] })); }}
       onIndustry={async (id, industryId, amount) => { updateSystem(id, (system) => ({ ...system, pending_industry: { ...system.pending_industry, [industryId]: amount } })); }}
       onIndustryChange={async (id, sourceId, amount, targetId) => { updateSystem(id, (system) => ({ ...system, pending_industry_changes: [...(system.pending_industry_changes ?? []).filter((change) => change.source_id !== sourceId), ...(amount ? [{ source_id: sourceId, amount, target_id: targetId }] : [])] })); }}
-      onTrade={async (route) => { const { replace_id, ...values } = route; setGalaxy((current) => ({ ...current, trade_routes: [...current.trade_routes.filter((item) => item.id !== replace_id && (item.from_system !== route.from_system || item.to_system !== route.to_system || item.kind !== route.kind)), { ...values, id: `${route.from_system}-${route.to_system}-${route.kind}`, can_cancel: true }] })); }}
+      onTrade={async (route) => { const { replace_id, request_id, ...values } = route; setGalaxy((current) => {
+        const original = current.trade_routes.find((item) => item.id === replace_id);
+        const originalBase = original && `${original.from_system}-${original.to_system}-${original.kind}`;
+        const base = `${route.from_system}-${route.to_system}-${route.kind}`;
+        const id = original && original.id !== originalBase && route.kind === 'REG' ? original.id : request_id ? `${base}-o${request_id}` : base;
+        return { ...current, trade_routes: [...current.trade_routes.filter((item) => item.id !== replace_id && item.id !== id), { ...values, id, can_cancel: true }] };
+      }); }}
       onCancelTrade={async (id) => { setGalaxy((current) => ({ ...current, trade_routes: current.trade_routes.filter((route) => route.id !== id) })); }} />
   </div>;
 }

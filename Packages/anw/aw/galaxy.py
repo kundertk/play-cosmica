@@ -158,7 +158,7 @@ class Galaxy(root.Root):
         type = GEN or REG"""
         try:
             # add order id
-            id = '%s-%s-%s' % (tradeRouteDict['fromSystem'], tradeRouteDict['toSystem'], tradeRouteDict['type'])
+            id = tradeRouteDict.get('id', '%s-%s-%s' % (tradeRouteDict['fromSystem'], tradeRouteDict['toSystem'], tradeRouteDict['type']))
             d = {'id':id}
             for key, value in tradeRouteDict.items():
                 d[key] = value
@@ -193,7 +193,7 @@ class Galaxy(root.Root):
             if tradeRouteDict['id'] in list(self.tradeRoutes.keys()):
                 self.cancelTradeRoute(tradeRouteDict['id'], self.currentRound, 0)
             
-            (sysFrom, sysTo, tradeType) = tradeRouteDict['id'].split('-')
+            sysFrom, tradeType = tradeRouteDict['fromSystem'], tradeRouteDict['type']
             # are these systems adjacent, or share a warp gate with a trade pact
             if systemTo.id in systemFrom.connectedSystems:
                 pass
@@ -293,7 +293,7 @@ class Galaxy(root.Root):
             resultslist = []
             for trID in list(self.tradeRoutes.keys()):
                 myTradeRoute = self.tradeRoutes[trID]
-                (systemFromID, systemToID, tradeRouteType) = trID.split('-')
+                systemFromID, systemToID, tradeRouteType = myTradeRoute.fromSystem, myTradeRoute.toSystem, myTradeRoute.type
                 systemFrom = self.systems[systemFromID]
                 systemTo = self.systems[systemToID]
                 warpReq = myTradeRoute.getWarpRequired()

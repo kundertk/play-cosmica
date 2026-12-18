@@ -20,6 +20,7 @@ def test_galaxy_map_visibility_and_membership(server):
     assert response.status_code == 200, response.text
     result = response.json()
     galaxy = server.games._galaxies[game['id']]
+    assert result['research_points_available'] == galaxy.empires[result['empire_id']].rpAvail
     visible = galaxy.getAllSystemInfo(result['empire_id'])
     assert len(result['systems']) == len(visible)
     assert any(system['owner_id'] == result['empire_id'] and system['resources'] is not None for system in result['systems'])
@@ -29,6 +30,7 @@ def test_galaxy_map_visibility_and_membership(server):
         assert (system['resources'] is not None) == ('AL' in source)
         assert (system['industry'] is not None) == ('myIndustry' in source)
         assert system['industry_cities_used'] == (galaxy.systems[system['id']].citiesUsed if system['owner_id'] == result['empire_id'] else None)
+        assert system['shipyard_capacity'] == source.get('availSYC')
         assert system['connections'] == source['connectedSystems']
 
 
@@ -41,6 +43,8 @@ def test_map_shows_enemy_hulls_only_at_owned_systems_and_hides_their_orders(serv
     second = server.player(game['code'], 2)
     server.start(admin, game['id'])
     galaxy = server.games._galaxies[game['id']]
+    galaxy.empires['1'].rpAvail = 7
+    galaxy.empires['2'].rpAvail = 2
     home = galaxy.getMyCaptialSystem('1')
     destination = galaxy.getMyCaptialSystem('2')
     mine = put_ships_in_system(galaxy, home, '1', [armed_designs(galaxy.empires['1'])[0].id] * 2)
@@ -52,6 +56,8 @@ def test_map_shows_enemy_hulls_only_at_owned_systems_and_hides_their_orders(serv
     galaxies.save_galaxy(galaxy, server.games._galaxy_path(game['id']))
     path = API + '/games/' + game['id'] + '/map'
     first_map, second_map = first.get(path).json(), second.get(path).json()
+    assert first_map['research_points_available'] == 7
+    assert second_map['research_points_available'] == 2
     first_home = next(item for item in first_map['systems'] if item['id'] == home.id)
     second_home = next(item for item in second_map['systems'] if item['id'] == home.id)
     assert first_home['stationary_ships'] == 1
@@ -140,6 +146,7 @@ def test_demo_research_sets_total_and_preserves_research_points(server):
     result = two.put(url, json={'points': 1})
     assert result.status_code == 200, result.text
     assert result.json()['available_points'] == initial['available_points'] - 1
+    assert two.get(API + '/demo/map').json()['research_points_available'] == result.json()['available_points']
     assert next(tech for tech in result.json()['technologies'] if tech['id'] == technology.id)['ordered_points'] == 1
     assert one.get(API + '/demo/research').json() == result.json()
     assert two.put(url, json={'points': 0}).json()['available_points'] == initial['available_points']
@@ -615,3 +622,66 @@ def test_trade_editor_replaces_route_atomically(server):
     assert old_id not in routes
     assert routes[f'{source.id}-{destinations[1]}-REG']['alloy'] == 30
     assert routes[f'{source.id}-{destinations[1]}-REG']['energy_crystals'] == 20
+
+
+def test_independent_one_time_trades_reserve_retry_cancel_and_deliver(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    source = next(system for system in galaxy.systems.values() if system.myEmpireID == '1'
+                  and any(galaxy.systems[id].myEmpireID == '1' for id in system.connectedSystems))
+    target = next(galaxy.systems[id] for id in source.connectedSystems if galaxy.systems[id].myEmpireID == '1')
+    alternative = next(system for system in galaxy.systems.values() if system.myEmpireID == '1' and system.id not in (source.id, target.id))
+    if alternative.id not in source.connectedSystems:
+        source.connectedSystems.append(alternative.id)
+    source.AL, source.EC, source.IA = 1000, 1000, 1000
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    base = {'from_system': source.id, 'to_system': target.id, 'kind': 'REG', 'one_time': True,
+            'alloy': 0, 'energy_crystals': 100, 'intelligent_arrays': 0}
+    first = {**base, 'request_id': 'a' * 32}
+    second = {**base, 'energy_crystals': 0, 'intelligent_arrays': 50, 'request_id': 'b' * 32}
+    recurring = {**base, 'one_time': False, 'alloy': 10, 'energy_crystals': 0}
+    assert visitor.put(API + '/demo/trade', json=recurring).status_code == 200
+    other_recurring = {**recurring, 'alloy': 20, 'request_id': 'd' * 32}
+    recurring_result = visitor.put(API + '/demo/trade', json=other_recurring)
+    assert recurring_result.status_code == 200, recurring_result.text
+    assert visitor.put(API + '/demo/trade', json=other_recurring).json() == recurring_result.json()
+    response = visitor.put(API + '/demo/trade', json=first)
+    assert response.status_code == 200, response.text
+    assert visitor.put(API + '/demo/trade', json=first).json() == response.json()
+    response = visitor.put(API + '/demo/trade', json=second)
+    assert response.status_code == 200, response.text
+    state = response.json()
+    routes = [route for route in state['trade_routes'] if route['from_system'] == source.id and route['to_system'] == target.id and route['one_time']]
+    assert len(routes) == 2
+    assert any(route['id'] == '%s-%s-REG' % (source.id, target.id) and not route['one_time'] for route in state['trade_routes'])
+    assert len([route for route in state['trade_routes'] if route['from_system'] == source.id and route['to_system'] == target.id and not route['one_time']]) == 2
+    assert len({route['id'] for route in routes}) == 2
+    origin = next(row for row in state['systems'] if row['id'] == source.id)
+    assert origin['resources']['alloy'] == 970
+    assert origin['resources']['energy_crystals'] == 900
+    assert origin['resources']['intelligent_arrays'] == 950
+    array_id = next(route['id'] for route in routes if route['intelligent_arrays'] == 50)
+    edited = visitor.put(API + '/demo/trade', json={**base, 'to_system': alternative.id, 'energy_crystals': 0, 'intelligent_arrays': 60, 'replace_id': array_id})
+    assert edited.status_code == 200, edited.text
+    state = edited.json()
+    assert any(route['id'] == array_id and route['to_system'] == alternative.id and route['intelligent_arrays'] == 60 for route in state['trade_routes'])
+    assert any(route['id'] != array_id and route['energy_crystals'] == 100 for route in state['trade_routes'])
+    assert visitor.put(API + '/demo/trade', json=second).json() == state
+    assert visitor.put(API + '/demo/trade', json={**first, 'energy_crystals': 101}).status_code == 409
+    assert visitor.put(API + '/demo/trade', json={**second, 'request_id': 'c' * 32, 'intelligent_arrays': 2000}).status_code == 400
+    assert visitor.get(API + '/demo/map').json() == state
+    crystal_id = next(route['id'] for route in routes if route['energy_crystals'] == 100)
+    cancelled = visitor.delete(API + '/demo/trade/' + crystal_id)
+    assert cancelled.status_code == 200, cancelled.text
+    origin = next(row for row in cancelled.json()['systems'] if row['id'] == source.id)
+    assert origin['resources']['energy_crystals'] == 1000
+    assert origin['resources']['intelligent_arrays'] == 940
+    assert visitor.put(API + '/demo/trade', json=first).json() == cancelled.json()
+    galaxy = server.games._demo_galaxy()
+    expected_ia = galaxy.systems[alternative.id].IA + 60
+    assert 'error' not in galaxy.processTradeRoutes().lower()
+    assert galaxy.systems[alternative.id].IA == expected_ia
+    assert all(route.id != array_id for route in galaxy.tradeRoutes.values())

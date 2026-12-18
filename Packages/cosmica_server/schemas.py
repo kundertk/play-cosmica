@@ -154,6 +154,7 @@ class GalaxySystemOut(BaseModel):
     industry: dict[str, int] | None
     city_allocation: list[int] | None
     industry_cities_used: int | None
+    shipyard_capacity: int | None
     pending_industry: dict[str, int] | None
     pending_industry_changes: list[IndustryChangeOut] | None
     stationary_ships: int
@@ -372,6 +373,7 @@ class GalaxyTradeRouteOut(BaseModel):
 
 class TradeRouteIn(Body):
     replace_id: str | None = Field(default=None, max_length=120)
+    request_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r'^[A-Za-z0-9_]+$')
     from_system: str
     to_system: str
     kind: Literal['REG', 'GEN'] = 'REG'
@@ -412,6 +414,7 @@ class GalaxyMapOut(BaseModel):
     trade_routes: list[GalaxyTradeRouteOut]
     industry_options: list[IndustryOptionOut]
     empire_id: str
+    research_points_available: int
     round: int
     systems: list[GalaxySystemOut]
     unit_movements: list[GalaxyMovementOut]

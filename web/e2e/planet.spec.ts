@@ -36,3 +36,43 @@ test('planet mockup uses the real layout with isolated interactive sample data',
   await expect(page.getByRole('region', { name: 'Vesper horizon' }).locator('.planet-marker-label').first()).toBeVisible();
   expect(demoRequests).toBe(0);
 });
+
+test('facility symbols identify industry and open its editor', async ({ page }, info) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.goto('/mockups/planet');
+  const galaxy = page.getByRole('region', { name: 'Pannable galaxy map' });
+  const gate = galaxy.getByRole('button', { name: /Edit Warp Gate at Halcyon/ });
+  await expect(gate).toBeVisible();
+  await expect(galaxy.getByRole('img', { name: /Warp Gate at Nereid/ })).toBeAttached();
+  await expect(galaxy.getByRole('button', { name: /Edit Warp Gate at Nereid/ })).toHaveCount(0);
+  if (info.project.name !== 'phone') {
+    await gate.hover();
+    await expect(gate.locator('[role="tooltip"]')).toBeVisible();
+    await expect(gate.locator('[role="tooltip"]')).toContainText('Warp Gate');
+    await expect(gate.locator('[role="tooltip"]')).toContainText('1 built');
+  }
+  await gate.click();
+  await expect(page.getByRole('region', { name: 'Halcyon horizon' })).toBeVisible();
+  const industry = page.getByRole('region', { name: 'Build industry' });
+  await expect(industry.getByRole('combobox', { name: 'Facility', exact: true })).toHaveValue('37');
+  const mini = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await mini.getByRole('button', { name: /Edit Radar Station at Vesper/ }).click();
+  await expect(page.getByRole('region', { name: 'Vesper horizon' })).toBeVisible();
+  await expect(industry.getByRole('combobox', { name: 'Facility', exact: true })).toHaveValue('16');
+});
+
+test('a visible built-in shipyard is shown without revealing hidden industry', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: {
+    empire_id: '1', round: 1, trade_routes: [], unit_movements: [],
+    industry_options: [{ id: '31', name: 'Basic Shipyard', researched: true, cities: 2, cost_credits: 4000, cost_alloy: 400, cost_energy_crystals: 200, cost_intelligent_arrays: 100 }],
+    systems: [
+      { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: null, production: null, industry: {}, shipyard_capacity: 192, city_allocation: null, pending_industry: {} },
+      { id: '2', name: 'Foreign', x: 2, y: 2, owner_id: '2', cities: 10, connections: ['1'], resources: null, production: null, industry: null, shipyard_capacity: null, city_allocation: null, pending_industry: null },
+    ],
+  } }));
+  await page.goto('/game-demo');
+  const map = page.getByRole('region', { name: 'Pannable galaxy map' });
+  await expect(map.getByRole('button', { name: /Edit Shipyard at Haven: 0 built · 192 capacity/ })).toBeVisible();
+  await expect(map.getByRole('group', { name: 'Facilities at Foreign' })).toHaveCount(0);
+});

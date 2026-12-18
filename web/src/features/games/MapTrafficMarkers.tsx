@@ -31,8 +31,11 @@ export function MapTrafficMarkers({ galaxy, points, selectedRouteId, selectedMov
       const scaleX = width / rect.width, scaleY = height / rect.height;
       const planets = nodes.map((node) => {
         const box = node.getBoundingClientRect();
-        return { x: (box.left + box.width / 2 - rect.left) * scaleX, y: (box.top + box.height / 2 - rect.top) * scaleY,
-          width: box.width * scaleX + 8, height: box.height * scaleY + 8 };
+        const symbols = node.dataset.systemId ? layer.parentElement?.querySelector<HTMLElement>(`.planet-map-symbols[data-system-id="${CSS.escape(node.dataset.systemId)}"]`)?.getBoundingClientRect() : undefined;
+        const left = symbols ? Math.min(box.left, symbols.left) : box.left, right = symbols ? Math.max(box.right, symbols.right) : box.right;
+        const top = symbols ? Math.min(box.top, symbols.top) : box.top, bottom = symbols ? Math.max(box.bottom, symbols.bottom) : box.bottom;
+        return { x: ((left + right) / 2 - rect.left) * scaleX, y: ((top + bottom) / 2 - rect.top) * scaleY,
+          width: (right - left) * scaleX + 8, height: (bottom - top) * scaleY + 8 };
       });
       setLayout((previous) => {
         const next = { width, height, planets };

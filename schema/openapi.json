@@ -1522,6 +1522,10 @@
             "title": "Industry Options",
             "type": "array"
           },
+          "research_points_available": {
+            "title": "Research Points Available",
+            "type": "integer"
+          },
           "round": {
             "title": "Round",
             "type": "integer"
@@ -1552,6 +1556,7 @@
           "trade_routes",
           "industry_options",
           "empire_id",
+          "research_points_available",
           "round",
           "systems",
           "unit_movements"
@@ -1812,6 +1817,17 @@
               }
             ]
           },
+          "shipyard_capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipyard Capacity"
+          },
           "stationary_regiments": {
             "title": "Stationary Regiments",
             "type": "integer"
@@ -1842,6 +1858,7 @@
           "industry",
           "city_allocation",
           "industry_cities_used",
+          "shipyard_capacity",
           "pending_industry",
           "pending_industry_changes",
           "stationary_ships",
@@ -3326,6 +3343,20 @@
               }
             ],
             "title": "Replace Id"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9_]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
           },
           "to_system": {
             "title": "To System",

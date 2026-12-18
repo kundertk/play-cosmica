@@ -621,8 +621,7 @@ class System(root.Root):
                     # remove all trade routes associated with this system
                     for tradeRouteID in list(self.myGalaxy.tradeRoutes.keys()):
                         myTradeRoute = self.myGalaxy.tradeRoutes[tradeRouteID]
-                        (systemFrom, systemTo, type) = myTradeRoute.id.split('-')
-                        if self.id in [systemFrom, systemTo]:
+                        if self.id in [myTradeRoute.fromSystem, myTradeRoute.toSystem]:
                             # remove trade route
                             result = self.myGalaxy.cancelTradeRoute(tradeRouteID, self.myGalaxy.currentRound)
                     engage = 0
@@ -1151,4 +1150,3 @@ class System(root.Root):
             return (total, 'System:%s Has Produced->%d %s' % (self.name, total, type))
         except:
             return 'system->returnIndustryOutput error'
-        

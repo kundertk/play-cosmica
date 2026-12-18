@@ -2324,6 +2324,8 @@ export interface components {
             empire_id: string;
             /** Industry Options */
             industry_options: components["schemas"]["IndustryOptionOut"][];
+            /** Research Points Available */
+            research_points_available: number;
             /** Round */
             round: number;
             /** Systems */
@@ -2415,6 +2417,8 @@ export interface components {
             pending_industry_changes: components["schemas"]["IndustryChangeOut"][] | null;
             production: components["schemas"]["GalaxyResourcesOut"] | null;
             resources: components["schemas"]["GalaxyResourcesOut"] | null;
+            /** Shipyard Capacity */
+            shipyard_capacity: number | null;
             /** Stationary Regiments */
             stationary_regiments: number;
             /** Stationary Ships */
@@ -2986,6 +2990,8 @@ export interface components {
             one_time: boolean;
             /** Replace Id */
             replace_id?: string | null;
+            /** Request Id */
+            request_id?: string | null;
             /** To System */
             to_system: string;
         };

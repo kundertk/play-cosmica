@@ -16,6 +16,10 @@ Galaxy-map resource and production details now appear on planet hover or keyboar
 
 Planet diameter follows the original `.5 + .5 * cities / 40` scale on both maps, capped at the 80-city display size so exceptionally large systems do not obscure the map. Connection lines remain centered on the planets.
 
+Original facility artwork is shown for industry disclosed by the server, including queued changes when available. Symbols have hover/focus descriptions; selecting an owned facility opens its industry editor. Foreign facilities are informational only and no hidden industry is inferred by the browser.
+
+The research navigation highlights the current empire's unallocated points using the game-map projection; the shared demo refreshes its status along with the map. Research increments and direct entry are capped by the available points plus the selected technology's existing allocation, and by its remaining cost. Other attention indicators still need explicit game-state rules before being added.
+
 **Next:** review the planet workspace and crowded-map behavior in a real game, improve facility costs and pending-change presentation where the rules can provide accurate figures, and extract shared workspace state and data fetching. Profile particularly large maps and check stack behavior at additional zoom levels. Industry, research and other order workflows have not yet been unified.
 
 ## Main finding

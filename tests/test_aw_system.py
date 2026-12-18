@@ -227,3 +227,26 @@ class TestRegiments(object):
     def test_cannot_add_zero_regiments(self, capital):
         regiment_type = sorted(capital.myGalaxy.regimentdata)[0]
         assert capital.validateAddRegiment(0, regiment_type) == 'You cannot add 0 Regiments'
+
+
+def test_captured_planet_cancels_independent_trade_routes(galaxy):
+    from anw.aw.traderoute import TradeRoute
+
+    target = galaxy.getMyCaptialSystem('1')
+    other = next(system for system in galaxy.systems.values() if system.id != target.id)
+    for regiment in list(galaxy.regiments.values()):
+        if regiment.fromSystem == target.id or regiment.toSystem == target.id:
+            galaxy.removeRegiment(regiment.id)
+    for industry_id in target.myIndustry:
+        if galaxy.industrydata[industry_id].abr[1:] == 'MF':
+            target.myIndustry[industry_id] = 0
+    galaxy.setNewRegiment('2', target.id, '2')
+    route_ids = [f'{target.id}-{other.id}-REG-o{suffix}' for suffix in ('one', 'two')]
+    for route_id in route_ids:
+        route = TradeRoute({'id': route_id, 'fromSystem': target.id, 'toSystem': other.id,
+                            'type': 'REG', 'oneTime': 1, 'AL': 0, 'EC': 0, 'IA': 0})
+        route.setMyGalaxy(galaxy)
+    result = target.processGroundInvasion()
+    assert 'taken over' in result
+    assert target.myEmpireID == '2'
+    assert all(route_id not in galaxy.tradeRoutes for route_id in route_ids)

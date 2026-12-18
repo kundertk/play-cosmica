@@ -52,3 +52,35 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
   await page.getByRole('button', { name: 'Galaxy map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Trade route from Haven to Port' })).toHaveCount(0);
 });
+
+test('queue and cancel independent one-time shipments between the same planets', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.goto('/mockups/planet');
+  const map = page.getByRole('region', { name: 'Pannable galaxy map' });
+  await map.locator('.planet-map-node').filter({ hasText: 'Halcyon' }).click();
+  const selected = page.getByRole('region', { name: 'Selected system' });
+  async function send(resource: string, amount: string, schedule = 'one-time') {
+    await selected.getByRole('button', { name: 'Trade' }).click();
+    const form = page.getByRole('complementary', { name: 'Create trade route' });
+    await form.getByRole('combobox', { name: 'Schedule' }).selectOption(schedule);
+    await form.getByRole('combobox', { name: 'Resource' }).selectOption(resource);
+    await form.getByRole('spinbutton', { name: 'Amount' }).fill(amount);
+    await form.getByRole('button', { name: 'Select destination' }).click();
+    await map.getByRole('button', { name: 'Select Vesper as trade destination' }).click();
+    await expect(page.getByRole('status')).toContainText('Queued: trade from Halcyon to Vesper.');
+  }
+  await send('energy_crystals', '100');
+  await send('intelligent_arrays', '50');
+  await map.getByRole('button', { name: '2 trade routes' }).click();
+  const list = map.getByRole('group', { name: 'Orders in stack' });
+  await list.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '100 Energy Crystals · One time' }).click();
+  const details = page.getByRole('complementary', { name: 'Trade route details' });
+  await expect(details).toContainText('100 Crystals');
+  await details.getByRole('button', { name: 'Cancel route' }).click();
+  await map.getByRole('button', { name: 'Trade route from Halcyon to Vesper' }).click();
+  await expect(details).toContainText('50 Arrays');
+  await send('energy_crystals', '10', 'recurring');
+  await map.getByRole('button', { name: '2 trade routes' }).click();
+  await expect(map.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '10 Energy Crystals · Every turn' })).toBeVisible();
+  await expect(map.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '50 Intelligent Arrays · One time' })).toBeVisible();
+});

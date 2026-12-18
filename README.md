@@ -120,6 +120,9 @@ Crowded trade and unit orders appear as a numbered stack near their connections.
 
 On the galaxy map, hover over or keyboard-focus a planet to see its available resource and production details. Selecting a planet also shows those details in the selected-system panel, including on touch screens.
 Planet size reflects its city count on the galaxy map and nearby map, following the original game's scaling with a visual cap for very large systems.
+Facility symbols show industry the server has disclosed. Hover or focus a symbol for its name and counts; select one at your own planet to open that facility in the industry editor.
+The Research link highlights unallocated research points. Allocation controls cap the total at the points available to that technology, including its existing allocation, and its remaining cost.
+Multiple regular resource trades between the same planets can be queued, edited and cancelled independently, with separate one-time or recurring schedules. All-production routes retain the game's existing source limit.
 
 Galaxy battle recordings, snapshots, results, and engine keyframes are kept under `server-data/games/<game-id>/battles/<round>/<battle-id>/` (the shared demo uses `server-data/demo-galaxy/battles/`). Players can view battles their empire participated in. Battles fought before recording was enabled do not have web replays.
 
