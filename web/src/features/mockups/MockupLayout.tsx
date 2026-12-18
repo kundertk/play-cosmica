@@ -4,6 +4,7 @@ import { MockupProvider } from './MockupGame';
 
 const links = [
   { to: '/mockups/planet', label: 'Galaxy and planet' },
+  { to: '/mockups/design-lab', label: 'Ship Design Lab' },
   { to: '/mockups/movement', label: 'Fleet movement' },
   { to: '/mockups/shipyard', label: 'Shipyard' },
   { to: '/mockups/military', label: 'Military industry' },

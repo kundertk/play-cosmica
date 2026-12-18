@@ -178,16 +178,17 @@ class AIPlayer(root.Root):
             self.getClusterBuildOrders()
             self.setLog('========doMySystemBuilds')
             self.doMySystemBuilds()
+            self.ensureMarineInstallation()
             self.setLog('========updateCityFocus')
             self.updateCityFocus()
             self.setLog('========depotOrders')
             self.depotOrders()
             self.setLog('========moveFleets')
             self.moveFleets() # move before build so you don't move what you built
-            self.setLog('========buildMarines')
-            self.buildMarines()
             self.setLog('========buildShips')
             self.buildShips()
+            self.setLog('========buildMarines')
+            self.buildMarines()
         except:
             self.setLog('========ERROR with doMyTurn==========!!!')
         
@@ -201,6 +202,12 @@ class AIPlayer(root.Root):
             
             for mySystemID in myFleetLocations:
                 mySystem = self.myGalaxy.systems[mySystemID]
+                if mySystem.myEmpireID != self.myEmpireID:
+                    # Hold a cleared orbit while the invasion force follows.
+                    self.invasionAnalysis(mySystem)
+                    continue
+                if sum(ship.empireID == self.myEmpireID for ship in self.myGalaxy.ships.values()) < 4:
+                    continue
                 targetSystems = self.findTargetSystems(mySystem)
                 if targetSystems != []:
                     targetSystem = random.choice(targetSystems)
@@ -212,11 +219,49 @@ class AIPlayer(root.Root):
                     else:
                         # on the border so be careful what we warp to the system
                         self.invasionAnalysis(targetSystem)
-        except:
-            self.setLog('general error moving ships and regiments, round:%d' % self.round)
+            self.moveRegimentsToFleet()
+        except Exception as error:
+            self.setLog('general error moving ships and regiments, round:%d: %s' % (self.round, error))
+
+    def moveRegimentsToFleet(self):
+        """Bring stationary troops through owned systems to a fleet or its staging point."""
+        from collections import deque
+
+        fleet_locations = {ship.fromSystem for ship in self.myGalaxy.ships.values()
+                           if ship.empireID == self.myEmpireID and ship.fromSystem == ship.toSystem}
+        staging = set()
+        for system_id in fleet_locations:
+            system = self.myGalaxy.systems[system_id]
+            if system.myEmpireID == self.myEmpireID:
+                staging.add(system_id)
+            else:
+                staging.update(neighbor for neighbor in system.connectedSystems
+                               if self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID)
+        if not staging:
+            return
+        groups = {}
+        for regiment in self.myGalaxy.regiments.values():
+            if regiment.empireID == self.myEmpireID and regiment.fromSystem == regiment.toSystem:
+                groups.setdefault(regiment.fromSystem, []).append(regiment.id)
+        for source_id, regiment_ids in groups.items():
+            if source_id in staging:
+                continue
+            queue = deque([(source_id, None)])
+            visited = {source_id}
+            while queue:
+                current, first_step = queue.popleft()
+                if current in staging:
+                    result = self.myGalaxy.moveReg(regiment_ids, self.myEmpireID, first_step)
+                    if result != 1:
+                        self.setLog('ERROR moving troops toward fleet from %s: %s' % (source_id, result))
+                    break
+                for neighbor in self.myGalaxy.systems[current].connectedSystems:
+                    if neighbor not in visited and self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID:
+                        visited.add(neighbor)
+                        queue.append((neighbor, first_step or neighbor))
     
     def invasionAnalysis(self, targetSystem):
-        """Determine if Target System is ready for invasion"""
+        """Clear defending ships before sending exposed troop transports."""
         targetSystemFleetStrength = 0
         targetSystemArmyStrength = 0
         myConnectedFleetStrength = 0
@@ -231,11 +276,21 @@ class AIPlayer(root.Root):
                 myConnectedFleetStrength += self.calcFleetStrength(connectedSystem, calcMyStrength=True)
                 myConnectedArmyStrength += self.calcMarineStrength(connectedSystem, calcMyStrength=True)
         
-        if myConnectedFleetStrength > targetSystemFleetStrength and myConnectedArmyStrength > targetSystemArmyStrength:
+        presentFleetStrength = self.calcFleetStrength(targetSystem, calcMyStrength=True)
+        report = targetSystem.intelReport.get(self.myEmpireID, {})
+        unknownOrbit = not report.get('round') and presentFleetStrength == 0
+        if targetSystemFleetStrength > 0 or unknownOrbit:
+            if myConnectedFleetStrength > targetSystemFleetStrength and self.aggressiveness >= random.random():
+                # Occasionally commit the invasion force early, risking its transports in space combat.
+                earlyInvasion = myConnectedArmyStrength > targetSystemArmyStrength and random.random() < 0.15
+                self.warpEverythingToSystem(targetSystem, sendRegiments=earlyInvasion)
+            return
+        if (myConnectedFleetStrength + presentFleetStrength > 0
+                and myConnectedArmyStrength > targetSystemArmyStrength):
             if self.aggressiveness >= random.random():
                 self.warpEverythingToSystem(targetSystem)
     
-    def warpEverythingToSystem(self, targetSystem):
+    def warpEverythingToSystem(self, targetSystem, sendRegiments=True):
         """Warp everything to the target system"""
         shipDict = {}
         regDict = {}
@@ -261,7 +316,7 @@ class AIPlayer(root.Root):
                 else:
                     self.setLog('ERROR moving ships to %s, round:%d, Error: %s' % (targetSystem.name, self.round, result))
                 
-        if regDict != {}:
+        if sendRegiments and regDict != {}:
             for fromSystemID, regList in regDict.items():
                 result = self.myGalaxy.moveReg(regList, self.myEmpireID, targetSystem.id)
                 if result == 1:
@@ -307,6 +362,8 @@ class AIPlayer(root.Root):
         start = grid.node(self.getSystemGridX(mySystem), self.getSystemGridY(mySystem))
         end = grid.node(self.getSystemGridX(targetSystem), self.getSystemGridY(targetSystem))
         path, runs = finder.find_path(start, end, grid)
+        if len(path) < 2:
+            return mySystem
         newX, newY = path[1]
         for id in mySystem.connectedSystems:
             connectedSystem = self.myGalaxy.systems[id]
@@ -317,39 +374,63 @@ class AIPlayer(root.Root):
         return mySystem
     
     def calcFleetStrength(self, chosenSystem, calcMyStrength=True):
+        if not calcMyStrength and chosenSystem.myEmpireID != self.myEmpireID:
+            # Use the same radar report available to a player, not the galaxy's hidden units or orders.
+            report = chosenSystem.intelReport.get(self.myEmpireID, {})
+            hulls = {hull.name: hull.mass for hull in self.myGalaxy.shiphulldata.values()}
+            strength = 0
+            for line in report.get('shipReport', {}).values():
+                count, separator, name = line.partition(' - ')
+                if separator and count.isdigit():
+                    strength += int(count) * hulls.get(name, 0)
+            return strength
         strength = 0
         for shipID, myShip in self.myGalaxy.ships.items():
-            if myShip.toSystem == chosenSystem.id:
+            location = myShip.toSystem if calcMyStrength else myShip.fromSystem
+            if location == chosenSystem.id:
                 if (calcMyStrength == True and myShip.empireID == self.myEmpireID) or (calcMyStrength == False and myShip.empireID != self.myEmpireID):
                     strength += myShip.myDesign.myShipHull.mass
         return strength
     
     def calcMarineStrength(self, chosenSystem, calcMyStrength=True):
+        if not calcMyStrength:
+            report = chosenSystem.intelReport.get(self.myEmpireID, {})
+            strength = 0
+            for line in report.get('marineReport', {}).values():
+                count, separator, _ = line.partition(' - ')
+                if separator and count.isdigit():
+                    strength += int(count)
+            fortresses = {data.name: data.output for data in self.myGalaxy.industrydata.values() if data.abr[1:] == 'MF'}
+            for line in report.get('industryReport', {}).values():
+                count, separator, name = line.partition(' - ')
+                if separator and count.isdigit():
+                    strength += int(count) * fortresses.get(name, 0)
+            return strength
         strength = 0
         for regID, myReg in self.myGalaxy.regiments.items():
-            if myReg.toSystem == chosenSystem.id:
-                if (calcMyStrength == True and myReg.empireID == self.myEmpireID) or (calcMyStrength == False and myReg.empireID != self.myEmpireID):
-                    strength += 1
-        
-        if calcMyStrength == False:
-            for dataID, amount in chosenSystem.myIndustry.items():
-                myIndustryData = self.myGalaxy.industrydata[dataID]
-                if myIndustryData.abr[1:] == 'MF':
-                    strength += (myIndustryData.output * amount)
+            if myReg.toSystem == chosenSystem.id and myReg.empireID == self.myEmpireID:
+                strength += 1
         
         return strength
 
     def buildShips(self):
+        existing = sum(ship.empireID == self.myEmpireID for ship in self.myGalaxy.ships.values())
+        pending = sum(int(order.value.split('-')[0]) for order in self.myEmpire.industryOrders.values()
+                      if order.type == 'Add Ship' and order.round == self.round)
+        designs = self.getValidDesignsToBuild()
+        if not designs:
+            return
         if self.round > 6:
             for systemID, mySystem in self.myGalaxy.systems.items():
-                if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 100000:
+                if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 50000:
                     result = 1
-                    while result == 1:
-                        s = random.choice(self.getValidDesignsToBuild())
-                        dOrder = {'type':'Add Ship', 'value':'1-%s' % s,
-                                  'system':systemID, 'round':self.round}
+                    while result == 1 and existing + pending < 8 and self.myEmpire.CR > 50000:
+                        design_id = random.choice(designs)
+                        dOrder = {'type': 'Add Ship', 'value': '1-%s' % design_id,
+                                  'system': systemID, 'round': self.round}
                         result = self.myEmpire.genIndustryOrder(dOrder)
                         if result == 1:
+                            pending += 1
                             self.setLog('BUILDSHIP: name:%s, round:%d' % (mySystem.name, self.round))
     
     def getValidDesignsToBuild(self):
@@ -361,17 +442,61 @@ class AIPlayer(root.Root):
         return designs
                 
     def buildMarines(self):
-        if self.round > 6 and self.myEmpire.CR > 200000:
-            for systemID, mySystem in self.myGalaxy.systems.items():
-                if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 200000:
-                    result = 1
-                    while result == 1:
-                        s = random.choice(['10','7','4'])
-                        dOrder = {'type':'Add Regiment', 'value':'1-%s' % s,
-                                  'system':systemID, 'round':self.round}
-                        result = self.myEmpire.genIndustryOrder(dOrder)
-                        if result == 1:
-                            self.setLog('BUILDMARINE: name:%s, round:%d' % (mySystem.name, self.round))
+        """Use available installation capacity to build affordable researched troops."""
+        if self.round <= 6:
+            return
+        existing = sum(reg.empireID == self.myEmpireID for reg in self.myGalaxy.regiments.values())
+        pending = sum(int(order.value.split('-')[0]) for order in self.myEmpire.industryOrders.values()
+                      if order.type == 'Add Regiment' and order.round == self.round)
+        choices = [data for data in self.myGalaxy.regimentdata.values()
+                   if data.id in ('2', '5', '8') and self.myEmpire.techTree[data.techReq].complete]
+        for system in self.myGalaxy.systems.values():
+            if system.myEmpireID != self.myEmpireID:
+                continue
+            while existing + pending < 8 and self.myEmpire.CR > 30000 and system.availMIC - system.usedMIC >= 100:
+                built = False
+                for data in choices:
+                    order = {'type': 'Add Regiment', 'value': '1-%s' % data.id,
+                             'system': system.id, 'round': self.round}
+                    if self.myEmpire.genIndustryOrder(order) == 1:
+                        pending += 1
+                        built = True
+                        self.setLog('BUILDMARINE: name:%s, round:%d' % (system.name, self.round))
+                        break
+                if not built:
+                    break
+
+    def ensureMarineInstallation(self):
+        """Queue an installation at a supplied system when none is present."""
+        from anw.aw.order import IndustryOrder
+        installation = self.myGalaxy.industrydata.get('34')
+        if not installation or not self.myEmpire.techTree[installation.techReq].complete:
+            return
+        systems = [system for system in self.myGalaxy.systems.values() if system.myEmpireID == self.myEmpireID]
+        for system in systems:
+            system.resetCitiesUsed()
+            for order in self.myEmpire.industryOrders.values():
+                if order.system == system.id and order.type == 'Add Industry' and order.round == self.myGalaxy.currentRound and hasattr(order, 'reserved_cost'):
+                    amount, industry_id = order.value.split('-')
+                    system.citiesUsed += int(amount) * self.myGalaxy.industrydata[industry_id].cities
+        if any(any(amount and self.myGalaxy.industrydata[industry_id].abr[1:] == 'MI'
+                   for industry_id, amount in system.myIndustry.items()) for system in systems):
+            return
+        if any(order.type == 'Add Industry' and order.round == self.myGalaxy.currentRound
+               and order.value.split('-')[-1] == installation.id for order in self.myEmpire.industryOrders.values()):
+            return
+        for system in sorted(systems, key=lambda item: item.cities - item.citiesUsed, reverse=True):
+            if system.validateAddIndustry(self.myEmpireID, 1, installation.id) != 1:
+                continue
+            credits = installation.costCR * system.getCRToChargeToAddIndustry(1, installation.id)
+            if system.payForAddIndustry(1, installation.id) == 1:
+                order_id = self.myEmpire.getNextID(self.myEmpire.industryOrders)
+                order = IndustryOrder({'id': order_id, 'type': 'Add Industry', 'system': system.id,
+                                       'value': '1-%s' % installation.id, 'round': self.myGalaxy.currentRound})
+                order.reserved_cost = [credits, installation.costAL, installation.costEC, installation.costIA]
+                self.myEmpire.industryOrders[order_id] = order
+                self.setLog('QUEUE %s on %s' % (installation.name, system.name))
+                return
 
     def reset(self):
         """Reset AI assessments from last round"""
@@ -817,4 +942,3 @@ class AIPlayer(root.Root):
                           'oneTime':1, 'type':'REG'}
         result1 = self.myGalaxy.genTradeRoute(tradeRouteDict)
         self.setLog('ADD REG TRADE ROUTE %s-%s AL=%d EC=%d IA=%d <%s>' % (fromSystemID, toSystemID, AL, EC, IA, result1))
-    

@@ -95,3 +95,14 @@ def test_demo_drone_design_is_saved_and_locked_technology_is_rejected(server):
     galaxy.empires['1'].techTree[galaxy.dronehulldata[spec['hull']].techReq].complete = 0
     galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
     assert visitor.post(API + '/demo/designer/designs', json=spec).status_code == 400
+
+
+def test_design_lab_is_public_and_uses_design_validation(server):
+    visitor = server.browser()
+    response = visitor.get(API + '/demo/design-lab/catalog')
+    assert response.status_code == 200, response.text
+    catalog = response.json()
+    assert all('tech_age' in item for item in catalog['ship_hulls'] + catalog['components'] + catalog['weapons'])
+    check = visitor.post(API + '/demo/design-lab/check', json={'kind': 'ship', 'name': 'Empty', 'hull': catalog['ship_hulls'][0]['id'], 'quads': {}})
+    assert check.status_code == 200
+    assert not check.json()['ok']

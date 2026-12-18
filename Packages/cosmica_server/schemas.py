@@ -524,6 +524,7 @@ class CatalogOut(BaseModel):
     weapons: list[dict]
     component_limits: dict[str, list[str]]
     weapon_limits: dict[str, list[str]]
+    battle_value_weights: dict[str, float] | None = None
 
 
 class GalaxyDesignOut(DesignOut):

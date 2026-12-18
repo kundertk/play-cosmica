@@ -219,6 +219,26 @@ def create_app(settings=None, factory=None):
     def demo_designer():
         return games.demo_designer()
 
+    @demo.get('/design-lab/catalog', response_model=S.CatalogOut)
+    def design_lab_catalog():
+        from anw.func import globals as game_globals
+        lab = games.arena.lab
+        catalog = lab.catalog()
+        catalog['battle_value_weights'] = {
+            'cr': 1, 'al': game_globals.cityCRGen / game_globals.cityALGen,
+            'ec': game_globals.cityCRGen / game_globals.cityECGen,
+            'ia': game_globals.cityCRGen / game_globals.cityIAGen,
+        }
+        for key, data in [('ship_hulls', lab.galaxy.shiphulldata), ('components', lab.galaxy.componentdata), ('weapons', lab.galaxy.weapondata)]:
+            for item in catalog[key]:
+                tech = lab.empire.techTree.get(data[item['id']].techReq)
+                item['tech_age'] = int(tech.techAge) if tech else 1
+        return catalog
+
+    @demo.post('/design-lab/check', response_model=S.DesignCheck)
+    def design_lab_check(body: S.DesignIn):
+        return games.arena.lab.check(body.model_dump())
+
     @demo.post('/designer/check', response_model=S.DesignCheck)
     def demo_check_design(body: S.DesignIn):
         return games.demo_designer('check', body.model_dump())

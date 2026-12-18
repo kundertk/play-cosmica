@@ -65,6 +65,18 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   useEffect(() => {
     if (loaded.data) setDraft(fromDesign(loaded.data, from ? `Copy of ${loaded.data.name}`.slice(0, 40) : undefined));
     else if (!id && !from && newKind && lookup) {
+      if (search.get('lab') === '1') {
+        try {
+          const saved = sessionStorage.getItem('cosmica-design-lab-draft');
+          if (saved) {
+            const design = JSON.parse(saved) as DesignIn;
+            const quads = emptyQuads();
+            for (const side of QUADS) quads[side] = { components: design.quads?.[side]?.components ?? [], weapons: design.quads?.[side]?.weapons ?? [] };
+            setDraft({ ...design, quads });
+            return;
+          }
+        } catch { /* Fall back to an empty design if the draft is invalid. */ }
+      }
       const kind = newKind === 'drone' ? 'drone' : 'ship';
       const hulls = (kind === 'ship' ? lookup.catalog.ship_hulls : lookup.catalog.drone_hulls) as HullInfo[];
       const first = hulls.find((item) => !galaxy || item.researched);

@@ -78,6 +78,8 @@ const get = <T>(path: string) => request<T>('GET', path);
 const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {});
 
 export const api = {
+  designLabCatalog: () => get<Catalog>('/demo/design-lab/catalog'),
+  designLabCheck: (design: DesignIn) => post<DesignCheck>('/demo/design-lab/check', design),
   config: () => get<AuthConfig>('/auth/config'),
   me: () => get<Account>('/auth/me'),
   login: (email: string, password: string) => post<Schemas['AuthOut']>('/auth/login', { email, password }),

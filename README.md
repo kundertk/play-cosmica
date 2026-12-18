@@ -117,6 +117,8 @@ Galaxy battle recordings, snapshots, results, and engine keyframes are kept unde
 
 The **Mockups** menu also includes sample screens for galaxy-game orders and management. Their shared demo queue lasts for the current visit.
 
+**Mockups → Ship Design Lab** generates ship designs for a chosen technology age and tests them in bounded, seeded battles. Select a result to inspect its build cost and watch trial replays. Results live in the current browser visit. Opening a design as a draft uses the shared game demo's editor, where saving affects the shared demo.
+
 Open **Mockups** and select **Galaxy and planet** to explore fictional planets using the same management view. Select a planet and use the magnifying glass (or double-click it) to open its horizon and panel. The sample supports city allocation, construction, trade and simulated turn advancement; it is local to the visit and does not change the shared game demo. The market, shipyard, military and units sections are not simulated here yet.
 
 ## Playing Arena
