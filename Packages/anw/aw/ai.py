@@ -101,6 +101,18 @@ ai_builds = {'misc0':{10:['2-RC'],
                          50:['50-SS']}
              }
 
+# Small captured worlds need valid plans too.
+for _plan in ('energy0', 'energy1'):
+    ai_builds[_plan][5] = ['5-CM']
+for _plan in ('array0', 'array1'):
+    ai_builds[_plan][5] = ['5-SS']
+for _plan in ('alloy0', 'alloy1', 'misc0', 'misc1'):
+    ai_builds[_plan][5] = ['5-AF']
+for _plan in ('defence0', 'defence1'):
+    ai_builds[_plan][5] = ['1-RS']
+for _plan in ('depot0', 'depot1'):
+    ai_builds[_plan][5] = ['1-SY', '1-MI', '1-AF']
+
 class AIPlayer(root.Root):
     """An AI Player runs an empire on its own"""
     def __init__(self, args):
@@ -189,8 +201,8 @@ class AIPlayer(root.Root):
             self.buildShips()
             self.setLog('========buildMarines')
             self.buildMarines()
-        except:
-            self.setLog('========ERROR with doMyTurn==========!!!')
+        except Exception as error:
+            self.setLog('========ERROR with doMyTurn==========!!! %s: %s' % (type(error).__name__, error))
         
     def moveFleets(self):
         #create a list of systems where I have ships to give them orders
@@ -330,7 +342,8 @@ class AIPlayer(root.Root):
         closestSystems = []
         for systemID, targetSystem in self.myGalaxy.systems.items():
             otherEmpire = self.myGalaxy.empires[targetSystem.myEmpireID]
-            if (otherEmpire.id == '0' or otherEmpire.ai == 0) and otherEmpire.id != self.myEmpire.id:
+            if (otherEmpire.id != self.myEmpire.id
+                    and globals.diplomacy[self.myEmpire.diplomacy[otherEmpire.id].diplomacyID]['move'] == 1):
                 grid = Grid(matrix=self.myGalaxy.galaxyMaze)
                 finder = AStarFinder(diagonal_movement=DiagonalMovement.always)
                 start = grid.node(self.getSystemGridX(mySystem), self.getSystemGridY(mySystem))
@@ -547,9 +560,19 @@ class AIPlayer(root.Root):
     def setHomeworldPaths(self):
         """Each System needs to analyse how far it is from homeworld and which other system is the right
         direction for ships or resources to move towards the homeworld if that is needed"""
-        myHomeworld = self.myGalaxy.systems[self.myHomeworldID]
-        self.setMyChildPaths(myHomeworld.id, 0, '')
-        
+        from collections import deque
+
+        queue = deque([(self.myHomeworldID, 0)])
+        visited = {self.myHomeworldID}
+        while queue:
+            system_id, distance = queue.popleft()
+            for neighbor in self.myGalaxy.systems[system_id].connectedSystems:
+                if neighbor in self.mySystemOrders and neighbor not in visited:
+                    visited.add(neighbor)
+                    self.mySystemOrders[neighbor]['stepsToHomeworld'] = distance + 1
+                    self.mySystemOrders[neighbor]['closestID'] = system_id
+                    queue.append((neighbor, distance + 1))
+
     def setMyChildPaths(self, mySystemID, distance, closestID):
         mySystem = self.myGalaxy.systems[mySystemID]
         homeSystem = self.myGalaxy.systems[self.myHomeworldID]
@@ -576,20 +599,17 @@ class AIPlayer(root.Root):
             
     def assessSituation(self):
         """Scan the system with all legal means and fill up information for later decisions"""
-        # system - threat level, build for research, build for defence, build for economy, build marine depot, build ship depot
-        for systemID, orderDict in self.mySystemOrders.items():
-            mySystem = self.myGalaxy.systems[systemID]
-            if self.myHomeworldID in mySystem.connectedSystems:
-                self.setToBuildCluster(orderDict)
+        # The home cluster includes every owned system reachable through owned
+        # connections. Its assignments must not depend on available city space.
+        for system_id, order in self.mySystemOrders.items():
+            if system_id == self.myHomeworldID or order['stepsToHomeworld'] != 999:
+                self.setToBuildCluster(order)
             else:
-                orderDict['threat'] = self.getThreatLevel(mySystem)
-                if orderDict['threat'] > self.minthreat:
-                    orderDict['tobuild'] = 'defence'
-                else:
-                    orderDict['tobuild'] = ''
-        self.setToBuildCluster(self.mySystemOrders[self.myHomeworldID])
+                order['threat'] = self.getThreatLevel(self.myGalaxy.systems[system_id])
+                if order['threat'] > self.minthreat:
+                    order['tobuild'] = 'defence'
         self.clusterScan()
-    
+
     def setToBuildCluster(self, orderDict):
         """Set the orderDict to the latest cluster number"""
         orderDict['tobuild'] = 'cluster-%d' % self.clusterCount
@@ -755,12 +775,9 @@ class AIPlayer(root.Root):
         for i in range(1,100):
             clusters[i] = []
         for systemID, orderDict in self.mySystemOrders.items():
-            mySystem = self.myGalaxy.systems[systemID]
-            space = mySystem.cities - mySystem.citiesUsed
-            if space != 0 or (self.myGalaxy.currentRound % 5) == 0:         
-                if 'cluster' in orderDict['tobuild']:
-                    (clusterName, clusterID) = orderDict['tobuild'].split('-')
-                    clusters[int(clusterID)].append(systemID)
+            if 'cluster' in orderDict['tobuild']:
+                (clusterName, clusterID) = orderDict['tobuild'].split('-')
+                clusters[int(clusterID)].append(systemID)
         for clusterID, systemIDList in clusters.items():
             if systemIDList != []:
                 self.setMyClusterBuildOrder(systemIDList)
@@ -778,7 +795,7 @@ class AIPlayer(root.Root):
         assignOrder = ['energy','array','alloy','energy','array','misc','alloy','misc']
         count = 0
         for systemID in lCities:
-            self.mySystemOrders[systemID]['tobuild'] = assignOrder[count]
+            self.mySystemOrders[systemID]['tobuild'] = assignOrder[count % len(assignOrder)]
             self.mySystemOrders[systemID]['myDepot'] = depotID
             count += 1
                 
@@ -806,6 +823,11 @@ class AIPlayer(root.Root):
         for systemID, orderDict in self.mySystemOrders.items():
             if orderDict['tobuild'] != '' and orderDict['tobuild'] in list(ai_builds_techreq.keys()):
                 mySystem = self.myGalaxy.systems[systemID]
+                role = orderDict['tobuild']
+                focus = 1 if role == 'energy' else 2 if role == 'array' else 0
+                needs_change = mySystem.cityIndustry[focus] != mySystem.cities
+                if not needs_change and mySystem.citiesUsed >= mySystem.cities and self.myGalaxy.currentRound % 5 != 0:
+                    continue
                 self.removeAllIndustry(mySystem)
                 ##mySystem.name = '%s-%d' % (orderDict['tobuild'], orderDict['cluster'])## DEBUG
                 self.buildNewIndustry(mySystem, orderDict['tobuild'])
@@ -825,7 +847,7 @@ class AIPlayer(root.Root):
     def updateCityFocus(self):
         """City focus should change if system builds have changed"""
         for systemID, orderDict in self.mySystemOrders.items():
-            if orderDict['tobuild'] != '':
+            if orderDict['tobuild'] in ai_builds_techreq:
                 mySystem = self.myGalaxy.systems[systemID]
                 if 'energy' in orderDict['tobuild']:
                     self.changeCityIndustry(systemID, [0, mySystem.cities, 0])
@@ -917,7 +939,13 @@ class AIPlayer(root.Root):
         self.setLog('ADD GEN TRADE ROUTE %s-%s <%s>' % (fromSystemID, toSystemID, result1))
     
     def depotOrders(self):
-        """Each depot system has has special tasks to perform"""
+        """Move surplus toward the depot over legal adjacent routes."""
+        for systemID, orderDict in self.mySystemOrders.items():
+            nextID = orderDict['closestID']
+            if systemID == self.myHomeworldID or nextID == systemID or nextID not in self.mySystemOrders:
+                continue
+            system = self.myGalaxy.systems[systemID]
+            self.addREGTradeRoute(systemID, nextID, system.AL, system.EC, system.IA)
         for systemID, orderDict in self.mySystemOrders.items():
             if 'depot' in orderDict['tobuild']:
                 self.depotGiveResForIndustry(systemID)
