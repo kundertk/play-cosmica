@@ -13,8 +13,8 @@ test('show stationed forces and movement orders on the galaxy map', async ({ pag
   await expect(page.getByLabel('4 ships stationed')).toBeVisible();
   await expect(page.getByLabel('4 ships stationed').locator('svg.lucide-rocket')).toBeVisible();
   await expect(page.getByLabel('2 regiments stationed')).toBeVisible();
-  await expect(page.getByRole('img', { name: '2 ships ordered from Haven to Port' })).toBeVisible();
-  await expect(page.getByRole('img', { name: '3 regiments ordered from Haven to Port' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2 ships ordered from Haven to Port' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '3 regiments ordered from Haven to Port' })).toBeVisible();
   await page.getByRole('button', { name: /Haven 5 cities/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
   const horizon = page.getByRole('region', { name: 'Haven horizon' });

@@ -562,3 +562,27 @@ def test_demo_regiment_restoration_blocks_movement_until_cancelled(server):
     assert visitor.delete(API + '/demo/production/orders/' + result.json()['orders'][0]['id']).status_code == 200
     assert next(row for row in visitor.get(API + '/demo/map').json()['systems'] if row['id'] == system.id)['resources'] == next(row for row in before['systems'] if row['id'] == system.id)['resources']
     assert visitor.put(API + '/demo/units/movement', json=move).status_code == 200
+
+
+def test_demo_can_redirect_movement_atomically(server):
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    assert visitor.get(API + '/demo/units').status_code == 200
+    galaxy = server.games._demo_galaxy()
+    source = next(system for system in galaxy.systems.values() if system.myEmpireID == '1'
+                  and sum(galaxy.systems[sid].myEmpireID == '1' for sid in system.connectedSystems) >= 2)
+    destinations = [sid for sid in source.connectedSystems if galaxy.systems[sid].myEmpireID == '1'][:2]
+    invalid = next(system.id for system in galaxy.systems.values()
+                   if system.id != source.id and system.id not in source.connectedSystems)
+    source.availWGC = source.usedWGC = 0
+    regiment = galaxy.setNewRegiment('1', source.id, '2')
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    body = {'kind': 'regiment', 'unit_ids': [regiment.id], 'destination': destinations[0]}
+    assert visitor.put(API + '/demo/units/movement', json=body).status_code == 200
+    failed = visitor.put(API + '/demo/units/movement', json={**body, 'destination': invalid})
+    assert failed.status_code == 400
+    units = visitor.get(API + '/demo/units').json()
+    assert next(unit for unit in units if unit['id'] == regiment.id and unit['kind'] == 'regiment')['to_system'] == destinations[0]
+    assert visitor.put(API + '/demo/units/movement', json={**body, 'destination': destinations[1]}).status_code == 200
+    units = visitor.get(API + '/demo/units').json()
+    assert next(unit for unit in units if unit['id'] == regiment.id and unit['kind'] == 'regiment')['to_system'] == destinations[1]

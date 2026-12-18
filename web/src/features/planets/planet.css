@@ -55,7 +55,7 @@
 .planet-map-world { position: relative; display: block; }
 .planet-map-forces { position: absolute; left: calc(100% + .3rem); top: 0; display: flex; gap: .2rem; white-space: nowrap; color: #b9f1db; font-size: .7rem; }
 .planet-map-forces span, .planet-map-movement { display: inline-flex; align-items: center; gap: .12rem; }
-.planet-map-movement { position: absolute; transform: translate(-50%, -50%); padding: .12rem .25rem; border: 1px solid #74bca2; border-radius: .3rem; background: #102b29; color: #b9f1db; font-size: .7rem; white-space: nowrap; }
+.planet-map-movement { pointer-events: auto; cursor: pointer; position: absolute; transform: translate(-50%, -50%); padding: .12rem .25rem; border: 1px solid #74bca2; border-radius: .3rem; background: #102b29; color: #b9f1db; font-size: .7rem; white-space: nowrap; }
 .planet-map-symbols {
   position: absolute;
   right: calc(100% + .18rem);
@@ -224,6 +224,7 @@
 .planet-map-route-toggle { position: absolute; z-index: 2; top: 1rem; right: 1rem; }
 .planet-map-route-toggle[aria-pressed=true] { border-color: #7e9bd0; background: #203758; }
 .planet-map-trade-layer { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+.planet-map-movement-layer { z-index: 2; }
 .planet-map-route {
   position: absolute;
   z-index: 1;

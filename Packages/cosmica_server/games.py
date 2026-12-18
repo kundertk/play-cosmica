@@ -878,8 +878,12 @@ class GameService:
                 raise bad_request('invalid_movement', 'Choose a destination other than the starting system.')
             if all(unit.toSystem == destination for unit in units):
                 return
-            if any(unit.fromSystem != unit.toSystem for unit in units):
-                raise bad_request('invalid_movement', 'Cancel the existing movement before changing its destination.')
+            moving = [unit.id for unit in units if unit.fromSystem != unit.toSystem]
+            if moving:
+                cancelled = (galaxy.cancelMoveShips(moving, empire_id) if kind == 'ship'
+                             else galaxy.cancelMoveReg(moving, empire_id))
+                if cancelled != 1:
+                    raise bad_request('invalid_movement', str(cancelled))
             result = (galaxy.moveShips(unit_ids, empire_id, destination) if kind == 'ship'
                       else galaxy.moveReg(unit_ids, empire_id, destination))
         if result != 1:

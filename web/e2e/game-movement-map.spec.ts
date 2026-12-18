@@ -1,0 +1,100 @@
+import { expect, test } from '@playwright/test';
+
+test('select all units and choose their destination on the planet map', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '3', name: 'Farpoint', x: 3, y: 3, owner_id: '0', cities: 5, connections: [], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+  ] };
+  const ships = [
+    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1' },
+    { id: 's2', name: 'Vigilant', kind: 'ship', from_system: '1', to_system: '1' },
+    { id: 'r1', name: 'Marines', kind: 'regiment', from_system: '1', to_system: '1' },
+  ];
+  const requests: { kind: string; unit_ids: string[]; destination: string | null }[] = [];
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: ships }));
+  await page.route('**/api/v1/demo/units/movement', (route) => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (body.destination === '3') return route.fulfill({ status: 400, json: { error: { code: 'invalid_move', message: 'Not enough Warp Capacity Points to move Ships' } } });
+    for (const unit of ships) if (body.unit_ids.includes(unit.id)) unit.to_system = body.destination ?? unit.from_system;
+    return route.fulfill({ json: ships });
+  });
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Units' }).click();
+  const units = page.getByRole('region', { name: 'Unit movement' });
+  await expect(units.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
+  await units.getByRole('button', { name: 'Select all' }).click();
+  await expect(units.getByLabel('Resolute')).toBeChecked();
+  await expect(units.getByLabel('Vigilant')).toBeChecked();
+  await units.getByRole('button', { name: 'Clear selection' }).click();
+  await expect(units.getByLabel('Resolute')).not.toBeChecked();
+  await units.getByRole('button', { name: 'Select all' }).click();
+  await units.getByRole('button', { name: 'Choose destination on map' }).click();
+  const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await map.getByRole('button', { name: 'Select Farpoint as unit destination' }).click();
+  await expect(units.getByLabel('Destination')).toHaveValue('3');
+  await expect(units.getByRole('alert')).toContainText('Not enough Warp Capacity');
+  expect(requests).toHaveLength(1);
+  await units.getByRole('button', { name: 'Choose destination on map' }).click();
+  await map.getByRole('button', { name: 'Select Port as unit destination' }).click();
+  await expect(units).toContainText('Movement ordered.');
+  expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '2' });
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
+  await units.getByLabel('Unit type').selectOption('regiment');
+  await units.getByRole('button', { name: 'Select all' }).click();
+  await expect(units.getByLabel('Marines')).toBeChecked();
+  await units.getByRole('button', { name: 'Choose destination on map' }).click();
+  await units.getByRole('button', { name: 'Cancel map selection' }).click();
+  await expect(map.getByRole('button', { name: 'Warp to Port' })).toBeVisible();
+});
+
+test('edit and cancel a fleet movement from its minimap marker', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [
+    { from_system: '1', to_system: '2', kind: 'ship', count: 2 },
+  ], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2', '3'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '3', name: 'Outpost', x: 3, y: 3, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+  ] };
+  const ships = [
+    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '2' },
+    { id: 's2', name: 'Vigilant', kind: 'ship', from_system: '1', to_system: '2' },
+    { id: 's3', name: 'Guard', kind: 'ship', from_system: '1', to_system: '1' },
+  ];
+  const requests: { kind: string; unit_ids: string[]; destination: string | null }[] = [];
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: ships }));
+  await page.route('**/api/v1/demo/units/movement', (route) => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    for (const unit of ships) if (body.unit_ids.includes(unit.id)) unit.to_system = body.destination ?? unit.from_system;
+    galaxy.unit_movements = body.destination ? [{ from_system: '1', to_system: body.destination, kind: 'ship', count: 2 }] : [];
+    return route.fulfill({ json: ships });
+  });
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Port/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await map.getByRole('button', { name: '2 ships ordered from Haven to Port' }).click();
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
+  const units = page.getByRole('region', { name: 'Unit movement' });
+  await expect(units).toContainText('Editing 2 ships moving to Port.');
+  await expect(units.getByLabel(/Resolute/)).toBeChecked();
+  await expect(units.getByLabel(/Vigilant/)).toBeChecked();
+  await expect(units.getByLabel('Guard')).not.toBeChecked();
+  await units.getByRole('button', { name: 'Choose destination on map' }).click();
+  await map.getByRole('button', { name: 'Select Outpost as unit destination' }).click();
+  await expect(units).toContainText('Movement ordered.');
+  expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '3' });
+  await map.getByRole('button', { name: '2 ships ordered from Haven to Outpost' }).click();
+  await expect(units.getByLabel(/Resolute/)).toBeChecked();
+  await units.getByRole('button', { name: 'Cancel movement' }).click();
+  await expect(units).toContainText('Movement cancelled.');
+  expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: null });
+});
