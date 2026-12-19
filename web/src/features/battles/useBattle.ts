@@ -77,20 +77,20 @@ export function useArenaBattle(gameId: string | undefined, round: number): Battl
   return state;
 }
 
-export function useGalaxyBattle(gameId: string | undefined, battleId: string | undefined, demo: boolean): BattleState {
+export function useGalaxyBattle(gameId: string | undefined, battleId: string | undefined, demo: boolean, observerEmpire?: string): BattleState {
   const [state, setState] = useState<BattleState>({ status: 'loading' });
   useEffect(() => {
     let cancelled = false;
     setState({ status: 'loading' });
     (async () => {
       if (!battleId || (!demo && !gameId)) throw new Error('No battle selected.');
-      const base = demo ? '/demo' : `/games/${encodeURIComponent(gameId!)}`;
+      const base = observerEmpire ? `/admin/games/${encodeURIComponent(gameId!)}/observer/empires/${encodeURIComponent(observerEmpire)}` : demo ? '/demo' : `/games/${encodeURIComponent(gameId!)}`;
       const info = await api.galaxyBattle(base, battleId);
       const prefix = `api/v1${base}/battles/${encodeURIComponent(battleId)}`;
       const [recording, rules, outlines] = await Promise.all([loadRecording(`${prefix}/recording`), loadJson<Rules>(`${prefix}/rules`), loadHullOutlines()]);
-      if (!cancelled) setState({ status: 'ready', battle: { title: `${info.system_name} · Round ${info.round}`, back: { to: demo ? '/game-demo/reports' : `/games/${gameId}/reports`, label: '← Reports' }, source: new BattleSource(recording), rules, outlines } });
+      if (!cancelled) setState({ status: 'ready', battle: { title: `${info.system_name} · Round ${info.round}`, back: { to: observerEmpire ? `/admin/games/${encodeURIComponent(gameId!)}/observe?empire=${encodeURIComponent(observerEmpire)}&section=reports` : demo ? '/game-demo/reports' : `/games/${gameId}/reports`, label: '← Reports' }, source: new BattleSource(recording), rules, outlines } });
     })().catch((error: unknown) => { if (!cancelled) setState({ status: 'error', message: error instanceof Error ? error.message : String(error) }); });
     return () => { cancelled = true; };
-  }, [gameId, battleId, demo]);
+  }, [gameId, battleId, demo, observerEmpire]);
   return state;
 }

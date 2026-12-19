@@ -1,12 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AdminPage } from '@/features/admin/AdminPage';
+import { AdminObserverPage } from '@/features/admin/AdminObserverPage';
 import { AuthProvider, RequireAuth } from '@/features/auth/AuthContext';
 import { AccountPage, Home, LoginPage, RegisterPage } from '@/features/auth/AuthPages';
 import { Layout } from '@/features/auth/Layout';
 import { DesignerPage } from '@/features/arena/DesignerPage';
 import { DesignsPage } from '@/features/arena/DesignsPage';
 import { RoundPage } from '@/features/arena/RoundPage';
-import { ArenaBattlePage, BattlePage, GalaxyBattlePage } from '@/features/battles/BattlePage';
+import { ArenaBattlePage, BattlePage, GalaxyBattlePage, ObserverBattlePage } from '@/features/battles/BattlePage';
 import { ComparePage } from '@/features/battles/ComparePage';
 import { SimulatorPage } from '@/features/battles/SimulatorPage';
 import { DemoList } from '@/features/battles/DemoList';
@@ -86,8 +87,10 @@ export function App() {
           <Route path="/demos" element={<Navigate to="/mockups/battles" replace />} />
           {/* the battle viewer takes the whole screen */}
           <Route element={<RequireAuth />}>
+            <Route path="/admin/games/:id/observe" element={<AdminObserverPage />} />
             <Route path="/games/:id/rounds/:round/battle" element={<ArenaBattlePage />} />
             <Route path="/games/:id/battles/:battleId" element={<GalaxyBattlePage />} />
+            <Route path="/admin/games/:id/observe/:empireId/battles/:battleId" element={<ObserverBattlePage />} />
           </Route>
           <Route path="/game-demo/battles/:battleId" element={<GalaxyBattlePage demo />} />
           <Route path="/simulator" element={<Navigate to="/mockups/simulator" replace />} />

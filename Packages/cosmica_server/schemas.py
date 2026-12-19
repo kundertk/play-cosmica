@@ -542,6 +542,43 @@ class GalaxyDesignerOut(BaseModel):
     designs_left: int
 
 
+class ObserverEmpireOut(BaseModel):
+    id: str
+    name: str
+    ai: bool
+    alive: bool
+
+
+class ObserverActivityOut(BaseModel):
+    round: int
+    time: str
+    kind: Literal['stage', 'decision', 'error']
+    message: str
+
+
+class ObserverIntelOut(BaseModel):
+    system_id: str
+    category: str
+    round: int
+    source: str
+    details: dict
+
+
+class ObserverSnapshotOut(BaseModel):
+    empire: ObserverEmpireOut
+    map: GalaxyMapOut
+    research: ResearchOut
+    units: list[GalaxyUnitOut]
+    production: ProductionOut
+    designs: list[GalaxyDesignOut]
+    diplomacy: DiplomacyOut
+    market: MarketOut
+    reports: list[GalaxyMessageOut]
+    battles: list[GalaxyBattleOut]
+    activity: list[ObserverActivityOut]
+    intelligence: list[ObserverIntelOut]
+
+
 # ---- Arena: fleets and rounds ------------------------------------------------------------------------------------------
 class FleetEntryIn(Body):
     design_id: str = Field(max_length=40, description='A library design id or stock:XXX.')

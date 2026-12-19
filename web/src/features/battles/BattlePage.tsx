@@ -46,6 +46,15 @@ export function GalaxyBattlePage({ demo = false }: { demo?: boolean }) {
   return <BattleScreen battle={state.battle} />;
 }
 
+export function ObserverBattlePage() {
+  const { id, empireId, battleId } = useParams();
+  const back = `/admin/games/${encodeURIComponent(id ?? '')}/observe?empire=${encodeURIComponent(empireId ?? '')}&section=reports`;
+  const state = useGalaxyBattle(id, battleId, false, empireId);
+  if (state.status === 'loading') return <Centered to={back}>Loading battle…</Centered>;
+  if (state.status === 'error') return <Centered to={back}>Could not load the battle: {state.message}</Centered>;
+  return <BattleScreen battle={state.battle} />;
+}
+
 function Centered({ children, to = '/' }: { children: React.ReactNode; to?: string }) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground">

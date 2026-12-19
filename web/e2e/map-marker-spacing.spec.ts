@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+test('warp traffic departs and arrives separately from normal traffic', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: {
+    empire_id: '1', round: 1, industry_options: [],
+    systems: [
+      { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null },
+      { id: '2', name: 'Port', x: 2, y: 1, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null },
+      { id: '3', name: 'Gate', x: 3, y: 1, owner_id: '1', cities: 5, connections: [], resources: null, production: null, industry: null },
+    ],
+    trade_routes: [{ id: 'warp', from_system: '1', to_system: '3', kind: 'REG', alloy: 10, energy_crystals: 0, intelligent_arrays: 0 }],
+    unit_movements: [{ from_system: '1', to_system: '2', kind: 'ship', count: 1 }, { from_system: '1', to_system: '3', kind: 'ship', count: 1 }],
+  } }));
+  await page.goto('/game-demo');
+  const map = page.getByRole('region', { name: 'Pannable galaxy map' });
+  const warp = map.locator('[data-traffic-unit="ship"][data-to="3"]');
+  await expect(warp).toHaveAttribute('data-warp', 'true');
+  await expect(warp).toHaveCSS('animation-name', 'map-traffic-warp');
+  await expect(map.locator('[data-traffic-resource="alloy"][data-to="3"]')).toHaveAttribute('data-warp', 'true');
+  await expect(map.locator('[data-traffic-unit="ship"][data-to="2"]')).toHaveCSS('animation-name', 'map-traffic-travel');
+});
+
 test('crowded orders remain near their routes and expand for selection', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: {
@@ -11,7 +32,7 @@ test('crowded orders remain near their routes and expand for selection', async (
       { id: '4', name: 'Outpost', x: 2, y: 1, owner_id: '1', cities: 5, connections: ['3'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     ],
     trade_routes: [
-      { id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true },
+      { id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 0, intelligent_arrays: 290.00000000000006, can_cancel: true },
       { id: '2-1-REG', from_system: '2', to_system: '1', kind: 'REG', one_time: false, alloy: 5, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true },
       { id: '3-4-REG', from_system: '3', to_system: '4', kind: 'REG', one_time: false, alloy: 5, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true },
     ],
@@ -39,6 +60,7 @@ test('crowded orders remain near their routes and expand for selection', async (
   else await stack.hover();
   await expect(stack).toHaveAttribute('aria-expanded', 'true');
   const list = map.getByRole('group', { name: 'Orders in stack' });
+  await expect(list).toContainText('290 Intelligent Arrays');
   if (info.project.name !== 'phone') {
     await expect(map.getByTestId('hovered-order-link')).toHaveCount(2);
     await list.getByRole('button', { name: 'Trade route from Crossing to Outpost' }).hover();

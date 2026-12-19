@@ -3,6 +3,7 @@ import type { GalaxyMap, TradeRoute } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/input';
 import { errorText } from '@/lib/useAsync';
+import { resourceInputValue } from './formatResource';
 
 type Route = GalaxyMap['trade_routes'][number];
 
@@ -13,19 +14,20 @@ export function TradeRouteEditor({ route, systems, mapDestination, choosing, onC
 }) {
   const [destination, setDestination] = useState(route.to_system);
   const [schedule, setSchedule] = useState(route.kind === 'GEN' ? 'production' : route.one_time ? 'one-time' : 'recurring');
-  const [alloy, setAlloy] = useState(String(route.alloy));
-  const [crystals, setCrystals] = useState(String(route.energy_crystals));
-  const [arrays, setArrays] = useState(String(route.intelligent_arrays));
+  const [alloy, setAlloy] = useState(resourceInputValue(route.alloy));
+  const [crystals, setCrystals] = useState(resourceInputValue(route.energy_crystals));
+  const [arrays, setArrays] = useState(resourceInputValue(route.intelligent_arrays));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
   async function save(target: string) {
     setBusy(true); setProblem('');
     try {
+      const value = (text: string, original: number) => text === resourceInputValue(original) ? original : Number(text);
       await onSave({ replace_id: route.id, from_system: route.from_system, to_system: target,
         kind: schedule === 'production' ? 'GEN' : 'REG', one_time: schedule === 'one-time',
-        alloy: schedule === 'production' ? 0 : Number(alloy), energy_crystals: schedule === 'production' ? 0 : Number(crystals),
-        intelligent_arrays: schedule === 'production' ? 0 : Number(arrays) });
+        alloy: schedule === 'production' ? 0 : value(alloy, route.alloy), energy_crystals: schedule === 'production' ? 0 : value(crystals, route.energy_crystals),
+        intelligent_arrays: schedule === 'production' ? 0 : value(arrays, route.intelligent_arrays) });
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
 

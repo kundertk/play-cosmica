@@ -4,6 +4,7 @@ import type { GalaxyMap } from '@/api/client';
 import { TradeArrow, TRADE_COLORS } from '@/features/planets/TradeArrow';
 import { tradeResources } from './MapTrafficAnimation';
 import type { MapMovement } from './GalaxyMapContent';
+import { formatResource } from './formatResource';
 
 type MapPoint = { id: string; map: readonly [number, number] };
 type Bounds = { x: number; y: number; width: number; height: number };
@@ -82,7 +83,7 @@ export function MapTrafficMarkers({ galaxy, points, selectedRouteId, selectedMov
   const markers: Marker[] = [
     ...galaxy.trade_routes.map((route): Marker => {
       const resources = tradeResources(route, galaxy);
-      const details = route.kind === 'GEN' ? 'All production' : resources.map((resource) => `${route[resource]} ${{ alloy: 'Alloy', energy_crystals: 'Energy Crystals', intelligent_arrays: 'Intelligent Arrays' }[resource]}`).join(', ');
+      const details = route.kind === 'GEN' ? 'All production' : resources.map((resource) => `${formatResource(route[resource])} ${{ alloy: 'Alloy', energy_crystals: 'Energy Crystals', intelligent_arrays: 'Intelligent Arrays' }[resource]}`).join(', ');
       return { key: `trade:${route.id}`, from: route.from_system, to: route.to_system, route,
         label: `Trade route from ${name(route.from_system)} to ${name(route.to_system)}`,
         details: `${details || 'No current resources'} · ${route.one_time ? 'One time' : 'Every turn'}`,

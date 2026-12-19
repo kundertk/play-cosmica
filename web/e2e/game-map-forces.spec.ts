@@ -34,3 +34,19 @@ test('show stationed forces and movement orders on the galaxy map', async ({ pag
   await page.keyboard.press('Escape');
   await expect(horizon.getByRole('button', { name: 'Expand planet view' })).toBeVisible();
 });
+
+test('show the observed fleet bombarding a neutral planet', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: {
+    empire_id: '1', round: 1, trade_routes: [], industry_options: [], unit_movements: [], systems: [
+      { id: '1', name: 'Neutral', x: 1, y: 1, owner_id: '0', cities: 5, connections: [], stationary_ships: 2, stationary_regiments: 0, orbit_ships: [{ hull: 'SCT', size: 'small' }, { hull: 'SCT', size: 'small' }], enemy_ships: [], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+    ],
+  } }));
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /Neutral 5 cities/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  const horizon = page.getByRole('region', { name: 'Neutral horizon' });
+  await expect(horizon.locator('canvas')).toHaveAttribute('data-orbit-models', '2');
+  await expect(horizon.locator('canvas')).toHaveAttribute('data-bombardment-sources', '2');
+  await expect(page.getByRole('complementary', { name: 'Planet management' })).toContainText('Bombardment shown for illustration.');
+});

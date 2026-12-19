@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { api } from '@/api/client';
 import type { AdminAccount, Game } from '@/api/client';
@@ -174,6 +175,7 @@ function GameRow({ game, reload }: { game: Game; reload: () => Promise<void> }) 
         )}
         <p className="text-muted-foreground">{game.players.map((p) => p.nickname).join(', ') || 'No players yet'}</p>
         <div className="flex flex-wrap gap-2">
+          {game.kind === 'galaxy' && (game.state === 'running' || game.state === 'finished') && <Link className="inline-flex items-center rounded-md border border-border px-3 py-1 text-sm underline" to={`/admin/games/${encodeURIComponent(game.id)}/observe`}>Observe empire</Link>}
           {game.state === 'open' && <Button size="sm" disabled={game.player_count < (game.kind === 'arena' ? 2 : 1)} onClick={() => void act(() => api.admin.start(game.id))}>Start</Button>}
           {game.state === 'open' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.newCode(game.id))}>New code</Button>}
           {game.state === 'running' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.forceRound(game.id), 'End the round now?')}>End round now</Button>}

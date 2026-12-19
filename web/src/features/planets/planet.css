@@ -46,7 +46,21 @@
 .map-traffic-unit[data-traffic-unit=regiment] { color: #d4a7ff; }
 .map-traffic-trade[data-selected], .map-traffic-unit[data-selected] { animation-duration: 8s; }
 .map-traffic-trade[data-selected] { width: .55rem; height: .55rem; }
+.map-traffic-trade[data-warp], .map-traffic-unit[data-warp] { animation-name: map-traffic-warp; }
+.map-traffic-trade[data-warp]::after, .map-traffic-unit[data-warp]::after { content: ''; position: absolute; inset: -6px; border: 1px solid currentColor; border-radius: 50%; opacity: 0; animation: map-traffic-warp-flash 20s linear infinite; animation-delay: inherit; }
+.map-traffic-trade[data-warp][data-selected]::after, .map-traffic-unit[data-warp][data-selected]::after { animation-duration: 8s; }
 @keyframes map-traffic-travel { 0%, 100% { opacity: 0; } 12%, 84% { opacity: .55; } 50% { opacity: .8; } 100% { left: var(--traffic-to-x); top: var(--traffic-to-y); } }
+@keyframes map-traffic-warp {
+  0% { opacity: 0; left: var(--traffic-from-x); top: var(--traffic-from-y); animation-timing-function: ease-in; }
+  6% { opacity: .85; }
+  22% { opacity: 1; left: calc(var(--traffic-from-x) * .85 + var(--traffic-to-x) * .15); top: calc(var(--traffic-from-y) * .85 + var(--traffic-to-y) * .15); filter: brightness(2) drop-shadow(0 0 6px currentColor); }
+  25% { opacity: 0; left: calc(var(--traffic-from-x) * .82 + var(--traffic-to-x) * .18); top: calc(var(--traffic-from-y) * .82 + var(--traffic-to-y) * .18); }
+  27% { opacity: 0; left: calc(var(--traffic-from-x) * .18 + var(--traffic-to-x) * .82); top: calc(var(--traffic-from-y) * .18 + var(--traffic-to-y) * .82); }
+  30% { opacity: 1; left: calc(var(--traffic-from-x) * .15 + var(--traffic-to-x) * .85); top: calc(var(--traffic-from-y) * .15 + var(--traffic-to-y) * .85); filter: brightness(2) drop-shadow(0 0 6px currentColor); animation-timing-function: ease-out; }
+  70% { opacity: .85; }
+  85%, 100% { opacity: 0; left: var(--traffic-to-x); top: var(--traffic-to-y); }
+}
+@keyframes map-traffic-warp-flash { 0%, 17%, 25%, 27%, 34%, 100% { opacity: 0; transform: scale(.4); } 22%, 30% { opacity: .9; transform: scale(1.8); } }
 @keyframes map-traffic-line { to { stroke-dashoffset: -19; } }
 .planet-map-node {
   position: absolute;

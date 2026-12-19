@@ -600,6 +600,26 @@ def create_app(settings=None, factory=None):
     def admin_games(account=Depends(admin_account)):
         return games.list_games(account, all_games=True)
 
+    @ad.get('/games/{game_id}/observer/empires', response_model=list[S.ObserverEmpireOut], summary='Empires available for read-only observation')
+    def observer_empires(game_id: str):
+        return games.observer_empires(game_id)
+
+    @ad.get('/games/{game_id}/observer/empires/{empire_id}', response_model=S.ObserverSnapshotOut, summary='Read an empire-scoped observer snapshot')
+    def observer_snapshot(game_id: str, empire_id: str):
+        return games.observer_snapshot(game_id, empire_id)
+
+    @ad.get('/games/{game_id}/observer/empires/{empire_id}/battles/{battle_id}', response_model=S.GalaxyBattleOut)
+    def observer_battle(game_id: str, empire_id: str, battle_id: str):
+        return games.observer_battle(game_id, empire_id, battle_id)
+
+    @ad.get('/games/{game_id}/observer/empires/{empire_id}/battles/{battle_id}/recording', response_class=FileResponse)
+    def observer_battle_recording(game_id: str, empire_id: str, battle_id: str):
+        return FileResponse(games.observer_battle(game_id, empire_id, battle_id, 'recording'), media_type='application/octet-stream')
+
+    @ad.get('/games/{game_id}/observer/empires/{empire_id}/battles/{battle_id}/rules', response_class=FileResponse)
+    def observer_battle_rules(game_id: str, empire_id: str, battle_id: str):
+        return FileResponse(games.observer_battle(game_id, empire_id, battle_id, 'rules'), media_type='application/json')
+
     @ad.post('/games', response_model=S.GameOut, status_code=201)
     def create_game(body: S.GameCreateIn, account=Depends(admin_account)):
         return games.create_game(account, body.name, body.kind, body.map, body.max_players, body.round_length_minutes,

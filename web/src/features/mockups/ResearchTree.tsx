@@ -26,11 +26,12 @@ const height = (Math.max(...technologies.map((tech) => tech.y)) + 1) * ROW;
 const xPosition = (tech: Technology) => PADDING + (tech.x - 1) * COLUMN;
 const yPosition = (tech: Technology) => PADDING + (tech.y - 1) * ROW;
 
-export function ResearchTree({ addOrder, orders = [], research, onAllocate }: {
+export function ResearchTree({ addOrder, orders = [], research, onAllocate, readOnly = false }: {
   addOrder?: (description: string, research: { technologyId: string; points: number }) => void;
   orders?: { research?: { technologyId: string; points: number } }[];
   research?: Research;
   onAllocate?: (technologyId: string, points: number) => Promise<void>;
+  readOnly?: boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; left: number; top: number } | null>(null);
@@ -116,7 +117,7 @@ export function ResearchTree({ addOrder, orders = [], research, onAllocate }: {
       <aside className="research-details" aria-label="Technology details">
         <h2>{selected.name}</h2><p>{selected.description}</p><p>{completedIds.has(selected.id) ? 'Completed' : available(selected) ? 'Available for research' : 'Locked'}</p><p>Accumulated: {progressFor(selected.id)} / {selected.cost} points</p><p>Current order: {allocated(selected.id)} points</p>{allocated(selected.id) > 0 && <p>Success chance: {Math.floor((progressFor(selected.id) + allocated(selected.id)) / selected.cost * 100)}%</p>}
         {selected.id !== '0' && <div><h3>Prerequisites</h3><p>{selected.requiredPrerequisites} required</p><ul>{selected.prerequisites.map((id) => <li key={id}>{byId.get(id)?.name ?? id}{completedIds.has(id) ? ' · completed' : ''}</li>)}</ul></div>}
-        {!completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={amount} onChange={(event) => { const value = event.target.value; setAmount(value === '' ? '' : String(Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))))); }} /></Field><p>Maximum allocation: {maximum} points{research ? ` (${research.available_points} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={busy || Number(amount) >= maximum} onClick={() => setAmount(String(Math.min(maximum, (Number(amount) || 0) + step)))}>+{step}</Button>)}</div><Button type="button" variant="ghost" disabled={busy} onClick={() => setAmount('0')}>Clear</Button><Button type="submit" size="lg" disabled={busy}>Set allocation</Button></form>}
+        {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={amount} onChange={(event) => { const value = event.target.value; setAmount(value === '' ? '' : String(Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))))); }} /></Field><p>Maximum allocation: {maximum} points{research ? ` (${research.available_points} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={busy || Number(amount) >= maximum} onClick={() => setAmount(String(Math.min(maximum, (Number(amount) || 0) + step)))}>+{step}</Button>)}</div><Button type="button" variant="ghost" disabled={busy} onClick={() => setAmount('0')}>Clear</Button><Button type="submit" size="lg" disabled={busy}>Set allocation</Button></form>}
         <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}
       </aside>
     </div>

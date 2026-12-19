@@ -24,13 +24,18 @@ export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedM
       '--traffic-to-x': `${to.map[0]}%`, '--traffic-to-y': `${to.map[1]}%`,
       '--traffic-angle': `calc(atan2(${to.map[1] - from.map[1]}cqh, ${to.map[0] - from.map[0]}cqw) + 90deg)` } as CSSProperties;
   }
+  // Directly connected systems use ordinary travel. Non-adjacent queued
+  // routes use the game's warp-gate connections.
+  function usesWarp(fromId: string, toId: string) {
+    return !galaxy.systems.find((system) => system.id === fromId)?.connections.includes(toId);
+  }
   return <div className="planet-map-traffic-animation" aria-hidden="true">
     {galaxy.trade_routes.flatMap((route) => {
       const coords = path(route.from_system, route.to_system);
       if (!coords) return [];
       return tradeResources(route, galaxy).map((resource, index) => <span key={`${route.id}-${resource}`}
         className="map-traffic-trade" data-traffic-resource={resource} data-from={route.from_system} data-to={route.to_system}
-        data-selected={route.id === selectedRouteId || undefined}
+        data-selected={route.id === selectedRouteId || undefined} data-warp={usesWarp(route.from_system, route.to_system) || undefined}
         style={{ ...coords, color: TRADE_COLORS[resource], animationDelay: `${-index * 5}s` }} />);
     })}
     {(galaxy.unit_movements ?? []).map((movement) => {
@@ -38,7 +43,7 @@ export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedM
       if (!coords) return null;
       const selected = selectedMovement?.from_system === movement.from_system && selectedMovement.to_system === movement.to_system && selectedMovement.kind === movement.kind;
       return <span key={`${movement.from_system}-${movement.to_system}-${movement.kind}`} className="map-traffic-unit"
-        data-traffic-unit={movement.kind} data-from={movement.from_system} data-to={movement.to_system} data-selected={selected || undefined} style={coords}>
+        data-traffic-unit={movement.kind} data-from={movement.from_system} data-to={movement.to_system} data-selected={selected || undefined} data-warp={usesWarp(movement.from_system, movement.to_system) || undefined} style={coords}>
         {movement.kind === 'ship' ? <Navigation2 size={14} /> : <Users size={14} />}
       </span>;
     })}

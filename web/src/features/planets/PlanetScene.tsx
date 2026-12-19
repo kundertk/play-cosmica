@@ -141,17 +141,19 @@ interface Props {
   onSelect: (industry: Industry) => void;
   orbitShips?: readonly { hull: string; size: 'tiny' | 'small' | 'large'; empire_id?: string }[];
   empireId?: string;
+  targetEmpireId?: string;
   bombardment?: boolean;
 }
 
-export function PlanetScene({ planet, built, queued, selected, onSelect, orbitShips = [], empireId = '0', bombardment = false }: Props) {
+export function PlanetScene({ planet, built, queued, selected, onSelect, orbitShips = [], empireId = '0', targetEmpireId = empireId, bombardment = false }: Props) {
   const surface = useRef<HTMLCanvasElement>(null);
   const [markers, setMarkers] = useState<Markers>({});
-  const sceneKey = JSON.stringify([planet, built, queued, orbitShips, empireId, bombardment]);
+  const sceneKey = JSON.stringify([planet, built, queued, orbitShips, empireId, targetEmpireId, bombardment]);
   useEffect(() => {
     const canvas = surface.current;
     if (!canvas) return;
     canvas.dataset.orbitModels = '0';
+    canvas.dataset.bombardmentSources = '0';
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 220);
     camera.position.set(0, 5, 18);
@@ -251,9 +253,10 @@ export function PlanetScene({ planet, built, queued, selected, onSelect, orbitSh
             visual.group.scale.setScalar(2.2);
             scene.add(visual.group);
             orbiters.push(visual);
-            if (ship.empire_id && ship.empire_id !== empireId) enemyOrbiters.push(visual);
+            if ((ship.empire_id ?? empireId) !== targetEmpireId) enemyOrbiters.push(visual);
           }
           canvas.dataset.orbitModels = String(orbiters.length);
+          canvas.dataset.bombardmentSources = String(bombardment ? enemyOrbiters.length : 0);
           if (reducedMotion) animate(0);
         }).catch(() => { /* The landscape still works if ship assets are unavailable. */ });
       }

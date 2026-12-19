@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('edit a trade route from the map with clear selection feedback', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
-  const route = { id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 5, intelligent_arrays: 0, can_cancel: true };
+  const route = { id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 5, intelligent_arrays: 290.00000000000006, can_cancel: true };
   const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [route], unit_movements: [], systems: [
     { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2', '3'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
@@ -27,10 +27,12 @@ test('edit a trade route from the map with clear selection feedback', async ({ p
   await expect(map.getByRole('button', { name: /^Port/ })).toHaveAttribute('data-order-endpoint', 'destination');
   await expect(map.getByTestId('selected-order-link')).toBeAttached();
   const detail = page.getByRole('complementary', { name: 'Trade route details' });
+  await expect(detail).toContainText('290 Arrays');
   await detail.getByRole('button', { name: 'Edit route' }).click();
   const editor = detail.getByRole('form', { name: 'Edit trade route' });
   await expect(editor.getByLabel('Alloy', { exact: true })).toHaveValue('10');
   await expect(editor.getByLabel('Energy Crystals', { exact: true })).toHaveValue('5');
+  await expect(editor.getByLabel('Intelligent Arrays')).toHaveValue('290');
   await editor.getByLabel('Alloy', { exact: true }).fill('15');
   await editor.getByRole('button', { name: 'Choose destination on map' }).click();
   await expect(page.getByRole('status')).toContainText('Trade from Haven');
@@ -42,7 +44,7 @@ test('edit a trade route from the map with clear selection feedback', async ({ p
   await map.getByRole('button', { name: 'Select Outpost as trade destination' }).click();
   await expect(page.getByRole('status')).toContainText('Updated: trade from Haven to Outpost.');
   await expect(map.getByRole('button', { name: 'Trade route from Haven to Outpost' })).toBeVisible();
-  expect(requests[1]).toMatchObject({ replace_id: '1-2-REG', to_system: '3', alloy: 15, energy_crystals: 5 });
+  expect(requests[1]).toMatchObject({ replace_id: '1-2-REG', to_system: '3', alloy: 15, energy_crystals: 5, intelligent_arrays: 290.00000000000006 });
   await map.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
   const mini = page.getByRole('region', { name: 'Galaxy map in planet view' });

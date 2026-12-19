@@ -56,6 +56,10 @@ def test_live_battle_history_survives_reload_and_requires_participation(server):
     assert battles.status_code == 200, battles.text
     battle = battles.json()[0]
     battle_url = base + '/' + battle['id']
+    observer = API + '/admin/games/' + game['id'] + '/observer/empires/'
+    assert admin.get(observer + '2/battles/' + battle['id']).status_code == 200
+    assert admin.get(observer + '2/battles/' + battle['id'] + '/recording').status_code == 200
+    assert first.get(observer + '2/battles/' + battle['id']).status_code == 403
     assert second.get(battle_url + '/recording').status_code == 200
     assert admin.get(battle_url + '/recording').status_code == 404
     assert server.games.end_round(game['id'])
@@ -69,3 +73,4 @@ def test_live_battle_history_survives_reload_and_requires_participation(server):
     metadata_path.write_text(json.dumps(metadata))
     assert all(row['id'] != battle['id'] for row in second.get(base).json())
     assert second.get(battle_url + '/recording').status_code == 404
+    assert admin.get(observer + '2/battles/' + battle['id'] + '/recording').status_code == 404

@@ -8,6 +8,7 @@
 import ast
 import random
 import string
+from datetime import datetime, timezone
 from anw.func import root, funcs, globals, storedata
 from pathfinding.core.diagonal_movement import DiagonalMovement
 from pathfinding.core.grid import Grid
@@ -171,6 +172,11 @@ class AIPlayer(root.Root):
     
     def setLog(self, message):
         """Set a log message for this AI player"""
+        activity = self.__dict__.setdefault('observerActivity', [])
+        activity.append({'round': self.myGalaxy.currentRound, 'time': datetime.now(timezone.utc).isoformat(),
+                         'kind': 'error' if 'ERROR' in message.upper() else 'stage' if message.startswith('========') else 'decision',
+                         'message': str(message)[:1000]})
+        del activity[:-500]
         myInfo = 'ROUND(%d):%s:' % (self.myGalaxy.currentRound, self.name)
         file_object = open('ai_%s.log' % self.myEmpire.name[:3], 'a')
         file_object.write(myInfo+message+'\n')
@@ -203,6 +209,7 @@ class AIPlayer(root.Root):
             self.buildShips()
             self.setLog('========buildMarines')
             self.buildMarines()
+            self.setLog('========completed')
         except Exception as error:
             self.setLog('========ERROR with doMyTurn==========!!! %s: %s' % (type(error).__name__, error))
         

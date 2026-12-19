@@ -181,7 +181,7 @@ class GameService:
                     key = (unit.fromSystem, unit.toSystem, kind)
                     movements[key] = movements.get(key, 0) + 1
         for order in empire.industryOrders.values():
-            if order.round == galaxy.currentRound and order.type == 'Add Industry' and hasattr(order, 'reserved_cost'):
+            if order.round == galaxy.currentRound and order.type == 'Add Industry':
                 amount, industry_id = order.value.split('-')
                 pending.setdefault(order.system, {})[industry_id] = int(amount)
             elif order.round == galaxy.currentRound and hasattr(order, 'web_industry_change'):
@@ -225,6 +225,70 @@ class GameService:
                 'industry_options': options, 'trade_routes': routes,
                 'unit_movements': [{'from_system': start, 'to_system': end, 'kind': kind, 'count': count}
                                    for (start, end, kind), count in sorted(movements.items())]}
+
+    @staticmethod
+    def _observer_empire(empire):
+        return {'id': empire.id, 'name': empire.name, 'ai': bool(empire.ai), 'alive': bool(empire.alive)}
+
+    def observer_empires(self, game_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.kind != 'galaxy' or game.state not in ('running', 'finished'):
+                raise conflict('not_running', 'The galaxy game is not available.')
+            galaxy = self._galaxy(game)
+            return [self._observer_empire(empire) for empire in galaxy.empires.values() if empire.id != '0']
+
+    @staticmethod
+    def _observer_intelligence(galaxy, empire_id):
+        empire = galaxy.empires[empire_id]
+        ai = getattr(empire, 'myAIPlayer', None)
+        memory = {system_id: dict(fields) for system_id, fields in getattr(ai, 'lastKnownIntel', {}).items()} if ai else {}
+        for system in galaxy.systems.values():
+            radar = system.intelReport.get(empire_id, {})
+            round_number = radar.get('round', 0)
+            if not round_number:
+                continue
+            fields = memory.setdefault(system.id, {})
+            for category in ('shipReport', 'marineReport', 'industryReport'):
+                old = fields.get(category)
+                if old is None or round_number > old.get('round', 0) or (round_number == old.get('round', 0) and old.get('source') == 'radar'):
+                    fields[category] = {'round': round_number, 'source': 'radar', 'data': dict(radar.get(category, {}))}
+        return [{'system_id': system_id, 'category': category, 'round': int(observation.get('round', 0)),
+                 'source': str(observation.get('source', 'unknown')),
+                 'details': {key: value for key, value in observation.items() if key not in ('round', 'source')}}
+                for system_id, fields in memory.items() for category, observation in fields.items()
+                if system_id in galaxy.systems and isinstance(observation, dict)]
+
+    def observer_snapshot(self, game_id, empire_id):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.kind != 'galaxy' or game.state not in ('running', 'finished'):
+                raise conflict('not_running', 'The galaxy game is not available.')
+            galaxy = self._galaxy(game)
+            empire = galaxy.empires.get(empire_id)
+            if empire is None or empire_id == '0':
+                raise not_found('Empire is unavailable.')
+            # The normal designer reader uses a copy because deriving stats can mutate objects.
+            design_galaxy = pickle.loads(pickle.dumps(galaxy))
+            ai = getattr(empire, 'myAIPlayer', None) if empire.ai else None
+            return {'empire': self._observer_empire(empire), 'map': self._map_view(galaxy, empire_id),
+                    'research': self._research_view(galaxy, empire_id), 'units': self._units_view(galaxy, empire_id),
+                    'production': self._production_view(galaxy, empire_id),
+                    'designs': self._designer_action(design_galaxy, empire_id, 'read')['designs'],
+                    'diplomacy': self._diplomacy_view(galaxy, empire_id), 'market': self._market_view(galaxy, empire_id),
+                    'reports': self._mail_view(galaxy, empire_id), 'battles': self._battle_history(galaxy, empire_id, self._game_dir(game_id)),
+                    'activity': list(getattr(ai, 'observerActivity', [])) if ai else [],
+                    'intelligence': self._observer_intelligence(galaxy, empire_id)}
+
+    def observer_battle(self, game_id, empire_id, battle_id, file=None):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            if game.kind != 'galaxy' or game.state not in ('running', 'finished'):
+                raise conflict('not_running', 'The galaxy game is not available.')
+            galaxy = self._galaxy(game)
+            if empire_id == '0' or empire_id not in galaxy.empires:
+                raise not_found('Empire is unavailable.')
+            return self._battle_access(galaxy, empire_id, self._game_dir(game_id), battle_id, file)
 
     @staticmethod
     def _production_view(galaxy, empire_id):
