@@ -6,10 +6,11 @@ export type PilotSetup = Omit<RangePilot, 'profile' | 'rangeLow' | 'rangeHigh'> 
   rangeLow: string;
   rangeHigh: string;
   turnSpeed: string;
+  opportunisticTargeting: boolean;
 };
 
 export const DEFAULT_PILOT: PilotSetup = {
-  profile: 'classic', rangeLow: '75', rangeHigh: '85', turnSpeed: '45', evasion: 'off', radarWarning: false,
+  profile: 'classic', rangeLow: '75', rangeHigh: '85', turnSpeed: '45', evasion: 'off', radarWarning: false, opportunisticTargeting: false,
 };
 
 export const PILOT_LABELS: Record<PilotSetup['profile'], string> = {
@@ -49,6 +50,11 @@ export function PilotSettings({ player, setup, disabled, onChange }: {
           {Object.entries(PILOT_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </NativeSelect>
       </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={setup.opportunisticTargeting} onChange={(event) => onChange({ ...setup, opportunisticTargeting: event.target.checked })} />
+        Prefer targets in firing arc
+      </label>
+      <p className="text-xs text-muted-foreground">Prefer enemies a working weapon can already reach, in any direction.</p>
       {setup.profile === 'classic-turn-brake' && (
         <Field label="Turning speed (%)" htmlFor={`${prefix}-turn-speed`} hint="Share of normal speed during a turn. Small aim corrections keep full speed.">
           <Input id={`${prefix}-turn-speed`} type="number" min={0} max={100} step={1} required value={setup.turnSpeed}

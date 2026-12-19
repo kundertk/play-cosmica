@@ -5,7 +5,7 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   const shipsPerPlayer = info.project.name === 'desktop' ? 4 : 3;
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   await page.goto('/demos');
-  await page.getByRole('link', { name: 'Simulator', exact: true }).click();
+  await page.getByRole('link', { name: 'Battle simulator', exact: true }).click();
   const ships = page.getByLabel('Random ships per player');
   await expect(ships).toHaveAttribute('max', '64');
   await page.getByLabel('Players', { exact: true }).fill('8');
@@ -25,6 +25,7 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   await page.getByLabel('Fit radar scanners').check();
   await page.getByLabel('Player 1 pilot').selectOption('hold-range');
   const pilot = page.getByRole('group', { name: 'Player 1', exact: true });
+  await pilot.getByLabel('Prefer targets in firing arc').check();
   await pilot.getByLabel('Range from (%)').fill('72');
   await pilot.getByLabel('Range to (%)').fill('88');
   await pilot.getByLabel('Evasion', { exact: true }).selectOption('threatened');
@@ -41,6 +42,7 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   await expect(legend.getByText('Pilot variation · 45%', { exact: true })).toBeVisible();
   await expect(legend.getByText('Command network · 26 range', { exact: true })).toBeVisible();
   await expect(legend.getByText('Player 1 · Hold range', { exact: true })).toBeVisible();
+  await expect(legend.getByText(/Prefer targets in firing arc/)).toBeVisible();
   await expect(legend.getByText('Player 2 · Classic · slow on turns', { exact: true })).toBeVisible();
   const timeline = page.getByRole('slider', { name: 'Position in the battle' });
   await timeline.press('End');
@@ -56,5 +58,6 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   await expect(variation).toHaveValue('45');
   await expect(radius).toHaveValue('26');
   await expect(pilot.getByLabel('Range from (%)')).toHaveValue('72');
+  await expect(pilot.getByLabel('Prefer targets in firing arc')).toBeChecked();
   await expect(turning).toHaveValue('35');
 });

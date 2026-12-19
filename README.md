@@ -65,7 +65,7 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 | Rebuild the ship sprites | `scripts/node run npm run sprites -w web` (after changing the ship art in `Packages/anw/gui/media/`) |
 | Rebuild the engine bundle | `scripts/node run npm run build -w engine-cli` |
 
-Admins can choose **Observe empire** for a running galaxy on the Admin page. The full-screen observer shows the selected empire's view, pending orders, reports, and available intelligence without allowing changes. AI activity starts recording when this feature is enabled; earlier decisions are unavailable.
+Admins can choose **Observe empire** for a running galaxy on the Admin page. The full-screen observer shows the selected empire's view, pending orders, reports, and available intelligence without allowing changes. The Activity tab groups AI decisions by round and lets you copy them. AI activity starts recording when this feature is enabled; earlier decisions are unavailable.
 
 ## Running the web server
 

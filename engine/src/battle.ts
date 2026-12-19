@@ -64,6 +64,7 @@ export class Battle {
   private readonly interval: number;
   private readonly maxTicks: number;
   private readonly pilots: readonly (Pilot | undefined)[];
+  private readonly opportunisticTargeting: readonly boolean[];
   private readonly commandRadii: readonly (number | undefined)[];
   private readonly commandEnabled: boolean;
   private commands: (CommandLink | undefined)[] = [];
@@ -78,6 +79,7 @@ export class Battle {
     this.commandRadii = this.empireIds.map((id) => request.battle.empires[id]!.commandRadius);
     this.commandEnabled = this.commandRadii.some((radius) => radius !== undefined);
     this.pilots = this.empireIds.map((id) => request.battle.empires[id]!.pilot);
+    this.opportunisticTargeting = this.empireIds.map((id) => request.battle.empires[id]!.opportunisticTargeting === true);
     this.radarEnabled = this.pilots.some((pilot) => pilot && pilot.profile !== 'classic-turn-brake' && pilot.radarWarning && pilot.evasion !== 'off');
     if (this.empireIds.length > MAX_EMPIRES) throw new RangeError(`at most ${MAX_EMPIRES} empires can fight in one battle`);
     this.grid = new SpatialGrid(rules.constants.alternateTargetRadius + MAX_HULL_RADIUS);
@@ -597,8 +599,22 @@ export class Battle {
       if (k !== -1) ship.currentTarget = ids[k]!;
       return;
     }
-    // a warship goes for the nearest target of a type it prefers, else the nearest
-    const k = nearestTarget(ship.x, ship.y, ship.hullAbr, views, this.rules.constants.targetPreference);
+    // Prefer a target a working gun can already bear on. Keep the current
+    // target if it still qualifies to avoid jitter between equally good shots.
+    let k = -1;
+    if (this.opportunisticTargeting[ship.empire] && !ship.isDrone) {
+      const shootable = views.map((view) => view.alive && !(view.underAssault && !view.isAssault) && ship.active.some((index) => {
+        const weapon = ship.weapons[index]!;
+        return weapon.operational && (!weapon.needsAmmo || weapon.ammoLoaded || weapon.availAmmo > 0)
+          && inRangeArc(ship, weapon, view) !== 0;
+      }));
+      const current = ship.currentTarget === null ? -1 : ids.indexOf(ship.currentTarget);
+      if (current !== -1 && shootable[current]) k = current;
+      else k = nearestTarget(ship.x, ship.y, ship.hullAbr,
+        views.map((view, index) => ({ ...view, alive: view.alive && shootable[index]! })), this.rules.constants.targetPreference);
+    }
+    // Otherwise keep the existing preferred-hull / nearest-target behavior.
+    if (k === -1) k = nearestTarget(ship.x, ship.y, ship.hullAbr, views, this.rules.constants.targetPreference);
     if (k === -1) {
       if (!this.shipsUnderAssault()) this.empireDone(ship.empire);
       // nothing left to shoot at, and it was supposed to have enemies: the battle is over

@@ -78,10 +78,10 @@
 .planet-map-resources { position: absolute; z-index: 6; top: calc(100% + .35rem); left: 50%; transform: translateX(-50%); display: grid; gap: .25rem; min-width: 13rem; padding: .55rem .65rem; border: 1px solid #587493; border-radius: .45rem; background: #101d30f5; box-shadow: 0 .35rem 1rem #0009; color: #dceaff; font-size: .7rem; line-height: 1.25; text-align: left; font-variant-numeric: tabular-nums; pointer-events: none; visibility: hidden; }
 .planet-map-resources > strong { color: #edf6ff; font-size: .65rem; }
 .planet-map-resources > span { display: flex; justify-content: space-between; gap: .8rem; white-space: nowrap; }
-.planet-map-node:focus-visible { z-index: 1; }
+.planet-map-node:focus-visible { z-index: 9; }
 .planet-map-node:focus-visible .planet-map-resources { visibility: visible; }
 @media (hover: hover) {
-  .planet-map-node:hover { z-index: 1; }
+  .planet-map-node:hover { z-index: 9; }
   .planet-map-node:hover .planet-map-resources { visibility: visible; }
 }
 .selected-map-resources { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; }

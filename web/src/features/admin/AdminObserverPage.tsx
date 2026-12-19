@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Schemas } from '@/api/client';
 import { useAccount } from '@/features/auth/AuthContext';
 import { GalaxyMapView } from '@/features/games/GalaxyPage';
 import { formatResource } from '@/features/games/formatResource';
+import { CopyableReport } from '@/features/games/CopyableReport';
 import { ResearchTree } from '@/features/mockups/ResearchTree';
 import { NativeSelect } from '@/components/ui/input';
 import { errorText } from '@/lib/useAsync';
@@ -70,11 +71,44 @@ export function AdminObserverPage() {
       {section === 'orders' && <ObservedOrders data={current} />}
       {section === 'units' && <ObservedUnits data={current} />}
       {section === 'designs' && <section aria-label="Observed designs" className="space-y-2"><h2 className="text-lg font-semibold">Ship and drone designs</h2>{current.designs.length === 0 && <p>No designs.</p>}{current.designs.map((design) => <details key={`${design.kind}-${design.id}`} className="rounded-lg border p-3"><summary>{design.name} · {design.hull_name} · {design.kind}{design.battle_value != null ? ` · BV ${design.battle_value}` : ''}</summary><div className="space-y-1 pt-2 text-sm">{Object.entries(design.quads).map(([quadrant, contents]) => <p key={quadrant}><strong>{quadrant}</strong> · {(contents.components ?? []).join(', ') || 'No components'} · {(contents.weapons ?? []).map((weapon) => `${weapon.type} (${weapon.facing}°)`).join(', ') || 'No weapons'}</p>)}</div></details>)}</section>}
-      {section === 'reports' && <section aria-label="Observed reports" className="space-y-3"><h2 className="text-lg font-semibold">Reports and battles</h2>{current.reports.length === 0 && current.battles.length === 0 && <p>No reports available.</p>}{current.battles.map((battle) => <p key={battle.id}><Link className="underline" to={`/admin/games/${encodeURIComponent(id)}/observe/${encodeURIComponent(selected)}/battles/${encodeURIComponent(battle.id)}`}>Battle · Round {battle.round} · {battle.system_name}</Link> · {battle.survivors} of {battle.ships} ships survived</p>)}{current.reports.map((report) => <details key={report.id} className="rounded-lg border p-3"><summary>Round {report.round} · {report.subject}</summary>{report.body.map((line, index) => <p className="whitespace-pre-wrap text-sm" key={index}>{line}</p>)}</details>)}</section>}
+      {section === 'reports' && <section aria-label="Observed reports" className="space-y-3"><h2 className="text-lg font-semibold">Reports and battles</h2>{current.reports.length === 0 && current.battles.length === 0 && <p>No reports available.</p>}{current.battles.map((battle) => <p key={battle.id}><Link className="underline" to={`/admin/games/${encodeURIComponent(id)}/observe/${encodeURIComponent(selected)}/battles/${encodeURIComponent(battle.id)}`}>Battle · Round {battle.round} · {battle.system_name}</Link> · {battle.survivors} of {battle.ships} ships survived</p>)}{current.reports.map((report) => <details key={report.id} className="rounded-lg border p-3"><summary>Round {report.round} · {report.subject}</summary><CopyableReport title={`${current.empire.name} · Round ${report.round} · ${report.subject}`} lines={report.body} /></details>)}</section>}
       {section === 'intelligence' && <section aria-label="Observed intelligence" className="space-y-2"><h2 className="text-lg font-semibold">Last-known intelligence</h2>{current.intelligence.length === 0 && <p>No intelligence recorded.</p>}{current.intelligence.map((item, index) => <details key={`${item.system_id}-${item.category}-${index}`} className="rounded-lg border p-3"><summary>{systemName(current, item.system_id)} · {item.category} · {item.source} · round {item.round} ({Math.max(0, current.map.round - item.round)} rounds ago)</summary><pre className="overflow-auto whitespace-pre-wrap text-sm">{JSON.stringify(item.details, null, 2)}</pre></details>)}</section>}
-      {section === 'activity' && <section aria-label="AI activity" className="space-y-2"><h2 className="text-lg font-semibold">AI activity</h2><p className="text-sm text-muted-foreground">Planning happens after round processing for the upcoming round. Activity is recorded from when this feature was enabled.</p>{!current.empire.ai ? <p>This empire is human-controlled.</p> : current.activity.length === 0 ? <p>No activity recorded yet; historical decisions are unavailable.</p> : <ol className="max-h-[65vh] space-y-1 overflow-auto">{[...current.activity].reverse().map((item, index) => <li key={`${item.time}-${index}`} className="rounded border p-2 text-sm"><strong>Round {item.round} · {item.kind}</strong> <time dateTime={item.time}>{new Date(item.time).toLocaleString()}</time><p className="whitespace-pre-wrap break-words">{item.message}</p></li>)}</ol>}</section>}
+      {section === 'activity' && <section aria-label="AI activity" className="space-y-2"><h2 className="text-lg font-semibold">AI activity</h2><p className="text-sm text-muted-foreground">Planning happens after round processing for the upcoming round. Activity is recorded from when this feature was enabled.</p>{!current.empire.ai ? <p>This empire is human-controlled.</p> : current.activity.length === 0 ? <p>No activity recorded yet; historical decisions are unavailable.</p> : <ActivityRounds key={selected} empire={current.empire.name} activity={current.activity} />}</section>}
     </>}
   </main>;
+}
+
+function ActivityRounds({ empire, activity }: { empire: string; activity: Snapshot['activity'] }) {
+  const rounds = new Map<number, Snapshot['activity']>();
+  for (const item of activity) {
+    const entries = rounds.get(item.round) ?? [];
+    entries.push(item);
+    rounds.set(item.round, entries);
+  }
+  return <div className="space-y-3">{[...rounds.entries()].sort(([a], [b]) => b - a).map(([round, entries]) =>
+    <ActivityRound key={round} empire={empire} round={round} entries={entries} possiblyTruncated={activity.length >= 500 && activity[0]?.round === round} />)}</div>;
+}
+
+function ActivityRound({ empire, round, entries, possiblyTruncated }: { empire: string; round: number; entries: Snapshot['activity']; possiblyTruncated: boolean }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [feedback, setFeedback] = useState('');
+  const text = [`AI activity · ${empire} · Round ${round}`, ...(possiblyTruncated ? ['Earlier entries for this round may have been removed from the activity history.'] : []), ...entries.map((item) => `[${item.time}] ${item.kind}: ${item.message}`)].join('\n');
+  async function copy() {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+      setFeedback('Copied');
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+      setFeedback('Text selected; copy it manually.');
+    }
+  }
+  return <section aria-label={`Round ${round} activity`} className="rounded-lg border p-3">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Round {round} <span className="text-sm font-normal text-muted-foreground">· {entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span></h3><div className="flex items-center gap-2"><span role="status" className="text-sm">{feedback}</span><button type="button" className="rounded-md border px-3 py-2 text-sm" onClick={() => void copy()}>Copy round {round}</button></div></div>
+    {possiblyTruncated && <p className="mt-1 text-sm text-muted-foreground">Earlier entries for this round may have been removed from the activity history.</p>}
+    <textarea ref={field} aria-label={`Round ${round} activity text`} readOnly value={text} rows={Math.min(8, Math.max(3, entries.length + 1))} className="mt-2 w-full resize-y rounded border bg-transparent p-2 font-mono text-xs" />
+  </section>;
 }
 
 function systemName(data: Snapshot, id: string) { return data.map.systems.find((system) => system.id === id)?.name ?? id; }

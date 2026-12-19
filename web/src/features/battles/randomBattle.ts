@@ -70,6 +70,7 @@ export function maxShipsPerPlayer(players: number) {
 
 interface SimulationOptions {
   pilots?: readonly (Pilot | undefined)[];
+  opportunisticTargeting?: readonly boolean[];
   pilotVariation?: number;
   commandRadius?: number;
   identicalFleets?: boolean;
@@ -127,6 +128,7 @@ export function randomBattle(rules: Rules, players: number, shipsPerPlayer: numb
     const { pilot, ...classic } = empire;
     battle.empires[empireId] = {
       ...(pilot ? empire : classic),
+      ...(options.opportunisticTargeting?.[player] ? { opportunisticTargeting: true } : {}),
       ...(options.pilotVariation ? { pilotVariation: options.pilotVariation } : {}),
       ...(options.commandRadius ? { commandRadius: options.commandRadius } : {}),
     };

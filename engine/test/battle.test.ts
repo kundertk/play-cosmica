@@ -27,6 +27,67 @@ describe('a battle is deterministic', () => {
   });
 });
 
+describe('opportunistic targeting', () => {
+  const mounts = [
+    { facing: 0, aligned: [0, 25], behind: [0, -10] },
+    { facing: 90, aligned: [25, 0], behind: [-10, 0] },
+    { facing: 180, aligned: [0, -25], behind: [0, 10] },
+    { facing: 270, aligned: [-25, 0], behind: [10, 0] },
+  ] as const;
+  function setup(mount: typeof mounts[number], enabled: boolean, alignedScale = 1) {
+    const request = makeRequest([
+      { id: '1', empire: '1', parts: { fore: { components: ['1', '2', '3'], weapons: ['1'] } }, facing: 0 },
+      { id: '2', empire: '2', parts: TARGET_DRONE, x: mount.behind[0], y: mount.behind[1] },
+      { id: '3', empire: '2', parts: TARGET_DRONE, x: mount.aligned[0] * alignedScale, y: mount.aligned[1] * alignedScale },
+    ]);
+    request.battle.empires['1']!.opportunisticTargeting = enabled;
+    request.battle.empires['1']!.shipDesigns['1']!.quads['fore']!.weapons[0]!.facing = mount.facing;
+    return new Battle(request, makeRules());
+  }
+  it.each(mounts)('chooses an in-arc target for a $facing° weapon', (mount) => {
+    const battle = setup(mount, true);
+    battle.step();
+    expect(battle.state.ships[0]!.currentTarget).toBe(2);
+  });
+  it('keeps classic nearest-target behavior when the option is off', () => {
+    const battle = setup(mounts[0]!, false);
+    battle.step();
+    expect(battle.state.ships[0]!.currentTarget).toBe(1);
+  });
+  it('avoids turning back toward the passed target when a forward shot is available', () => {
+    const baseline = setup(mounts[0]!, false);
+    const opportunistic = setup(mounts[0]!, true);
+    baseline.step();
+    opportunistic.step();
+    expect(Math.abs(opportunistic.state.ships[0]!.dRotation)).toBeLessThan(Math.abs(baseline.state.ships[0]!.dRotation));
+  });
+  it('falls back to the normal target when the aligned ship is out of range', () => {
+    const battle = setup(mounts[0]!, true, 3);
+    battle.step();
+    expect(battle.state.ships[0]!.currentTarget).toBe(1);
+  });
+  it('does not favor a target for a disabled weapon', () => {
+    const battle = setup(mounts[0]!, true);
+    battle.state.ships[0]!.weapons[0]!.operational = false;
+    battle.step();
+    expect(battle.state.ships[0]!.currentTarget).toBe(1);
+  });
+  it('keeps an existing shootable target to avoid unnecessary switching', () => {
+    const battle = setup(mounts[0]!, true);
+    battle.state.ships[0]!.currentTarget = 2;
+    battle.state.ships[1]!.y = 10;
+    battle.step();
+    expect(battle.state.ships[0]!.currentTarget).toBe(2);
+  });
+  it('continues deterministically when saved and restored', () => {
+    const battle = setup(mounts[1]!, true);
+    for (let i = 0; i < 30; i++) battle.step();
+    const restored = new Battle(battle.request, battle.rules, battle.saveState());
+    for (let i = 0; i < 100; i++) { battle.step(); restored.step(); }
+    expect(restored.hash()).toBe(battle.hash());
+  });
+});
+
 describe('a duel', () => {
   it('a gunship destroys an unarmed ship and is not hurt by it', () => {
     const r = run([

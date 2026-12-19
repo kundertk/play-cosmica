@@ -22,6 +22,7 @@ export interface LoadedBattle {
     color: string;
     profile: string;
     detail?: string;
+    opportunisticTargeting?: boolean;
   }[];
   source: BattleSource;
   rules: Rules;

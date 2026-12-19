@@ -203,6 +203,7 @@ class AIPlayer(root.Root):
             self.updateCityFocus()
             self.setLog('========moveFleets')
             self.moveFleets() # reserve gate capacity for ship movements first
+            self.raiseDevelopmentFunds()
             self.setLog('========depotOrders')
             self.depotOrders()
             self.setLog('========buildShips')
@@ -220,6 +221,9 @@ class AIPlayer(root.Root):
             for shipID, myShip in self.myGalaxy.ships.items():
                 if myShip.empireID == self.myEmpireID and myShip.toSystem not in myFleetLocations and myShip.fromSystem == myShip.toSystem:
                     myFleetLocations.append(myShip.toSystem)
+            total_ships = sum(ship.empireID == self.myEmpireID for ship in self.myGalaxy.ships.values())
+            in_transit = sum(ship.empireID == self.myEmpireID and ship.fromSystem != ship.toSystem for ship in self.myGalaxy.ships.values())
+            self.setLog('FLEET PLAN: %d ships, %d in transit, %d stationary fleet locations' % (total_ships, in_transit, len(myFleetLocations)))
             
             for mySystemID in myFleetLocations:
                 mySystem = self.myGalaxy.systems[mySystemID]
@@ -229,12 +233,29 @@ class AIPlayer(root.Root):
                     continue
                 targetSystems = self.findTargetSystems(mySystem)
                 if targetSystems != []:
-                    targetSystem = random.choice(targetSystems)
+                    targets_by_id = {system.id: system for system in targetSystems}
+                    commitments = self.__dict__.setdefault('fleetTargets', {})
+                    fleet = [ship for ship in self.myGalaxy.ships.values()
+                             if ship.empireID == self.myEmpireID and ship.fromSystem == ship.toSystem == mySystemID]
+                    previous = next((commitments.get(ship.id) for ship in fleet
+                                     if commitments.get(ship.id) in targets_by_id), None)
+                    targetSystem = targets_by_id[previous] if previous is not None else random.choice(targetSystems)
+                    self.setLog('FLEET PLAN %s: %d stationed ships; target %s (%s, %d candidate targets)' % (
+                        mySystem.name, len(fleet), targetSystem.name, 'continuing' if previous is not None else 'new', len(targetSystems)))
+                    if previous is None:
+                        self.setLog('TARGET fleet at %s toward %s, round:%d' % (mySystem.name, targetSystem.name, self.round))
+                    for ship in fleet:
+                        commitments[ship.id] = targetSystem.id
+                    live_ships = {ship.id for ship in self.myGalaxy.ships.values() if ship.empireID == self.myEmpireID}
+                    for ship_id in list(commitments):
+                        if ship_id not in live_ships:
+                            del commitments[ship_id]
                     if (targetSystem.id in mySystem.connectedSystems and
                             self.knownIntel(targetSystem, 'shipReport') is None):
                         self.invasionAnalysis(targetSystem)
                         continue
                     if sum(ship.empireID == self.myEmpireID for ship in self.myGalaxy.ships.values()) < 4:
+                        self.setLog('WAIT fleet at %s: fewer than 4 ships in empire; target %s' % (mySystem.name, targetSystem.name))
                         continue
                     if targetSystem.id not in mySystem.connectedSystems:
                         # not on the border so just pick a system to get closer
@@ -251,9 +272,15 @@ class AIPlayer(root.Root):
                                     result = self.myGalaxy.moveShips(ships[:capacity], self.myEmpireID, closestSystem.id)
                                     if result != 1:
                                         self.setLog('ERROR moving ships through warp gate: %s' % result)
+                                elif ships:
+                                    self.setLog('WAIT fleet at %s: gate to %s has no available capacity' % (mySystem.name, closestSystem.name))
+                        else:
+                            self.setLog('WAIT fleet at %s: no available route toward %s' % (mySystem.name, targetSystem.name))
                     else:
                         # on the border so be careful what we warp to the system
                         self.invasionAnalysis(targetSystem)
+                else:
+                    self.setLog('WAIT fleet at %s: no reachable target' % mySystem.name)
             self.moveRegimentsToFleet()
         except Exception as error:
             self.setLog('general error moving ships and regiments, round:%d: %s' % (self.round, error))
@@ -262,38 +289,188 @@ class AIPlayer(root.Root):
         """Bring stationary troops through owned systems to a fleet or its staging point."""
         from collections import deque
 
-        fleet_locations = {ship.fromSystem for ship in self.myGalaxy.ships.values()
-                           if ship.empireID == self.myEmpireID and ship.fromSystem == ship.toSystem}
+        fleet_locations = {ship.toSystem for ship in self.myGalaxy.ships.values()
+                           if ship.empireID == self.myEmpireID}
         staging = set()
+        front_targets = {}
+        fallback = set()
         for system_id in fleet_locations:
             system = self.myGalaxy.systems[system_id]
             if system.myEmpireID == self.myEmpireID:
-                staging.add(system_id)
+                fallback.add(system_id)
+                targets = [neighbor for neighbor in system.connectedSystems
+                           if self.myGalaxy.systems[neighbor].myEmpireID != self.myEmpireID
+                           and globals.diplomacy[self.myEmpire.diplomacy[self.myGalaxy.systems[neighbor].myEmpireID].diplomacyID]['move'] == 1]
+                if targets:
+                    staging.add(system_id)
+                    front_targets.setdefault(system_id, set()).update(targets)
             else:
-                staging.update(neighbor for neighbor in system.connectedSystems
-                               if self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID)
+                for neighbor in system.connectedSystems:
+                    if self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID:
+                        staging.add(neighbor)
+                        front_targets.setdefault(neighbor, set()).add(system_id)
+        # Defend owned systems when available intelligence shows a nearby
+        # non-neutral empire has both ships and ground forces. Do not inspect
+        # the rival's actual units or movement orders.
+        defensive = {}
+        for system in self.myGalaxy.systems.values():
+            if system.myEmpireID != self.myEmpireID:
+                continue
+            for neighbor in system.connectedSystems:
+                other = self.myGalaxy.systems[neighbor]
+                if other.myEmpireID in (self.myEmpireID, '0'):
+                    continue
+                relation = globals.diplomacy[self.myEmpire.diplomacy[other.myEmpireID].diplomacyID]
+                ships = self.knownIntel(other, 'shipReport')
+                marines = self.knownIntel(other, 'marineReport')
+                if not relation['invade'] or ships is None or marines is None:
+                    continue
+                enemy_fleet = self.calcFleetStrength(other, False)
+                # Fortress militia defend their own planet; they are not an
+                # invading army, so only count observed mobile regiments here.
+                enemy_army = 0
+                for line in marines['data'].values():
+                    count, separator, _ = line.partition(' - ')
+                    if separator and count.isdigit():
+                        enemy_army += int(count)
+                if enemy_fleet > self.calcFleetStrength(system, True) and enemy_army > 0:
+                    defensive[system.id] = max(defensive.get(system.id, 0), enemy_army)
+                    staging.add(system.id)
+        staging = staging or fallback
         if not staging:
+            self.setLog('TROOP PLAN: no fleet or defensive front available for staging')
             return
         groups = {}
+        assignments = self.__dict__.setdefault('troopStaging', {})
+        self.__dict__.pop('troopStagingBlocked', None)  # Older saves used a fixed delay.
+        live_regiments = {regiment.id for regiment in self.myGalaxy.regiments.values()
+                          if regiment.empireID == self.myEmpireID}
+        for regiment_id in list(assignments):
+            if regiment_id not in live_regiments:
+                del assignments[regiment_id]
+        # Each front needs at least eight, or 25% above its strongest known
+        # defense plus two. Multiple targets sharing a staging system can be
+        # attacked sequentially; avoid counting that army more than once.
+        from math import ceil
+        desired = {goal: max([8, ceil(defensive.get(goal, 0) * 1.25) + 2] + [ceil(self.calcMarineStrength(self.myGalaxy.systems[target], False) * 1.25) + 2
+                                    for target in front_targets.get(goal, ())]) for goal in staging}
+        allocated = {goal: 0 for goal in staging}
         for regiment in self.myGalaxy.regiments.values():
-            if regiment.empireID == self.myEmpireID and regiment.fromSystem == regiment.toSystem:
-                groups.setdefault(regiment.fromSystem, []).append(regiment.id)
-        for source_id, regiment_ids in groups.items():
-            if source_id in staging:
+            if regiment.empireID != self.myEmpireID:
                 continue
-            queue = deque([(source_id, None)])
+            goal = assignments.get(regiment.id)
+            if goal not in staging:
+                assignments.pop(regiment.id, None)
+                goal = None
+            if goal is None and regiment.toSystem in staging:
+                goal = assignments[regiment.id] = regiment.toSystem
+            # An invasion already on its way is no longer available to stage.
+            if goal and self.myGalaxy.systems[regiment.toSystem].myEmpireID == self.myEmpireID:
+                allocated[goal] += 1
+            if (regiment.fromSystem == regiment.toSystem
+                    and self.myGalaxy.systems[regiment.fromSystem].myEmpireID == self.myEmpireID):
+                groups.setdefault(regiment.fromSystem, []).append(regiment.id)
+        for source_id, source_regiments in groups.items():
+            # Find all reachable staging systems, preferring the shortest route
+            # and a stable system ID to break ties between equal fronts.
+            queue = deque([(source_id, None, 0)])
             visited = {source_id}
+            paths = {}
             while queue:
-                current, first_step = queue.popleft()
+                current, first_step, distance = queue.popleft()
                 if current in staging:
-                    result = self.myGalaxy.moveReg(regiment_ids, self.myEmpireID, first_step)
-                    if result != 1:
-                        self.setLog('ERROR moving troops toward fleet from %s: %s' % (source_id, result))
-                    break
-                for neighbor in self.myGalaxy.systems[current].connectedSystems:
+                    paths[current] = (first_step, distance)
+                for neighbor in sorted(self.myGalaxy.systems[current].getAllConnections()):
                     if neighbor not in visited and self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID:
                         visited.add(neighbor)
-                        queue.append((neighbor, first_step or neighbor))
+                        queue.append((neighbor, first_step or neighbor, distance + 1))
+            # A path through owned links or operational gates can still exist
+            # when all gate capacity is reserved this turn. Wait for capacity
+            # unless defense needs the regiment elsewhere.
+            potential = {source_id}
+            queue = deque([source_id])
+            while queue:
+                current = queue.popleft()
+                system = self.myGalaxy.systems[current]
+                neighbors = list(system.connectedSystems)
+                if system.availWGC > 0:
+                    neighbors.extend(other.id for other in self.myGalaxy.systems.values()
+                                     if other.myEmpireID == self.myEmpireID and other.availWGC > 0)
+                for neighbor in neighbors:
+                    if neighbor not in potential and self.myGalaxy.systems[neighbor].myEmpireID == self.myEmpireID:
+                        potential.add(neighbor)
+                        queue.append(neighbor)
+            for regiment_id in source_regiments:
+                goal = assignments.get(regiment_id)
+                defensive_shortfall = any(candidate in defensive and desired[candidate] > allocated[candidate]
+                                          and candidate != goal for candidate in paths)
+                if goal is not None and ((goal not in potential and paths) or (goal not in defensive and defensive_shortfall)):
+                    allocated[goal] -= 1
+                    del assignments[regiment_id]
+                # A completed staging assignment can release surplus forces
+                # when another reachable front has a substantial shortfall.
+                if (assignments.get(regiment_id) == source_id
+                        and allocated[source_id] > desired[source_id]
+                        and any(candidate != source_id and desired[candidate] - allocated[candidate] >= 4 for candidate in paths)):
+                    allocated[source_id] -= 1
+                    del assignments[regiment_id]
+            waiting = {}
+            for regiment_id in source_regiments:
+                goal = assignments.get(regiment_id)
+                if goal is not None and goal not in paths:
+                    reason = 'gate capacity unavailable' if goal in potential else 'no owned route'
+                    key = (goal, reason)
+                    waiting[key] = waiting.get(key, 0) + 1
+            for (goal, reason), count in waiting.items():
+                self.setLog('WAIT %d MARINES at %s toward %s: %s' % (count, self.myGalaxy.systems[source_id].name, self.myGalaxy.systems[goal].name, reason))
+            newly_assigned = {}
+            unassigned = [regiment_id for regiment_id in source_regiments if regiment_id not in assignments]
+            while unassigned and paths:
+                goal = min(paths, key=lambda candidate: (-(candidate in defensive and desired[candidate] > allocated[candidate]), -max(0, desired[candidate] - allocated[candidate]), paths[candidate][1], candidate))
+                shortfall = max(0, desired[goal] - allocated[goal])
+                count = min(len(unassigned), shortfall) if shortfall else len(unassigned)
+                for regiment_id in unassigned[:count]:
+                    assignments[regiment_id] = goal
+                del unassigned[:count]
+                allocated[goal] += count
+                newly_assigned[goal] = newly_assigned.get(goal, 0) + count
+            for goal, count in newly_assigned.items():
+                self.setLog('STAGE %d MARINES from %s toward %s, round:%d' % (count, self.myGalaxy.systems[source_id].name, self.myGalaxy.systems[goal].name, self.round))
+            batches = {}
+            for regiment_id in source_regiments:
+                goal = assignments.get(regiment_id)
+                if goal in paths and goal != source_id:
+                    batches.setdefault(goal, []).append(regiment_id)
+            for goal, regiment_ids in batches.items():
+                first_step = paths[goal][0]
+                destination = self.myGalaxy.systems[first_step]
+                departing = regiment_ids
+                if first_step not in self.myGalaxy.systems[source_id].connectedSystems:
+                    source = self.myGalaxy.systems[source_id]
+                    capacity = min(source.availWGC - source.usedWGC, destination.availWGC - destination.usedWGC)
+                    before = self.myGalaxy.getRegWarpMoveCost(self.myEmpireID, 0, source_id, first_step)
+                    # Capacity is measured in transports, each carrying several regiments.
+                    low, high = 0, len(regiment_ids)
+                    while low < high:
+                        count = (low + high + 1) // 2
+                        cost = self.myGalaxy.getRegWarpMoveCost(self.myEmpireID, count, source_id, first_step) - before
+                        if cost <= capacity:
+                            low = count
+                        else:
+                            high = count - 1
+                    departing = regiment_ids[:low]
+                if not departing:
+                    continue
+                result = self.myGalaxy.moveReg(departing, self.myEmpireID, first_step)
+                if result != 1:
+                    self.setLog('ERROR moving troops toward fleet from %s: %s' % (source_id, result))
+                else:
+                    self.setLog('MOVED %d MARINES toward %s from %s, round:%d' % (len(departing), self.myGalaxy.systems[goal].name, self.myGalaxy.systems[source_id].name, self.round))
+        ordered_fronts = sorted(staging, key=lambda goal: (-(goal in defensive), -(desired[goal] - allocated[goal]), goal))
+        summary = ['%s %d/%d%s' % (self.myGalaxy.systems[goal].name, allocated[goal], desired[goal], ' defense' if goal in defensive else '') for goal in ordered_fronts[:8]]
+        if len(ordered_fronts) > 8:
+            summary.append('%d more fronts' % (len(ordered_fronts) - 8))
+        self.setLog('TROOP PLAN: assigned/target by front: ' + '; '.join(summary))
     
     def invasionAnalysis(self, targetSystem):
         """Clear defending ships before sending exposed troop transports."""
@@ -316,6 +493,7 @@ class AIPlayer(root.Root):
         if report is None and not any(
                 ship.empireID == self.myEmpireID and ship.fromSystem == targetSystem.id
                 for ship in self.myGalaxy.ships.values()):
+            self.setLog('SCOUT PLAN %s: no ship intelligence; requesting lowest-value available ship' % targetSystem.name)
             self.sendScout(targetSystem)
             return
         # Ships in transit have not yet cleared orbit. Do not expose troop
@@ -323,18 +501,37 @@ class AIPlayer(root.Root):
         orbit_secured = any(ship.empireID == self.myEmpireID
                             and ship.fromSystem == ship.toSystem == targetSystem.id
                             for ship in self.myGalaxy.ships.values())
+        marine_report = self.knownIntel(targetSystem, 'marineReport')
+        industry_report = self.knownIntel(targetSystem, 'industryReport')
+        ground_report = self.__dict__.get('lastKnownIntel', {}).get(targetSystem.id, {}).get('groundBattleReport')
+        self.setLog('INVASION PLAN %s: enemy fleet estimate %s (%s); our adjacent fleet %s; orbit %s; defenders %s (%s); adjacent regiments %s' % (
+            targetSystem.name, targetSystemFleetStrength,
+            ('%s round %s' % (report['source'], report['round'])) if report else 'observed orbit',
+            myConnectedFleetStrength, 'held' if orbit_secured else 'not held', targetSystemArmyStrength,
+            'known intelligence' if marine_report or industry_report or ground_report else 'unknown; estimated zero', myConnectedArmyStrength))
         if targetSystemFleetStrength > 0 or not orbit_secured:
-            if myConnectedFleetStrength > targetSystemFleetStrength and self.aggressiveness >= random.random():
-                self.warpEverythingToSystem(targetSystem, sendRegiments=False)
+            if myConnectedFleetStrength > targetSystemFleetStrength:
+                if self.aggressiveness >= random.random():
+                    self.warpEverythingToSystem(targetSystem, sendRegiments=False)
+                else:
+                    self.setLog('WAIT %s: fleet attack deferred by aggressiveness decision' % targetSystem.name)
+            else:
+                self.setLog('WAIT %s: adjacent fleet estimate does not exceed defenders' % targetSystem.name)
             return
-        if myConnectedArmyStrength > targetSystemArmyStrength and self.aggressiveness >= random.random():
-            self.warpEverythingToSystem(targetSystem)
+        if myConnectedArmyStrength > targetSystemArmyStrength:
+            if self.aggressiveness >= random.random():
+                self.warpEverythingToSystem(targetSystem)
+            else:
+                self.setLog('WAIT %s: invasion deferred by aggressiveness decision' % targetSystem.name)
+        else:
+            self.setLog('WAIT %s: adjacent regiments do not exceed estimated ground defenders' % targetSystem.name)
 
     def sendScout(self, targetSystem):
         """Send one lowest-value mobile ship to investigate an unknown orbit."""
         # A ship already en route or present is scouting this system.
         if any(ship.empireID == self.myEmpireID and ship.toSystem == targetSystem.id
                for ship in self.myGalaxy.ships.values()):
+            self.setLog('WAIT scout for %s: a ship is already present or en route' % targetSystem.name)
             return
         candidates = [ship for ship in self.myGalaxy.ships.values()
                       if ship.empireID == self.myEmpireID
@@ -344,6 +541,7 @@ class AIPlayer(root.Root):
                       and ship.myShipHull.function != 'platform'
                       and not ship.isTransport]
         if not candidates:
+            self.setLog('WAIT scout for %s: no eligible stationary mobile ship at an adjacent owned system' % targetSystem.name)
             return
         scout = min(candidates, key=lambda ship: (ship.myDesign.getMyBattleValue(), int(ship.id)))
         result = self.myGalaxy.moveShips([scout.id], self.myEmpireID, targetSystem.id)
@@ -364,7 +562,10 @@ class AIPlayer(root.Root):
                     shipDict[myShip.fromSystem].append(shipID)
         
         for regID, myReg in self.myGalaxy.regiments.items():
-            if myReg.empireID == self.myEmpireID and myReg.toSystem == myReg.fromSystem and myReg.fromSystem in targetSystem.connectedSystems:
+            assigned = self.__dict__.get('troopStaging', {}).get(regID)
+            if (myReg.empireID == self.myEmpireID and myReg.toSystem == myReg.fromSystem
+                    and myReg.fromSystem in targetSystem.connectedSystems
+                    and (assigned is None or assigned == myReg.fromSystem)):
                 if myReg.fromSystem not in list(regDict.keys()):
                     regDict[myReg.fromSystem] = [regID]
                 else:
@@ -572,18 +773,28 @@ class AIPlayer(root.Root):
     def buildShips(self):
         designs = self.getValidDesignsToBuild()
         if not designs:
+            self.setLog('SHIP PLAN: no eligible researched ship designs')
             return
-        if self.round > 6:
-            for systemID, mySystem in self.myGalaxy.systems.items():
-                if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 50000:
-                    result = 1
-                    while result == 1 and self.myEmpire.CR > 50000:
-                        design_id = random.choice(designs)
-                        dOrder = {'type': 'Add Ship', 'value': '1-%s' % design_id,
-                                  'system': systemID, 'round': self.round}
-                        result = self.myEmpire.genIndustryOrder(dOrder)
-                        if result == 1:
-                            self.setLog('BUILDSHIP: name:%s, round:%d' % (mySystem.name, self.round))
+        if self.round <= 6:
+            self.setLog('SHIP PLAN: production starts after round 6; eligible designs %d' % len(designs))
+            return
+        built = 0
+        rejected = []
+        for systemID, mySystem in self.myGalaxy.systems.items():
+            if mySystem.myEmpireID == self.myEmpireID and self.myEmpire.CR > 50000:
+                result = 1
+                while result == 1 and self.myEmpire.CR > 50000:
+                    design_id = random.choice(designs)
+                    dOrder = {'type': 'Add Ship', 'value': '1-%s' % design_id,
+                              'system': systemID, 'round': self.round}
+                    result = self.myEmpire.genIndustryOrder(dOrder)
+                    if result == 1:
+                        built += 1
+                        self.setLog('BUILDSHIP: name:%s, round:%d' % (mySystem.name, self.round))
+                    elif len(rejected) < 4:
+                        rejected.append('%s design %s: %s' % (mySystem.name, design_id, result))
+        self.setLog('SHIP PLAN: %d designs eligible; %d queued; credits %s (reserve 50000)%s' % (
+            len(designs), built, self.myEmpire.CR, '; order rejections: ' + ' | '.join(rejected) if rejected else ''))
     
     def getValidDesignsToBuild(self):
         designs = []
@@ -596,31 +807,48 @@ class AIPlayer(root.Root):
     def buildMarines(self):
         """Use available installation capacity to build affordable researched troops."""
         if self.round <= 6:
+            self.setLog('TROOP PRODUCTION: starts after round 6')
             return
         existing = sum(reg.empireID == self.myEmpireID for reg in self.myGalaxy.regiments.values())
         pending = sum(int(order.value.split('-')[0]) for order in self.myEmpire.industryOrders.values()
                       if order.type == 'Add Regiment' and order.round == self.round)
-        # Build enough to exceed the strongest known ground defense.
-        desired = max([8] + [1 + self.calcMarineStrength(system, False)
+        # Maintain forces for multiple reachable fronts as well as the strongest
+        # known defender, without imposing a fixed empire-wide regiment cap.
+        fronts = {neighbor for system in self.myGalaxy.systems.values() if system.myEmpireID == self.myEmpireID
+                  for neighbor in system.connectedSystems
+                  if self.myGalaxy.systems[neighbor].myEmpireID != self.myEmpireID
+                  and globals.diplomacy[self.myEmpire.diplomacy[self.myGalaxy.systems[neighbor].myEmpireID].diplomacyID]['move'] == 1}
+        desired = max([8, len(fronts) * 8] + [1 + self.calcMarineStrength(system, False)
                              for system in self.myGalaxy.systems.values()
                              if system.myEmpireID != self.myEmpireID])
         choices = [data for data in self.myGalaxy.regimentdata.values()
                    if data.id in ('2', '5', '8') and self.myEmpire.techTree[data.techReq].complete]
+        initial_pending = pending
+        capacity_sites = 0
+        rejected = []
         for system in self.myGalaxy.systems.values():
             if system.myEmpireID != self.myEmpireID:
                 continue
+            if system.availMIC - system.usedMIC >= 100:
+                capacity_sites += 1
             while existing + pending < desired and self.myEmpire.CR > 30000 and system.availMIC - system.usedMIC >= 100:
                 built = False
                 for data in choices:
                     order = {'type': 'Add Regiment', 'value': '1-%s' % data.id,
                              'system': system.id, 'round': self.round}
-                    if self.myEmpire.genIndustryOrder(order) == 1:
+                    result = self.myEmpire.genIndustryOrder(order)
+                    if result == 1:
                         pending += 1
                         built = True
                         self.setLog('BUILDMARINE: name:%s, round:%d' % (system.name, self.round))
                         break
+                    if len(rejected) < 4:
+                        rejected.append('%s type %s: %s' % (system.name, data.id, result))
                 if not built:
                     break
+        self.setLog('TROOP PRODUCTION: target %d for %d fronts; existing %d, previously queued %d, newly queued %d; %d researched types; %d sites with capacity; credits %s (reserve 30000)%s' % (
+            desired, len(fronts), existing, initial_pending, pending - initial_pending, len(choices), capacity_sites, self.myEmpire.CR,
+            '; order rejections: ' + ' | '.join(rejected) if rejected else ''))
 
     def ensureMarineInstallation(self):
         """Queue an installation at a supplied system when none is present."""
@@ -1006,10 +1234,40 @@ class AIPlayer(root.Root):
                                 (self.warpGateNeeded(mySystem) and mySystem.citiesUsed >= mySystem.cities))
                 if not needs_change and mySystem.citiesUsed >= mySystem.cities and self.myGalaxy.currentRound % 5 != 0:
                     continue
-                self.removeAllIndustry(mySystem)
+                if self.canRebuildIndustry(mySystem, role):
+                    self.removeAllIndustry(mySystem)
+                elif any(count and self.myGalaxy.industrydata[industry_id].abr[1:] != 'WG'
+                         for industry_id, count in mySystem.myIndustry.items()):
+                    self.setLog('INDUSTRY PLAN %s: preserving facilities; cannot fund a full rebuild' % mySystem.name)
                 ##mySystem.name = '%s-%d' % (orderDict['tobuild'], orderDict['cluster'])## DEBUG
                 self.buildNewIndustry(mySystem, orderDict['tobuild'])
                 self.setupGenTradeRoute(mySystem)
+
+    def canRebuildIndustry(self, system, role):
+        """Only dismantle a functioning planet when its replacement plan is affordable."""
+        plan = ai_builds[self.getOrderBasedOnTech(role)][system.cities]
+        gate_cities = sum(self.myGalaxy.industrydata[industry_id].cities * count
+                          for industry_id, count in system.myIndustry.items()
+                          if self.myGalaxy.industrydata[industry_id].abr[1:] == 'WG')
+        space = max(0, system.cities - gate_cities - (1 if self.warpGateNeeded(system) else 0))
+        required = [0, 0, 0, 0]
+        for build_order in plan:
+            amount_text, family = build_order.split('-')
+            data = self.topIndustry.get(family)
+            if data is None:
+                return False
+            if family == 'WG' and gate_cities:
+                continue
+            count = min(int(amount_text), space // data.cities)
+            space -= count * data.cities
+            required = [total + count * cost for total, cost in zip(required, (data.costCR, data.costAL, data.costEC, data.costIA))]
+        refunds = [0, 0, 0]
+        for industry_id, count in system.myIndustry.items():
+            data = self.myGalaxy.industrydata[industry_id]
+            if data.abr[1:] != 'WG':
+                refunds = [total + count * cost for total, cost in zip(refunds, (data.costAL, data.costEC, data.costIA))]
+        return all(available >= needed for available, needed in zip(
+            (self.myEmpire.CR, system.AL + refunds[0], system.EC + refunds[1], system.IA + refunds[2]), required))
                 
     def setupGenTradeRoute(self, mySystem):
         """Any System that was setup needs to assess if it should send its resources to its cluster depot center"""
@@ -1073,13 +1331,17 @@ class AIPlayer(root.Root):
                 myIndustryData = self.topIndustry[type]
             except:
                 return
+            existing = sum(count for industry_id, count in mySystem.myIndustry.items()
+                           if self.myGalaxy.industrydata[industry_id].abr[1:] == type)
+            num = max(0, num - existing)
             space = mySystem.cities - mySystem.citiesUsed
             if self.warpGateNeeded(mySystem) and type != 'WG':
                 space -= 1
             if space <= 0:
                 return
             for i in range(0,min(num, space // myIndustryData.cities)):
-                if mySystem.checkResources(myIndustryData.costCR,myIndustryData.costAL,myIndustryData.costEC,myIndustryData.costIA) == 1:
+                credit_cost = myIndustryData.costCR * mySystem.getCRToChargeToAddIndustry(1, myIndustryData.id)
+                if mySystem.checkResources(credit_cost,myIndustryData.costAL,myIndustryData.costEC,myIndustryData.costIA) == 1:
                     result1 = mySystem.validateAddIndustry(self.myEmpireID, 1, myIndustryData.id)
                     if result1 == 1:
                         result2 = mySystem.payForAddIndustry(1, myIndustryData.id)
@@ -1129,9 +1391,10 @@ class AIPlayer(root.Root):
                 self.myGalaxy.cancelTradeRoute(route.id, self.myGalaxy.currentRound, 0)
 
         def local_need(system):
-            if not self.warpGateNeeded(system):
-                return [0, 0, 0]
-            return [max(0, cost - amount) for cost, amount in zip(reserve, (system.AL, system.EC, system.IA))]
+            gate_need = reserve if self.warpGateNeeded(system) else (0, 0, 0)
+            order = self.mySystemOrders[system.id]
+            industry = [order.get(key, 0) for key in ('ALwanted', 'ECwanted', 'IAwanted')]
+            return [max(0, gate_cost + wanted - amount) for gate_cost, wanted, amount in zip(gate_need, industry, (system.AL, system.EC, system.IA))]
 
         # Fund deficits in each child subtree one hop at a time, then forward
         # remaining resources home. All transfers use ordinary one-time orders.
@@ -1165,7 +1428,9 @@ class AIPlayer(root.Root):
             if sid not in parents or parents[sid] == sid:
                 subtree_need(sid)
         for sid, system in systems.items():
-            keep = reserve if self.warpGateNeeded(system) else (0, 0, 0)
+            gate_keep = reserve if self.warpGateNeeded(system) else (0, 0, 0)
+            order = self.mySystemOrders[sid]
+            keep = tuple(gate_cost + order.get(key, 0) for gate_cost, key in zip(gate_keep, ('ALwanted', 'ECwanted', 'IAwanted')))
             available = [max(0, amount - minimum) for amount, minimum in zip((system.AL, system.EC, system.IA), keep)]
             for child in children[sid]:
                 send = [min(amount, wanted) for amount, wanted in zip(available, needs[child])]
@@ -1177,6 +1442,55 @@ class AIPlayer(root.Root):
                     fallback = self.mySystemOrders[sid]['closestID']
                     if fallback in systems and fallback not in (sid, parent):
                         self.addREGTradeRoute(sid, fallback, *available)
+
+    def raiseDevelopmentFunds(self):
+        """Sell surplus materials through the normal market to fund recovery."""
+        from math import ceil, floor
+        systems = [system for system in self.myGalaxy.systems.values() if system.myEmpireID == self.myEmpireID]
+        idle = sum(max(0, system.cities - system.citiesUsed) for system in systems)
+        if not idle or self.myEmpire.CR >= 30000:
+            return
+        prices = self.myGalaxy.prices
+        income = sum(system.prodAL * prices['AL'] + system.prodEC * prices['EC'] + system.prodIA * prices['IA'] for system in systems)
+        expenses = self.myEmpire.getCRCityCosts() + self.myEmpire.getCRCostOfShips() + self.myEmpire.getCRCostOfMarines()
+        building = self.myGalaxy.industrydata.get('1')
+        budget = min(100000, idle * building.costCR) if building else 0
+        pending = sum(max(0, order.amount - order.amountUsed) * order.min for order in self.myGalaxy.marketOrders.values()
+                      if order.type == 'sell' and order.system in self.myGalaxy.systems
+                      and self.myGalaxy.systems[order.system].myEmpireID == self.myEmpireID)
+        needed = max(0, 30000 + max(0, expenses - income) + budget - self.myEmpire.CR - pending)
+        if needed <= 0:
+            return
+        gate = self.myGalaxy.industrydata.get('37')
+        for resource, wanted_key in (('AL', 'ALwanted'), ('EC', 'ECwanted'), ('IA', 'IAwanted')):
+            if needed <= 0:
+                break
+            # Keep the stock needed to develop the empire's own planets.
+            required = sum(self.mySystemOrders.get(system.id, {}).get(wanted_key, 0) for system in systems)
+            if gate and self.myEmpire.techTree[gate.techReq].complete:
+                required += sum(getattr(gate, 'cost' + resource) for system in systems if self.warpGateNeeded(system))
+            surplus = max(0, sum(getattr(system, resource) for system in systems) - required)
+            price = max(1, floor(prices[resource] * 0.8))
+            for system in sorted(systems, key=lambda item: getattr(item, resource), reverse=True):
+                if needed <= 0 or surplus <= 0:
+                    break
+                if any(order.type == 'sell' and order.system == system.id and order.value == resource
+                       for order in self.myGalaxy.marketOrders.values()):
+                    continue
+                local_reserve = self.mySystemOrders.get(system.id, {}).get(wanted_key, 0)
+                if gate and self.warpGateNeeded(system) and self.myEmpire.techTree[gate.techReq].complete:
+                    local_reserve += getattr(gate, 'cost' + resource)
+                amount = min(surplus, max(0, getattr(system, resource) - local_reserve), ceil(needed / price))
+                if amount <= 0:
+                    continue
+                result = self.myGalaxy.genMarketOrder({'system': system.id, 'type': 'sell', 'value': resource,
+                                                       'min': price, 'max': 0, 'amount': amount})
+                if isinstance(result, dict):
+                    surplus -= amount
+                    needed -= amount * price
+                    self.setLog('RECOVERY: sell %s %s from %s at minimum %s credits to fund development' % (amount, resource, system.name, price))
+                else:
+                    self.setLog('RECOVERY: cannot sell %s from %s: %s' % (resource, system.name, result))
 
     def depotGiveResForIndustry(self, depotID):
         """Depot System should distribute its resources to its systems in need for industry building"""
@@ -1200,8 +1514,25 @@ class AIPlayer(root.Root):
         if toSystemID not in source.connectedSystems:
             from anw.aw.traderoute import TradeRoute
             required = TradeRoute(tradeRouteDict).getWarpRequired(self.myGalaxy)
-            if required > min(source.availWGC - source.usedWGC, destination.availWGC - destination.usedWGC):
-                return False
+            capacity = min(source.availWGC - source.usedWGC, destination.availWGC - destination.usedWGC)
+            if required > capacity:
+                if capacity <= 0:
+                    return False
+                # Send the largest proportional shipment that fits instead of
+                # rejecting a large stockpile and leaving the world unfunded.
+                original = (AL, EC, IA)
+                low, high = 0.0, 1.0
+                for _ in range(40):
+                    ratio = (low + high) / 2
+                    tradeRouteDict.update(zip(('AL', 'EC', 'IA'), (value * ratio for value in original)))
+                    if TradeRoute(tradeRouteDict).getWarpRequired(self.myGalaxy) <= capacity:
+                        low = ratio
+                    else:
+                        high = ratio
+                AL, EC, IA = (value * low for value in original)
+                tradeRouteDict.update({'AL': AL, 'EC': EC, 'IA': IA})
+                if AL == 0 and EC == 0 and IA == 0:
+                    return False
         result1 = self.myGalaxy.genTradeRoute(tradeRouteDict)
         self.setLog('ADD REG TRADE ROUTE %s-%s AL=%d EC=%d IA=%d <%s>' % (fromSystemID, toSystemID, AL, EC, IA, result1))
         return result1 == 1

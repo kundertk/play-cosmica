@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('admin can observe an AI empire without order controls', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { (window as unknown as { copiedActivity: string }).copiedActivity = text; } } });
+  });
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'admin', nickname: 'Admin', email: 'admin@example.com', is_admin: true, created_at: '2026-01-01T00:00:00Z' } }));
   const empires = [{ id: '1', name: 'Human', ai: false, alive: true }, { id: '2', name: 'Rival', ai: true, alive: true }];
@@ -15,8 +18,8 @@ test('admin can observe an AI empire without order controls', async ({ page }) =
       ] },
       research: { available_points: 7, used_points: 5, technologies: [{ id: '0', completed: true, current_points: 100, ordered_points: 0 }, { id: '2', completed: false, current_points: 20, ordered_points: 5 }] },
       units: [{ id: 's1', name: 'Scout', kind: 'ship', from_system: '10', to_system: '10', unit_type: 'Scout', strength: 10, rank: 'Cadet', experience: 0 }],
-      production: { ship_designs: [], regiments: [], orders: [] }, designs: [], diplomacy: { credits: 0, empires: [] }, market: { prices: {}, orders: [], history: [] }, reports: [], battles: [],
-      activity: id === '2' ? [{ round: 3, time: '2026-01-01T00:00:00Z', kind: 'decision', message: 'Scout dispatched' }] : [],
+      production: { ship_designs: [], regiments: [], orders: [] }, designs: [], diplomacy: { credits: 0, empires: [] }, market: { prices: {}, orders: [], history: [] }, reports: [{ id: '1', round: 3, sender_id: id, message_type: 'economics', subject: 'Credit Report', body: ['Income: 10', 'Upkeep: 5'] }], battles: [],
+      activity: id === '2' ? [{ round: 2, time: '2026-01-01T00:00:00Z', kind: 'decision', message: 'Earlier activity' }, { round: 3, time: '2026-01-01T00:00:01Z', kind: 'stage', message: 'Planning' }, { round: 3, time: '2026-01-01T00:00:02Z', kind: 'decision', message: 'Scout dispatched' }] : [],
       intelligence: id === '2' ? [{ system_id: '10', category: 'shipReport', round: 2, source: 'battle', details: { data: { '0': '1 - Scout' } } }] : [],
     } });
   });
@@ -41,8 +44,31 @@ test('admin can observe an AI empire without order controls', async ({ page }) =
   await page.getByRole('navigation', { name: 'Observer sections' }).getByRole('button', { name: 'Research' }).click();
   await expect(page.getByRole('region', { name: 'Technology tree' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Set allocation' })).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Observer sections' }).getByRole('button', { name: 'Reports' }).click();
+  const reports = page.getByRole('region', { name: 'Observed reports' });
+  await reports.getByText('Round 3 · Credit Report').click();
+  await reports.getByRole('button', { name: 'Copy report' }).click();
+  await expect(reports.getByRole('status')).toHaveText('Copied');
+  expect(await page.evaluate(() => (window as unknown as { copiedActivity: string }).copiedActivity)).toBe('Rival · Round 3 · Credit Report\nIncome: 10\nUpkeep: 5');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('Clipboard unavailable'); } } }));
+  await reports.getByRole('button', { name: 'Copy report' }).click();
+  await expect(reports.getByRole('status')).toHaveText('Text selected; copy it manually.');
+  await expect(reports.getByRole('textbox', { name: 'Rival · Round 3 · Credit Report copy text' })).toBeFocused();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { (window as unknown as { copiedActivity: string }).copiedActivity = text; } } }));
   await page.getByRole('navigation', { name: 'Observer sections' }).getByRole('button', { name: 'Activity' }).click();
-  await expect(page.getByRole('region', { name: 'AI activity' })).toContainText('Scout dispatched');
+  const round = page.getByRole('region', { name: 'Round 3 activity' });
+  const activityText = round.getByRole('textbox', { name: 'Round 3 activity text' });
+  await expect(activityText).toHaveValue(/Planning[\s\S]*Scout dispatched/);
+  await round.getByRole('button', { name: 'Copy round 3' }).click();
+  await expect(round.getByRole('status')).toHaveText('Copied');
+  const copied = await page.evaluate(() => (window as unknown as { copiedActivity: string }).copiedActivity);
+  expect(copied).toContain('AI activity · Rival · Round 3');
+  expect(copied).toContain('Scout dispatched');
+  expect(copied).not.toContain('Earlier activity');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new Error('Clipboard unavailable'); } } }));
+  await round.getByRole('button', { name: 'Copy round 3' }).click();
+  await expect(round.getByRole('status')).toHaveText('Text selected; copy it manually.');
+  await expect(activityText).toBeFocused();
   await page.getByRole('navigation', { name: 'Observer sections' }).getByRole('button', { name: 'Intelligence' }).click();
   await expect(page.getByRole('region', { name: 'Observed intelligence' })).toContainText('battle · round 2');
   await page.getByLabel('Observe empire').selectOption('1');

@@ -18,6 +18,7 @@ The planet surface is the main view. Start with a simple generated landscape, th
 - Explore smog above Alloy Factories, terraced open pits for Crystal Mines, and a cluster of skyscrapers for Synthetic Systems. Give the orbital shipyard and warp gate distinct silhouettes.
 - A planet with no development starts pristine, with only natural terrain. The view generates all structure locations automatically from the planet and its development. Players choose what to build.
 - Explore an animated construction site after a player queues industry. When the next turn resolves, the completed facility appears at that site if the order completed. Show the expected completion turn and any missing resources in the queue.
+- Original creator's suggestion: “Make the grey production buildings flash or glow to indicate being built or destroyed?” Explore a clear visual distinction for construction and destruction, including a reduced-motion alternative.
 - Show one active construction area per industry complex for queued additions. Put the quantity in the queue, such as `+3 Crystal Mines`, and grow the complex when the additions complete.
 - Use the same surface in three mockup states. Compare the pristine landscape, a queued construction site, and the finished facility after turn resolution.
 

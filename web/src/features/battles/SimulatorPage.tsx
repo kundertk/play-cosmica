@@ -85,7 +85,7 @@ export function SimulatorPage() {
       const outlines = await loadHullOutlines();
       if (activeJob.current !== job) return;
       const request = randomBattle(rules, playerCount, Number(ships), chosenSeed, {
-        pilots, pilotVariation: variation / 100, identicalFleets, swapStartingSides, stockDesignId: stockDesignId || undefined,
+        pilots, opportunisticTargeting: pilotSettings.slice(0, playerCount).map((setup) => setup.opportunisticTargeting), pilotVariation: variation / 100, identicalFleets, swapStartingSides, stockDesignId: stockDesignId || undefined,
         testMount: mount || undefined, fitRadar, weaponId: weaponId || undefined,
         commandRadius: commands ? Number(commandRadius) : undefined,
       });
@@ -105,11 +105,12 @@ export function SimulatorPage() {
         pilotSummary: pilotSettings.slice(0, playerCount).map((setup, i) => {
           const pilot = pilots[i];
           const empire = request.battle.empires[String(i + 1)]!;
-          const settings = { player: empire.name, color: empire.color1, profile: PILOT_LABELS[setup.profile] };
-          if (!pilot) return settings;
-          if (pilot.profile === 'classic-turn-brake') return { ...settings, detail: `${setup.turnSpeed}% speed during turns` };
+          const settings = { player: empire.name, color: empire.color1, profile: PILOT_LABELS[setup.profile], opportunisticTargeting: setup.opportunisticTargeting };
+          const targeting = setup.opportunisticTargeting ? 'Prefer targets in firing arc' : '';
+          if (!pilot) return { ...settings, detail: targeting };
+          if (pilot.profile === 'classic-turn-brake') return { ...settings, detail: [`${setup.turnSpeed}% speed during turns`, targeting].filter(Boolean).join(' · ') };
           const radar = pilot.radarWarning && pilot.evasion !== 'off' ? ' · Radar warning' : '';
-          return { ...settings, detail: `${setup.rangeLow}–${setup.rangeHigh}% range · Evasion ${pilot.evasion.replaceAll('-', ' ')}${radar}` };
+          return { ...settings, detail: [`${setup.rangeLow}–${setup.rangeHigh}% range · Evasion ${pilot.evasion.replaceAll('-', ' ')}${radar}`, targeting].filter(Boolean).join(' · ') };
         }),
         back: { to: '/simulator', label: '← Setup' },
         rules, outlines, source: new BattleSource(recording),

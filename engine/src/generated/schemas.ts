@@ -632,6 +632,10 @@ export const battleRequestSchema = {
           "$ref": "#/$defs/pilot",
           "description": "Experimental per-empire pilot settings. Omit to use Classic."
         },
+        "opportunisticTargeting": {
+          "type": "boolean",
+          "description": "Prefer a viable target in a working offensive weapon's range and firing arc."
+        },
         "pilotVariation": {
           "type": "number",
           "minimum": 0,

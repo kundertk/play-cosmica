@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
+import { CopyableReport } from './CopyableReport';
 
 export function ReportsPage({ demo = false }: { demo?: boolean }) {
   const { id = '' } = useParams();
@@ -53,7 +54,7 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
     {data?.length === 0 && <p className="text-sm text-muted-foreground">No reports yet.</p>}
     {data && data.length > 0 && <div className="grid gap-4 md:grid-cols-[minmax(12rem,1fr)_2fr]">
       <nav aria-label="Reports" className="max-h-[60vh] space-y-1 overflow-auto">{data.map((message) => <button key={message.id} type="button" aria-pressed={selected?.id === message.id} onClick={() => setSelectedId(message.id)} className="w-full rounded-md border border-border p-3 text-left text-sm aria-pressed:bg-muted"><span className="block font-medium">{message.subject}</span><span className="text-xs text-muted-foreground">Round {message.round}</span></button>)}</nav>
-      {selected && <article className="rounded-lg border border-border p-4"><h2 className="font-semibold">{selected.subject}</h2><p className="mb-4 text-sm text-muted-foreground">Round {selected.round}</p><div className="space-y-2 text-sm">{selected.body.map((line, index) => <p key={index} className="whitespace-pre-wrap break-words">{line}</p>)}</div></article>}
+      {selected && <article className="rounded-lg border border-border p-4"><h2 className="font-semibold">{selected.subject}</h2><p className="mb-4 text-sm text-muted-foreground">Round {selected.round}</p><CopyableReport key={selected.id} title={`Round ${selected.round} · ${selected.subject}`} lines={selected.body} /></article>}
     </div>}
   </div>;
 }

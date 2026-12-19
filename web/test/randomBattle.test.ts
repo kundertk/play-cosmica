@@ -32,11 +32,13 @@ it('runs a repeatable aft-gun comparison with radar and swapped starting sides',
   const options = { stockDesignId: 'stock:SCT', testMount: 'aft', fitRadar: true, identicalFleets: true } as const;
   const baseline = randomBattle(rules, 2, 1, 42, options);
   const tuned = randomBattle(rules, 2, 1, 42, {
-    ...options, pilots: [{ profile: 'hold-range', rangeLow: .75, rangeHigh: .85, evasion: 'threatened', radarWarning: true }],
+    ...options, pilots: [{ profile: 'hold-range', rangeLow: .75, rangeHigh: .85, evasion: 'threatened', radarWarning: true }], opportunisticTargeting: [true, false],
   });
   expect(validateRequest(tuned).ok).toBe(true);
   expect(checkReferences(tuned, rules)).toEqual([]);
   const first = tuned.battle.empires['1']!;
+  expect(first.opportunisticTargeting).toBe(true);
+  expect(tuned.battle.empires['2']!.opportunisticTargeting).toBeUndefined();
   expect(first.shipDesigns['stock:SCT']?.quads.fore?.weapons[0]?.facing).toBe(180);
   expect(first.shipDesigns).toEqual(tuned.battle.empires['2']!.shipDesigns);
   const swapped = randomBattle(rules, 2, 1, 42, { ...options, swapStartingSides: true });

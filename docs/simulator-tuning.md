@@ -18,6 +18,7 @@ otherwise replaces an armor component. **Identical fleets** and **Swap starting 
 | Preferred range band | The default band is 75–85% of the leading weapon’s range. Begin braking before entering the band. Close if the target moves beyond it and make room if the target closes inside it. |
 | Evasion per side | **Off**, **When under fire**, or **When threatened**. Incoming missiles and shots are stronger signals than simply being selected as an enemy target. Threat-based evasion also checks whether a nearby enemy is targeting the ship with a weapon in range and arc. |
 | Radar early warning | Working radar increases missile warning time when evasion is enabled. |
+| Prefer targets in firing arc | Per-player checkbox for any pilot profile. At the normal retarget interval, favor an enemy already in range and arc of a working, supplied offensive weapon, regardless of mount direction. Keep the current target if it still qualifies; otherwise use normal targeting when no shot is available. Rank-based command orders still take priority. |
 
 ### Weapon mounts
 
@@ -32,6 +33,7 @@ In Classic, closing points the bow at the target. In range, steering aligns the 
 
 - **Jamming.** Decide what it can disrupt before feeding it into piloting. Candidate effects include delaying enemy lock or interfering with missile tracking. Treat a missile already inbound as a threat until the tracking rules say otherwise. The engine derives radar and jamming stats today, and radar can provide early warning in the simulator.
 - **Attack loops.** Compare deliberate forward passes and aft-gun withdrawal loops against the current Maneuvering fire setting.
+- **Flyby target selection.** Compare the firing-arc option against current targeting with the same seed for forward, side, and aft guns. Observe sustained fire and tight turns, and compare battle outcomes; the option selects targets but does not itself change steering or speed.
 - **Focus fire.** Compare coordinating ship targets with the current preference for the nearest eligible target of a preferred hull type.
 
 ## How to compare

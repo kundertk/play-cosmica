@@ -267,6 +267,10 @@ color2: string
  */
 pilot?: (RangePilot | TurnBrakePilot)
 /**
+ * Prefer a viable target in a working offensive weapon's range and firing arc.
+ */
+opportunisticTargeting?: boolean
+/**
  * Amount of seeded variation among individual ship pilots. 0 keeps the selected profile uniform.
  */
 pilotVariation?: number

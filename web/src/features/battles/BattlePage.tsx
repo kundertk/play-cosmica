@@ -173,11 +173,12 @@ export function BattleScreen({ battle, onBack }: { battle: LoadedBattle; onBack?
               Command network · {battle.commandRadius} range
             </li>
           )}
-          {battle.pilotSummary.map(({ player, color, profile, detail }) => (
+          {battle.pilotSummary.map(({ player, color, profile, detail, opportunisticTargeting }) => (
             <li key={player} title={`${color} fleet${detail ? ` · ${detail}` : ''}`}
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-muted px-2 py-1">
               <span aria-hidden="true" className="size-2.5 rounded-full border border-foreground/25" style={{ backgroundColor: empireColor(color) }} />
               <span>{player} · {profile}</span>
+              {opportunisticTargeting && <span>· Prefer targets in firing arc</span>}
             </li>
           ))}
         </ul>

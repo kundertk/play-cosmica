@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 test('read shared demo round reports', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => { (window as unknown as { copiedReport: string }).copiedReport = text; } } });
+  });
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   await page.route('**/api/v1/demo/diplomacy', (route) => route.fulfill({ json: { credits: 100, empires: [{ id: '2', name: 'Orion', alive: true, relation: 'No Relations', intent: 'none', their_intent: 'none', credits_pending: 0 }] } }));
   const battle = { id: '1', round: 3, system_id: '1', system_name: 'Haven', rules_version: '6f2e7d45571d504d', ticks: 100, ended_by: 'allEmpiresDone', ships: 2, survivors: 1 };
@@ -23,6 +26,8 @@ test('read shared demo round reports', async ({ page }) => {
   await expect(page.getByText('Shipyard completed')).toBeVisible();
   await page.getByRole('button', { name: /Research report/ }).click();
   await expect(page.getByText('Radar researched')).toBeVisible();
+  await page.getByRole('button', { name: 'Copy report' }).click();
+  expect(await page.evaluate(() => (window as unknown as { copiedReport: string }).copiedReport)).toBe('Round 3 · Research report\nRadar researched');
   await page.getByLabel('Message', { exact: true }).fill('Greetings');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('Message sent.')).toBeVisible();

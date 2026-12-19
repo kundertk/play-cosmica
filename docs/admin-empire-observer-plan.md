@@ -13,7 +13,9 @@ Goal: let an administrator inspect an AI empire through the same information bou
 
 - [x] Record bounded, per-empire existing planner messages with round, timestamp and stage/decision/error classification. Older turns cannot be reconstructed.
 - [x] Show last-known intelligence with source and age, including radar and battle information; identify the AI planning timing.
-- [ ] Extend planner instrumentation to record explicit order outcomes and links from decisions to systems/orders; current activity only reports messages the AI already emits.
+- [x] Group AI activity into copyable rounds, including empire, timestamps and chronological messages; indicate when the bounded history may have truncated a round.
+- [x] Log fleet and invasion assessments, scouting and movement waits, troop allocations, production targets, reserves and sampled production rejections. These explain the decisions the current planner actually makes.
+- [ ] Add structured links from activity entries to relevant systems/orders and expand decision explanations to other parts of the planner.
 - [x] Verify activity persistence, empire isolation and read-only admin access.
 
 Existing code: `GameService._map_view` already accepts an empire ID; regular game reads require membership. The AI currently writes unstructured local logs, so an activity history needs new storage rather than assuming those files are a reliable game record.
