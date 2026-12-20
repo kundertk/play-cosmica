@@ -267,6 +267,20 @@ class UnitMovementIn(Body):
     destination: str | None = Field(default=None, max_length=40, description='Omit to cancel movement.')
 
 
+class UnitMovementPreviewIn(Body):
+    kind: Literal['ship', 'regiment']
+    unit_ids: list[str] = Field(min_length=1, max_length=1000)
+
+
+class UnitMovementDestinationOut(BaseModel):
+    id: str
+    status: Literal['valid', 'invalid', 'unknown']
+    reason: str | None = None
+    connected: bool
+    warp_cost: int | None = None
+    arrival_round: int
+
+
 class GalaxyMessageIn(Body):
     request_id: str = Field(min_length=1, max_length=80)
     to_empire_id: str = Field(min_length=1, max_length=40)

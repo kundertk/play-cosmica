@@ -15,6 +15,10 @@ test('open a live galaxy map and inspect visible systems', async ({ page }, info
     if (route.request().method() === 'PUT') destination = route.request().postDataJSON().destination ?? '1';
     return route.fulfill({ json: [{ id: 'ship1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: destination }] });
   });
+  await page.route('**/api/v1/games/demo/units/movement-preview', (route) => route.fulfill({ json: [
+    { id: '1', status: 'invalid', reason: 'This is the starting system.', connected: false, warp_cost: null, arrival_round: 5 },
+    { id: '2', status: 'valid', reason: null, connected: true, warp_cost: 0, arrival_round: 5 },
+  ] }));
   await page.route('**/api/v1/games/demo/systems/1/industry/1', (route) => route.fulfill({ status: 400, json: { error: { code: 'invalid_industry', message: 'Not enough Alloy' } } }));
   await page.goto('/games/demo/galaxy');
   await expect(page.getByRole('heading', { name: 'Galaxy map' })).toBeVisible();

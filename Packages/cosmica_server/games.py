@@ -1072,6 +1072,73 @@ class GameService:
                 result = '%s (%s). Connected planets do not require warp gates.' % (result, '; '.join(details))
             raise bad_request('invalid_movement', str(result))
 
+    @staticmethod
+    def _movement_options(snapshot, empire_id, kind, unit_ids):
+        galaxy = pickle.loads(snapshot)
+        if len(set(unit_ids)) != len(unit_ids):
+            raise bad_request('invalid_movement', 'Select each unit only once.')
+        collection = galaxy.ships if kind == 'ship' else galaxy.regiments
+        units = [collection.get(unit_id) for unit_id in unit_ids]
+        if any(unit is None or unit.empireID != empire_id for unit in units):
+            raise not_found('One or more units are unavailable.')
+        origin_id = units[0].fromSystem
+        if any(unit.fromSystem != origin_id for unit in units):
+            raise bad_request('invalid_movement', 'Select units from the same starting system.')
+        origin = galaxy.systems[origin_id]
+        options = []
+        for target in galaxy.systems.values():
+            connected = target.id in origin.connectedSystems
+            row = {'id': target.id, 'status': 'invalid', 'reason': None, 'connected': connected,
+                   'warp_cost': None, 'arrival_round': galaxy.currentRound + 1}
+            if target.id == origin_id:
+                row['reason'] = 'This is the starting system.'
+            elif galaxy.empires[empire_id].roundComplete:
+                row['reason'] = 'Take back your turn before changing orders.'
+            elif not connected and (origin.myEmpireID != empire_id or target.myEmpireID != empire_id):
+                # Gate capacity on another empire's planet is not visible to the player.
+                row['status'] = 'unknown'
+                row['reason'] = 'Gate capacity is unknown; attempt the order to check.'
+                if kind == 'ship':
+                    row['warp_cost'] = len(unit_ids)
+                else:
+                    from anw.func import funcs
+                    selected = set(unit_ids)
+                    existing = sum(1 for regiment in galaxy.regiments.values()
+                                   if regiment.empireID == empire_id and regiment.fromSystem == origin_id
+                                   and regiment.toSystem == target.id and regiment.id not in selected)
+                    row['warp_cost'] = funcs.getTransportsRequired(existing + len(unit_ids)) - funcs.getTransportsRequired(existing)
+            else:
+                candidate = pickle.loads(snapshot)
+                try:
+                    moving = [unit.id for unit in units if unit.fromSystem != unit.toSystem]
+                    if moving:
+                        GameService._move_units(candidate, empire_id, kind, moving, None)
+                    before = candidate.systems[origin_id].usedWGC
+                    GameService._move_units(candidate, empire_id, kind, unit_ids, target.id)
+                    row['status'] = 'valid'
+                    row['warp_cost'] = max(0, int(candidate.systems[origin_id].usedWGC - before))
+                except ApiError as error:
+                    row['reason'] = error.message
+            options.append(row)
+        return options
+
+    def movement_preview(self, account, game_id, kind, unit_ids):
+        with self.lock, self.db() as s:
+            game = self._get(s, game_id)
+            member = next((m for m in game.memberships if m.account_id == account.id), None)
+            if member is None:
+                raise not_found('You are not in this game.')
+            if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                raise conflict('not_running', 'The galaxy game is not running.')
+            snapshot = pickle.dumps(self._galaxy(game))
+            empire_id = member.empire_id
+        return self._movement_options(snapshot, empire_id, kind, unit_ids)
+
+    def demo_movement_preview(self, kind, unit_ids):
+        with self.lock:
+            snapshot = pickle.dumps(self._demo_galaxy())
+        return self._movement_options(snapshot, '1', kind, unit_ids)
+
     def units(self, account, game_id, movement=None):
         with self.lock, self.db() as s:
             game = self._get(s, game_id)

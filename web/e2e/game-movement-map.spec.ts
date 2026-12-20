@@ -6,6 +6,7 @@ test('select all units and choose their destination on the planet map', async ({
     { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 5, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '3', name: 'Farpoint', x: 3, y: 3, owner_id: '0', cities: 5, connections: [], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+    { id: '4', name: 'Distant', x: 4, y: 4, owner_id: '1', cities: 5, connections: [], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
   ] };
   const ships = [
     { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1', unit_type: 'Scout', strength: 95 },
@@ -16,6 +17,12 @@ test('select all units and choose their destination on the planet map', async ({
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: ships }));
   await page.route('**/api/v1/demo/command', (route) => route.fulfill({ json: { ships: [{ id: 's1', captain_id: 'c1' }], captains: [{ id: 'c1', name: 'Ace', rank: 'Captain' }] } }));
+  await page.route('**/api/v1/demo/units/movement-preview', (route) => route.fulfill({ json: [
+    { id: '1', status: 'invalid', reason: 'This is the starting system.', connected: false, warp_cost: null, arrival_round: 2 },
+    { id: '2', status: 'valid', reason: null, connected: true, warp_cost: 0, arrival_round: 2 },
+    { id: '3', status: 'unknown', reason: 'Gate capacity is unknown; attempt the order to check.', connected: false, warp_cost: 2, arrival_round: 2 },
+    { id: '4', status: 'invalid', reason: 'Not enough Warp Capacity Points (2 required).', connected: false, warp_cost: null, arrival_round: 2 },
+  ] }));
   await page.route('**/api/v1/demo/units/movement', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
@@ -32,7 +39,10 @@ test('select all units and choose their destination on the planet map', async ({
   await expect(units.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
   await units.getByRole('button', { name: 'Select all' }).click();
   await expect(units.getByLabel('Destination').getByRole('option', { name: 'Port · connected' })).toHaveCount(1);
-  await expect(units.getByLabel('Destination').getByRole('option', { name: 'Farpoint · requires warp gates' })).toHaveCount(1);
+  await expect(units.getByLabel('Destination').getByRole('option', { name: 'Farpoint · gate capacity unknown' })).toHaveCount(1);
+  await expect(units.getByLabel('Destination').getByRole('option', { name: /Distant · unavailable/ })).toBeDisabled();
+  await units.getByLabel('Destination').selectOption('2');
+  await expect(units).toContainText('Connected route · no warp-gate capacity required.');
   await expect(units.getByLabel('Resolute')).toBeChecked();
   await expect(units.getByLabel('Vigilant')).toBeChecked();
   await units.getByRole('button', { name: 'Clear selection' }).click();
@@ -40,6 +50,8 @@ test('select all units and choose their destination on the planet map', async ({
   await units.getByRole('button', { name: 'Select all' }).click();
   await units.getByRole('button', { name: 'Choose destination on map' }).click();
   const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await expect(map.getByRole('button', { name: 'Select Distant as unit destination' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(map.getByRole('button', { name: 'Select Port as unit destination' })).toHaveAttribute('data-movement-status', 'valid');
   await map.getByRole('button', { name: 'Select Farpoint as unit destination' }).click();
   await expect(units.getByLabel('Destination')).toHaveValue('3');
   await expect(units.getByRole('alert')).toContainText('Not enough Warp Capacity');
@@ -74,6 +86,7 @@ test('edit and cancel a fleet movement from its minimap marker', async ({ page }
   const requests: { kind: string; unit_ids: string[]; destination: string | null }[] = [];
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: ships }));
+  await page.route('**/api/v1/demo/units/movement-preview', (route) => route.fulfill({ json: galaxy.systems.map((system) => ({ id: system.id, status: system.id === '1' ? 'invalid' : 'valid', reason: system.id === '1' ? 'This is the starting system.' : null, connected: system.id !== '1', warp_cost: system.id === '1' ? null : 0, arrival_round: 2 })) }));
   await page.route('**/api/v1/demo/units/movement', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
@@ -116,6 +129,10 @@ test('inspect stationed ships and regiments from map symbols', async ({ page }) 
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [
     { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1' },
     { id: 'r1', name: 'Marines', kind: 'regiment', from_system: '1', to_system: '1' },
+  ] }));
+  await page.route('**/api/v1/demo/units/movement-preview', (route) => route.fulfill({ json: [
+    { id: '1', status: 'invalid', reason: 'This is the starting system.', connected: false, warp_cost: null, arrival_round: 2 },
+    { id: '2', status: 'valid', reason: null, connected: true, warp_cost: 0, arrival_round: 2 },
   ] }));
   const orders: unknown[] = [];
   await page.route('**/api/v1/demo/units/movement', (route) => { orders.push(route.request().postDataJSON()); return route.fulfill({ json: [] }); });

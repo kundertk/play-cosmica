@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MapMovement } from './GalaxyMapContent';
 import { api } from '@/api/client';
-import type { GalaxyMap, GalaxyUnit, UnitMovement } from '@/api/client';
+import type { GalaxyMap, GalaxyUnit, UnitMovement, UnitMovementDestination } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 
-export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, choosingDestination, onChooseDestination, initialMovement, onMovementHandled, initialKind }: {
+export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, choosingDestination, onChooseDestination, onDestinationsChange, initialMovement, onMovementHandled, initialKind }: {
   system: GalaxyMap['systems'][number]; galaxy: GalaxyMap; demo: boolean; gameId?: string; onChanged?: () => Promise<void>;
   mapDestination: string | null; choosingDestination: boolean; onChooseDestination: (choosing: boolean) => void;
   initialMovement: MapMovement | null; onMovementHandled: () => void; initialKind: GalaxyUnit['kind'] | null;
+  onDestinationsChange: (destinations: UnitMovementDestination[] | null) => void;
 }) {
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoUnits() : api.galaxyUnits(gameId!), [demo, gameId]);
@@ -21,6 +22,10 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
   const [problem, setProblem] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [destinations, setDestinations] = useState<UnitMovementDestination[] | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+  const [previewRevision, setPreviewRevision] = useState(0);
   const handledMovement = useRef<MapMovement | null>(null);
   useEffect(() => {
     if (!demo) return onEvent((event) => { if (event.game_id === gameId) { void reload(); void command.reload(); } });
@@ -47,8 +52,24 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
   }, [mapDestination]);
   useEffect(() => { if (choosingDestination && selected.length === 0) onChooseDestination(false); }, [choosingDestination, selected.length, onChooseDestination]);
 
+  const selectedKey = JSON.stringify(selected);
+  useEffect(() => {
+    setDestinations(null); onDestinationsChange(null); setPreviewError('');
+    if (!selected.length) { setChecking(false); return undefined; }
+    let live = true;
+    setChecking(true);
+    const timer = window.setTimeout(() => {
+      const body = { kind, unit_ids: selected };
+      (demo ? api.demoPreviewUnitMovement(body) : api.previewUnitMovement(gameId!, body)).then((result) => {
+        if (live) { setDestinations(result); onDestinationsChange(result); setChecking(false); }
+      }, (err: unknown) => { if (live) { setPreviewError(errorText(err)); setChecking(false); } });
+    }, 150);
+    return () => { live = false; window.clearTimeout(timer); };
+  }, [selectedKey, kind, demo, gameId, galaxy.round, previewRevision, onDestinationsChange]);
+
   const units = data?.filter((unit) => unit.kind === kind && unit.from_system === system.id) ?? [];
-  const destinations = galaxy.systems.filter((candidate) => candidate.id !== system.id);
+  const targets = galaxy.systems.filter((candidate) => candidate.id !== system.id);
+  const selectedDestination = destinations?.find((target) => target.id === destination);
   async function move(target: string | null) {
     const body: UnitMovement = { kind, unit_ids: selected, destination: target };
     const updating = !!initialMovement || units.some((unit) => selected.includes(unit.id) && unit.to_system !== unit.from_system);
@@ -79,9 +100,11 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
       const captain = ship && command.data?.captains.find((item) => item.id === ship.captain_id);
       return <li key={unit.id}><label className="flex items-start gap-2"><input type="checkbox" checked={selected.includes(unit.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, unit.id] : current.filter((id) => id !== unit.id))} /><span>{unit.name}{unit.unit_type && <> · {unit.unit_type}</>}{typeof unit.strength === 'number' && <> · {unit.strength.toLocaleString(undefined, { maximumFractionDigits: 1 })}% condition</>}{captain && <> · {captain.rank} {captain.name}</>}{unit.to_system !== unit.from_system && <> · moving to {galaxy.systems.find((candidate) => candidate.id === unit.to_system)?.name ?? unit.to_system}</>}</span></label></li>;
     })}</ul>
-    {units.length > 0 && <><label>Destination<NativeSelect value={destination} onChange={(event) => { setDestination(event.target.value); onChooseDestination(false); }}><option value="">Select destination</option>{destinations.map((target) => <option key={target.id} value={target.id}>{target.name} · {system.connections.includes(target.id) ? 'connected' : 'requires warp gates'}</option>)}</NativeSelect></label>
-      <p className="text-xs text-muted-foreground">Movement resolves at the end of this round. A non-connected destination requires available warp-gate capacity at both ends.</p>
-      <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={busy || !selected.length} onClick={() => onChooseDestination(!choosingDestination)}>{choosingDestination ? 'Cancel map selection' : 'Choose destination on map'}</Button><Button type="button" size="sm" disabled={busy || !selected.length || !destination || choosingDestination} onClick={() => void move(destination)}>Move selected</Button><Button type="button" size="sm" variant="outline" disabled={busy || !selected.length} onClick={() => void move(null)}>Cancel movement</Button></div></>}
+    {units.length > 0 && <><label>Destination<NativeSelect value={destination} disabled={!selected.length || checking || !destinations} onChange={(event) => { setDestination(event.target.value); onChooseDestination(false); }}><option value="">Select destination</option>{targets.map((target) => { const status = destinations?.find((item) => item.id === target.id); return <option key={target.id} value={target.id} disabled={status?.status === 'invalid'}>{target.name} · {status?.status === 'invalid' ? `unavailable: ${status.reason}` : status?.status === 'unknown' ? 'gate capacity unknown' : status?.connected ? 'connected' : 'warp gate'}</option>; })}</NativeSelect></label>
+      {checking && <p className="text-xs text-muted-foreground">Checking destinations…</p>}
+      {previewError && <p role="alert">Couldn’t check destinations: {previewError} <button type="button" className="underline" onClick={() => setPreviewRevision((value) => value + 1)}>Retry</button></p>}
+      {selectedDestination && <p className="text-xs text-muted-foreground">{selectedDestination.status === 'unknown' ? `${selectedDestination.reason} Required warp capacity: ${selectedDestination.warp_cost} at each end.` : selectedDestination.connected ? 'Connected route · no warp-gate capacity required.' : selectedDestination.status === 'valid' ? `Warp-gate capacity: ${selectedDestination.warp_cost} at each end.` : selectedDestination.reason} {selectedDestination.status !== 'invalid' && `Arrival: when round ${galaxy.round} resolves.`}</p>}
+      <div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant="outline" disabled={busy || !selected.length || checking || !destinations} onClick={() => onChooseDestination(!choosingDestination)}>{choosingDestination ? 'Cancel map selection' : 'Choose destination on map'}</Button><Button type="button" size="sm" disabled={busy || !selected.length || !destination || checking || !selectedDestination || selectedDestination.status === 'invalid' || choosingDestination} onClick={() => void move(destination)}>Move selected</Button><Button type="button" size="sm" variant="outline" disabled={busy || !selected.length} onClick={() => void move(null)}>Cancel movement</Button></div></>}
     {problem && <p role="alert">{problem}</p>}{notice && <p role="status">{notice}</p>}
   </section>;
 }

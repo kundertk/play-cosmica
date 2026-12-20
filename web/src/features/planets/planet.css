@@ -448,6 +448,9 @@
 
 /* Map order selection uses the same visible source and prompt in both views. */
 .planet-map-node[data-selection-source] .planet-map-globe { outline: 3px solid #f3d77c; outline-offset: 4px; }
+.planet-map-node[data-movement-status=valid]:not([data-selection-source]) .planet-map-globe { outline: 2px solid #8adbb1; outline-offset: 3px; }
+.planet-map-node[data-movement-status=invalid]:not([data-selection-source]) { opacity: .35; }
+.planet-map-node[data-movement-status=unknown]:not([data-selection-source]) { opacity: .65; }
 .planet-map-movement:disabled, .planet-map-route:disabled { pointer-events: none; opacity: .5; }
 .map-selection-prompt { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .7rem; border: 1px solid #d9bd65; border-radius: .5rem; background: #302b1e; color: #fff0bd; font-size: .8rem; }
 .game-galaxy-map > .map-selection-prompt { position: absolute; z-index: 6; top: .6rem; left: 50%; transform: translateX(-50%); width: min(32rem, calc(100% - 2rem)); }
