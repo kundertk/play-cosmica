@@ -320,6 +320,7 @@ class ResearchOut(BaseModel):
     used_points: int
     target_id: str | None = None
     target_ids: list[str] = []
+    target_steps: dict[str, list[str]] = {}
     technologies: list[ResearchTechnologyOut]
 
 

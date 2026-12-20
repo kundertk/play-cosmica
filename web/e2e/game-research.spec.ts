@@ -127,7 +127,7 @@ test('spread available research evenly and persist each allocation', async ({ pa
 test('choose and remove multiple research targets', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   let targets: string[] = [];
-  const state = () => ({ target_ids: targets, available_points: 10, used_points: 0, technologies: [
+  const state = () => ({ target_ids: targets, target_steps: Object.fromEntries(targets.map((id) => [id, [id]])), available_points: 10, used_points: 0, technologies: [
     { id: '0', completed: true, current_points: 100, ordered_points: 0 },
     { id: '2', completed: false, current_points: 0, ordered_points: 0 },
     { id: '3', completed: false, current_points: 0, ordered_points: 0 },
@@ -144,6 +144,8 @@ test('choose and remove multiple research targets', async ({ page }) => {
   await page.getByRole('button', { name: 'Starship Design Available' }).click();
   await details.getByRole('button', { name: 'Add Starship Design target' }).click();
   await expect(details).toContainText('Research targets: Industry, Starship Design');
+  await expect(details.getByRole('list', { name: 'Research target progress' })).toContainText('Next: Industry');
+  await expect(details.getByRole('list', { name: 'Research target progress' })).toContainText('Next: Starship Design');
   await expect(page.getByRole('button', { name: 'Industry Available' })).toHaveAttribute('data-targeted', 'true');
   await expect(page.getByRole('button', { name: 'Starship Design Available' })).toHaveAttribute('data-targeted', 'true');
   await page.reload();

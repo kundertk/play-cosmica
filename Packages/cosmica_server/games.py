@@ -1274,6 +1274,8 @@ class GameService:
         return {'available_points': empire.rpAvail, 'used_points': empire.rpUsed,
                 'target_id': next(iter(GameService._research_targets(empire)), None),
                 'target_ids': GameService._research_targets(empire),
+                'target_steps': {id: [tech.id for tech in GameService._research_frontier(empire, id)]
+                                 for id in GameService._research_targets(empire)},
                 'technologies': [{'id': tech.id, 'completed': bool(tech.complete),
                                   'current_points': tech.currentPoints, 'ordered_points': points.get(tech.id, 0)}
                                  for tech in empire.techTree.values()]}

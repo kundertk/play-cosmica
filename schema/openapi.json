@@ -3255,6 +3255,17 @@
             "title": "Target Ids",
             "type": "array"
           },
+          "target_steps": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Target Steps",
+            "type": "object"
+          },
           "technologies": {
             "items": {
               "$ref": "#/components/schemas/ResearchTechnologyOut"

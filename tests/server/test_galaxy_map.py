@@ -241,6 +241,7 @@ def test_multiple_research_targets_preserve_legacy_and_share_points(server):
     response = visitor.put(API + '/demo/research-targets', json={'target_ids': ids})
     assert response.status_code == 200, response.text
     assert visitor.get(API + '/demo/research').json()['target_ids'] == ids
+    assert response.json()['target_steps'] == {ids[0]: [ids[0]], ids[1]: [ids[1]]}
     galaxy = server.games._demo_galaxy()
     GameService._auto_research(galaxy)
     orders = galaxy.empires['1'].getMyOrdersByRound('techOrders')

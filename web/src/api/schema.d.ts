@@ -3144,6 +3144,13 @@ export interface components {
              * @default []
              */
             target_ids: string[];
+            /**
+             * Target Steps
+             * @default {}
+             */
+            target_steps: {
+                [key: string]: string[];
+            };
             /** Technologies */
             technologies: components["schemas"]["ResearchTechnologyOut"][];
             /** Used Points */
