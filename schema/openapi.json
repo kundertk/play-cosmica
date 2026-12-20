@@ -3236,6 +3236,14 @@
             "title": "Available Points",
             "type": "integer"
           },
+          "previous_allocations": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "default": {},
+            "title": "Previous Allocations",
+            "type": "object"
+          },
           "target_id": {
             "anyOf": [
               {

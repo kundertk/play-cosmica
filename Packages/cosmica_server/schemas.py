@@ -321,6 +321,7 @@ class ResearchOut(BaseModel):
     target_id: str | None = None
     target_ids: list[str] = []
     target_steps: dict[str, list[str]] = {}
+    previous_allocations: dict[str, int] = {}
     technologies: list[ResearchTechnologyOut]
 
 

@@ -155,3 +155,23 @@ test('choose and remove multiple research targets', async ({ page }) => {
   await details.getByRole('button', { name: 'Clear all targets' }).click();
   await expect(details).toContainText('Research targets: None');
 });
+
+test('repeat previous allocations within available points', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const orders: Record<string, number> = { '2': 0, '3': 0 };
+  await page.route('**/api/v1/demo/research**', (route) => {
+    if (route.request().method() === 'PUT') orders[route.request().url().split('/').at(-1)!] = route.request().postDataJSON().points;
+    const used = orders['2']! + orders['3']!;
+    return route.fulfill({ json: { previous_allocations: { '2': 10, '3': 10 }, available_points: 15 - used, used_points: used, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: orders['2'] },
+      { id: '3', completed: false, current_points: 0, ordered_points: orders['3'] },
+    ] } });
+  });
+  await page.goto('/game-demo/research');
+  await page.getByRole('button', { name: 'Repeat last round' }).click();
+  await expect.poll(() => orders['2']! + orders['3']!).toBe(15);
+  expect(orders).toEqual({ '2': 10, '3': 5 });
+  await page.reload();
+  await expect(page.getByText(/0 research points available/)).toBeVisible();
+});

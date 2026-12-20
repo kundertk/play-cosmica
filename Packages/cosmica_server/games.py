@@ -1276,6 +1276,7 @@ class GameService:
                 'target_ids': GameService._research_targets(empire),
                 'target_steps': {id: [tech.id for tech in GameService._research_frontier(empire, id)]
                                  for id in GameService._research_targets(empire)},
+                'previous_allocations': getattr(empire, 'previous_research_allocations', {}),
                 'technologies': [{'id': tech.id, 'completed': bool(tech.complete),
                                   'current_points': tech.currentPoints, 'ordered_points': points.get(tech.id, 0)}
                                  for tech in empire.techTree.values()]}
@@ -1539,6 +1540,12 @@ class GameService:
             try:
                 try:
                     GameService._auto_research(galaxy)
+                    for empire_id, empire in galaxy.empires.items():
+                        if empire_id != '0' and not empire.ai:
+                            empire.previous_research_allocations = {
+                                order['type']: int(order['value'])
+                                for order in empire.getMyOrdersByRound('techOrders').values()
+                                if int(order['value']) > 0}
                 except Exception as exc:
                     log.exception('Automatic research failed in round %s', round_number)
                     return 'Automatic research failed: %s' % exc

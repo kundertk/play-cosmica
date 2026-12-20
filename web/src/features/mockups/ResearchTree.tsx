@@ -153,6 +153,22 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     }
     for (const target of targets) if (target.value !== allocated(target.id)) allocate(target.id, target.value);
   }
+  const repeatable = Object.entries(base?.previous_allocations ?? {}).flatMap(([id, previous]) => {
+    const tech = byId.get(id);
+    if (!tech || !state.has(id) || completedIds.has(id) || !available(tech)) return [];
+    const current = allocated(id);
+    const add = Math.max(0, Math.min(previous - current, tech.cost - progressFor(id) - current));
+    return add ? [{ id, current, add }] : [];
+  });
+  function repeatPrevious() {
+    let availablePoints = remainingPoints;
+    for (const item of repeatable) {
+      const add = Math.min(item.add, availablePoints);
+      if (add > 0) allocate(item.id, item.current + add);
+      availablePoints -= add;
+      if (availablePoints <= 0) break;
+    }
+  }
   async function changeTarget(target: string[]) {
     if (!onSetTarget) return;
     setTargetBusy(true); setError('');
@@ -227,7 +243,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
         {onSetTarget && base && <div className="space-y-2"><p>Research targets: {targets.length ? targets.map((id) => byId.get(id)?.name ?? id).join(', ') : 'None'}</p><p className="text-sm text-muted-foreground">Unused points are spread across the available steps for these targets at round end; shared prerequisites are counted once. Manual allocations take priority for that round.</p>{targets.length > 0 && <ul aria-label="Research target progress" className="space-y-2">{targets.map((id) => { const tech = byId.get(id); const steps = base.target_steps?.[id]; const done = completedIds.has(id); return <li key={id} className="rounded border border-border p-2 text-sm"><strong>{tech?.name ?? id}</strong>{tech && <span> · {progressFor(id)} / {tech.cost} points</span>}<span className="block text-muted-foreground">{done ? 'Completed' : steps === undefined ? 'Next steps unavailable' : steps.length ? `Next: ${steps.map((step) => byId.get(step)?.name ?? step).join(', ')}` : 'No eligible step currently available'}</span></li>; })}</ul>}{targets.includes(selected.id) ? <Button type="button" variant="outline" disabled={targetBusy} onClick={() => void changeTarget(targets.filter((id) => id !== selected.id))}>Remove {selected.name} target</Button> : !completedIds.has(selected.id) && <Button type="button" variant="outline" disabled={targetBusy} onClick={() => void changeTarget([...targets, selected.id])}>Add {selected.name} target</Button>}{targets.length > 0 && <Button type="button" variant="ghost" disabled={targetBusy} onClick={() => void changeTarget([])}>Clear all targets</Button>}</div>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <div className="research-increments" role="group" aria-label="Remove research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => { const next = Math.max(0, (onAllocate ? allocated(selected.id) : Number(amount) || 0) - step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>−{step}</Button>)}</div>}
-        {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
+        {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={remainingPoints === 0 || repeatable.length === 0} onClick={repeatPrevious}>Repeat last round</Button><p className="text-xs text-muted-foreground">Repeat uses available points to restore last round's eligible allocations without reducing current orders.</p><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
         <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}
       </aside>
     </div>

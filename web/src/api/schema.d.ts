@@ -3137,6 +3137,13 @@ export interface components {
         ResearchOut: {
             /** Available Points */
             available_points: number;
+            /**
+             * Previous Allocations
+             * @default {}
+             */
+            previous_allocations: {
+                [key: string]: number;
+            };
             /** Target Id */
             target_id?: string | null;
             /**

@@ -219,6 +219,7 @@ def test_automatic_research_is_reported_at_round_end(server):
     reports = visitor.get(API + '/demo/mail').json()
     report = next(row for row in reports if row['subject'].startswith('Automatic research allocation'))
     assert any(target.name in line and '7 points' in line for line in report['body'])
+    assert visitor.get(API + '/demo/research').json()['previous_allocations'] == {target.id: 7}
 
 
 def test_multiple_research_targets_preserve_legacy_and_share_points(server):
