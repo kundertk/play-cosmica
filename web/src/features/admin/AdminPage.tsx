@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { api } from '@/api/client';
@@ -143,6 +143,11 @@ function Games() {
 
 function GameRow({ game, reload }: { game: Game; reload: () => Promise<void> }) {
   const [error, setError] = useState<string | null>(null);
+  const [turns, setTurns] = useState('10');
+  const [progress, setProgress] = useState('');
+  const [running, setRunning] = useState(false);
+  const run = useRef<{ stop: boolean } | null>(null);
+  useEffect(() => () => { if (run.current) run.current.stop = true; }, []);
   async function act(action: () => Promise<unknown>, confirmText?: string) {
     if (confirmText && !window.confirm(confirmText)) return;
     setError(null);
@@ -151,6 +156,33 @@ function GameRow({ game, reload }: { game: Game; reload: () => Promise<void> }) 
       await reload();
     } catch (e) {
       setError(errorText(e));
+    }
+  }
+  async function simulate() {
+    const count = Number(turns);
+    if (!Number.isInteger(count) || count < 1 || count > 100) { setError('Choose a whole number of rounds between 1 and 100.'); return; }
+    if (run.current || !window.confirm(`Advance "${game.name}" by up to ${count} rounds? This changes the live game and processes all players’ orders.`)) return;
+    const job = { stop: false };
+    run.current = job; setRunning(true); setError(null); setProgress(`Completed 0 of ${count} rounds.`);
+    let completed = 0, expectedRound = game.round;
+    try {
+      while (completed < count && !job.stop) {
+        const result = await api.admin.forceRound(game.id);
+        completed += 1;
+        setProgress(`Completed ${completed} of ${count} rounds · current round ${result.round}.`);
+        if (result.state !== 'running') { setProgress(`Stopped after ${completed} of ${count} rounds: the game finished.`); break; }
+        if (result.round !== expectedRound + 1) {
+          setError(`Stopped after ${completed} rounds because the game changed concurrently. Check the current round before continuing.`);
+          break;
+        }
+        expectedRound = result.round;
+      }
+      if (job.stop) setProgress(`Stopped after ${completed} of ${count} rounds.`);
+    } catch (e) {
+      setError(`Stopped after ${completed} completed ${completed === 1 ? 'round' : 'rounds'}: ${errorText(e)}. The current round may have completed; refresh the game before retrying.`);
+    } finally {
+      run.current = null; setRunning(false);
+      try { await reload(); } catch { /* The next refresh can show the latest state. */ }
     }
   }
   const link = game.code ? `${location.origin}/register?code=${game.code}` : null;
@@ -178,10 +210,13 @@ function GameRow({ game, reload }: { game: Game; reload: () => Promise<void> }) 
           {game.kind === 'galaxy' && (game.state === 'running' || game.state === 'finished') && <Link className="inline-flex items-center rounded-md border border-border px-3 py-1 text-sm underline" to={`/admin/games/${encodeURIComponent(game.id)}/observe`}>Observe empire</Link>}
           {game.state === 'open' && <Button size="sm" disabled={game.player_count < (game.kind === 'arena' ? 2 : 1)} onClick={() => void act(() => api.admin.start(game.id))}>Start</Button>}
           {game.state === 'open' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.newCode(game.id))}>New code</Button>}
-          {game.state === 'running' && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.forceRound(game.id), 'End the round now?')}>End round now</Button>}
-          {(game.state === 'open' || game.state === 'running') && <Button size="sm" variant="outline" onClick={() => void act(() => api.admin.end(game.id), 'End this game?')}>End game</Button>}
-          {game.state !== 'starting' && <Button size="sm" variant="destructive" onClick={() => void act(() => api.admin.deleteGame(game.id), `Delete "${game.name}"? Its players are removed.`)}>Delete</Button>}
+          {game.state === 'running' && <Button size="sm" variant="outline" disabled={running} onClick={() => void act(() => api.admin.forceRound(game.id), 'End the round now?')}>End round now</Button>}
+          {(game.state === 'open' || game.state === 'running') && <Button size="sm" variant="outline" disabled={running} onClick={() => void act(() => api.admin.end(game.id), 'End this game?')}>End game</Button>}
+          {game.state !== 'starting' && <Button size="sm" variant="destructive" disabled={running} onClick={() => void act(() => api.admin.deleteGame(game.id), `Delete "${game.name}"? Its players are removed.`)}>Delete</Button>}
         </div>
+        {game.state === 'running' && <div className="flex flex-wrap items-end gap-2"><label className="text-sm">Rounds to simulate<Input aria-label={`Rounds to simulate for ${game.name}`} type="number" min={1} max={100} step={1} value={turns} disabled={running} onChange={(event) => setTurns(event.target.value)} /></label>{running ? <Button size="sm" variant="outline" onClick={() => { if (run.current) run.current.stop = true; setProgress('Stopping after the current round…'); }}>Stop</Button> : <Button size="sm" variant="outline" onClick={() => void simulate()}>Simulate rounds</Button>}</div>}
+        {game.state === 'running' && <p className="text-xs text-muted-foreground">Advances this live game one round at a time while this page stays open. Stop takes effect after the current round.</p>}
+        {progress && <p role="status">{progress}</p>}
         <Problem text={error ?? game.last_error ?? null} />
       </CardContent>
     </Card>

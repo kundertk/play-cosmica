@@ -102,6 +102,15 @@ class TestDeadline:
         assert admin.post(API + '/admin/games/%s/force-round' % gid).json()['round'] == before + 1
         assert p1.post(API + '/admin/games/%s/force-round' % gid).status_code == 403
 
+    def test_admin_can_advance_multiple_rounds_using_normal_round_processing(self, server):
+        admin, p1, _, gid = two_player_game(server)
+        before = status(p1, gid)['round']
+        for offset in range(1, 4):
+            result = admin.post(API + '/admin/games/%s/force-round' % gid)
+            assert result.status_code == 200, result.text
+            assert result.json()['round'] == before + offset
+        assert status(p1, gid)['round'] == before + 3
+
     def test_force_end_needs_a_running_game(self, server):
         admin = server.admin()
         game = server.create_game(admin)

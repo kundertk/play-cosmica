@@ -67,6 +67,8 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 
 Admins can choose **Observe empire** for a running galaxy on the Admin page. The full-screen observer shows the selected empire's view, pending orders, reports, and available intelligence without allowing changes. The Activity tab groups AI decisions by round and lets you copy them. AI activity starts recording when this feature is enabled; earlier decisions are unavailable.
 
+The Admin page can also advance a running game by 1–100 rounds. This processes the live game's orders one round at a time; keep the page open while it runs. Stop takes effect after the current round.
+
 ## Running the web server
 
 `scripts/server run` serves the built web app (`web/dist`, made by `scripts/setup`) and the API on port 8000. Settings are
