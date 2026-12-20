@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { DesignCheck, DesignIn, DesignOut, QuadSpec } from '@/api/client';
@@ -56,6 +56,8 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [quad, setQuad] = useState<Quad>('fore');
   const [check, setCheck] = useState<DesignCheck | null>(null);
+  const [checkedDraft, setCheckedDraft] = useState('');
+  const initialDraft = useRef<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [researchedOnly, setResearchedOnly] = useState(true);
@@ -63,7 +65,11 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
 
   // the starting point: a saved design, a copy of one, or an empty design of the kind asked for
   useEffect(() => {
-    if (loaded.data) setDraft(fromDesign(loaded.data, from ? `Copy of ${loaded.data.name}`.slice(0, 40) : undefined));
+    if (loaded.data) {
+      const next = fromDesign(loaded.data, from ? `Copy of ${loaded.data.name}`.slice(0, 40) : undefined);
+      initialDraft.current = JSON.stringify(next);
+      setDraft(next);
+    }
     else if (!id && !from && newKind && lookup) {
       if (search.get('lab') === '1') {
         try {
@@ -72,7 +78,9 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
             const design = JSON.parse(saved) as DesignIn;
             const quads = emptyQuads();
             for (const side of QUADS) quads[side] = { components: design.quads?.[side]?.components ?? [], weapons: design.quads?.[side]?.weapons ?? [] };
-            setDraft({ ...design, quads });
+            const next = { ...design, quads };
+            initialDraft.current = JSON.stringify(next);
+            setDraft(next);
             return;
           }
         } catch { /* Fall back to an empty design if the draft is invalid. */ }
@@ -80,7 +88,11 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
       const kind = newKind === 'drone' ? 'drone' : 'ship';
       const hulls = (kind === 'ship' ? lookup.catalog.ship_hulls : lookup.catalog.drone_hulls) as HullInfo[];
       const first = hulls.find((item) => !galaxy || item.researched);
-      if (first) setDraft({ kind, name: kind === 'ship' ? 'New ship' : 'New drone', hull: first.id as string, quads: emptyQuads() });
+      if (first) {
+        const next = { kind, name: '', hull: first.id as string, quads: emptyQuads() } as Draft;
+        initialDraft.current = JSON.stringify(next);
+        setDraft(next);
+      }
     }
   }, [loaded.data, id, from, newKind, lookup]);
 
@@ -88,8 +100,10 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   useEffect(() => {
     if (!draft) return undefined;
     let live = true;
+    const signature = JSON.stringify(draft);
+    const validationDraft = { ...draft, name: draft.name.trim() || 'Untitled' };
     const timer = setTimeout(() => {
-      (galaxy ? api.galaxyCheckDesign(base, draft) : api.checkDesign(draft)).then((c) => live && setCheck(c), (e: unknown) => live && setCheck({ ok: false, errors: [errorText(e)], warnings: [], stats: null }));
+      (galaxy ? api.galaxyCheckDesign(base, validationDraft) : api.checkDesign(validationDraft)).then((c) => { if (live) { setCheck(c); setCheckedDraft(signature); } }, (e: unknown) => { if (live) { setCheck({ ok: false, errors: [errorText(e)], warnings: [], stats: null }); setCheckedDraft(signature); } });
     }, 250);
     return () => {
       live = false;
@@ -97,8 +111,20 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
     };
   }, [draft, galaxy, base]);
 
+  const dirty = !!draft && initialDraft.current !== null && JSON.stringify(draft) !== initialDraft.current;
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => { if (dirty) { event.preventDefault(); event.returnValue = ''; } };
+    const confirmLink = (event: MouseEvent) => {
+      const anchor = (event.target as Element | null)?.closest('a[href]');
+      if (dirty && anchor && !window.confirm('Discard your unsaved design changes?')) { event.preventDefault(); event.stopPropagation(); }
+    };
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', confirmLink, true);
+    return () => { window.removeEventListener('beforeunload', warn); document.removeEventListener('click', confirmLink, true); };
+  }, [dirty]);
+
   if (loaded.error || gameData.error) return <p role="alert" className="text-sm text-red-400">{loaded.error || gameData.error}</p>;
-  if (!draft || !lookup) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  if (!draft || !lookup) return <p className="text-sm text-muted-foreground">{lookup && !id && !from && newKind ? 'No researched hull is available for this design.' : 'Loading…'}</p>;
 
   const hulls = (draft.kind === 'ship' ? lookup.catalog.ship_hulls : lookup.catalog.drone_hulls) as HullInfo[];
   const hull = hulls.find((h) => h.id === draft.hull);
@@ -129,12 +155,13 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   };
 
   async function save() {
-    if (!draft) return;
+    if (!draft || !check?.ok || checkedDraft !== JSON.stringify(draft) || !draft.name.trim()) return;
     setBusy(true);
     setMessage(null);
     try {
       if (galaxy) {
         const saved = await api.galaxySaveDesign(base, draft, id);
+        initialDraft.current = JSON.stringify(draft);
         navigate(`${designPath}/${encodeURIComponent(saved)}`);
         await gameData.reload();
         setMessage({ text: 'Saved.', ok: true });
@@ -142,10 +169,12 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
       }
       if (id && !stock) {
         await api.updateDesign(id, draft);
+        initialDraft.current = JSON.stringify(draft);
         await loaded.reload();
         setMessage({ text: 'Saved.', ok: true });
       } else {
         const made = await api.createDesign(draft);
+        initialDraft.current = JSON.stringify(draft);
         navigate(`/designs/${encodeURIComponent(made.id)}`);
       }
     } catch (e) {
@@ -189,7 +218,7 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
         <CardContent className="grid gap-3 sm:grid-cols-2">
           {galaxy && <label className="flex items-center gap-2 sm:col-span-2"><input type="checkbox" checked={researchedOnly} onChange={(event) => setResearchedOnly(event.target.checked)} />Show only researched technology</label>}
           <Field label="Name" htmlFor="design-name">
-            <Input id="design-name" value={draft.name} maxLength={40} disabled={readOnly} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
+            <Input id="design-name" value={draft.name} placeholder="Give this design a name" maxLength={40} disabled={readOnly} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
           </Field>
           <Field label="Hull" htmlFor="design-hull">
             <NativeSelect id="design-hull" value={draft.hull} disabled={readOnly} onChange={(e) => change((d) => ({ ...d, hull: e.target.value }))}>
@@ -212,7 +241,7 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
           <p className="flex flex-wrap items-center gap-2">
             <span>Battle Value</span>
             <strong className="text-lg tabular-nums" data-testid="design-value">{stats ? stats.battle_value : '–'}</strong>
-            {check && <Badge variant={check.ok ? 'default' : 'destructive'}>{check.ok ? 'Valid' : 'Not valid'}</Badge>}
+            {check && checkedDraft === JSON.stringify(draft) && <Badge variant={check.ok ? 'default' : 'destructive'}>{check.ok ? 'Valid' : 'Not valid'}</Badge>}
           </p>
           {stats && (
             <p className="text-xs text-muted-foreground">
@@ -220,6 +249,8 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
               {stats.marines > 0 && ` · marines ${stats.marines}`}
             </p>
           )}
+          {stats && <p>Cost: {Object.entries(stats.cost).map(([resource, value]) => `${resource.toUpperCase()} ${value.toLocaleString()}`).join(' · ')}{!galaxy && ' (excludes carried drones)'}</p>}
+          {checkedDraft !== JSON.stringify(draft) && <p className="text-muted-foreground">Checking design…</p>}
           {check?.errors.map((e) => <p key={e} role="alert" className="text-red-400">{e}</p>)}
           {check?.warnings.map((w) => <p key={w} className="text-amber-400">{w}</p>)}
         </CardContent>
@@ -246,7 +277,8 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
       {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-sm text-green-400' : 'text-sm text-red-400'}>{message.text}</p>}
       {!readOnly && (
         <div className="flex gap-2">
-          <Button disabled={busy || check?.ok === false || draft.name.trim() === ''} onClick={() => void save()}>{id ? 'Save' : 'Save design'}</Button>
+          <Button disabled={busy || !check?.ok || checkedDraft !== JSON.stringify(draft) || draft.name.trim() === ''} onClick={() => void save()}>{id ? 'Save' : 'Save design'}</Button>
+          <Button variant="outline" onClick={() => { if (!dirty || window.confirm('Discard your unsaved design changes?')) navigate(designPath); }}>Cancel</Button>
         </div>
       )}
     </div>

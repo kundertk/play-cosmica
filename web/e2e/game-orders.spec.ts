@@ -11,7 +11,7 @@ test('review and cancel orders from multiple game systems', async ({ page }) => 
     if (route.request().method() === 'PUT') points = route.request().postDataJSON().points;
     return route.fulfill({ json: { technologies: [{ id: '2', ordered_points: points }] } });
   });
-  await page.route('**/api/v1/demo/production', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/demo/production', (route) => route.fulfill({ json: { ship_designs: [{ id: '4', name: 'Patrol' }], regiments: [], orders: [{ id: '1', system_id: '1', operation: 'Add Ship', value: '3-4' }] } }));
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: [
     { id: 's1', kind: 'ship', name: 'Explorer', from_system: '1', to_system: '2' },
   ] }));
@@ -20,8 +20,30 @@ test('review and cancel orders from multiple game systems', async ({ page }) => 
   await page.goto('/game-demo/orders');
   await expect(page.getByText('Research · Industry · 25 points')).toBeVisible();
   await expect(page.getByText('Explorer · Haven → Orion')).toBeVisible();
+  await expect(page.getByText('Haven · Build 3 × Patrol')).toBeVisible();
   await page.getByRole('button', { name: 'Cancel Research · Industry · 25 points' }).click();
   await expect(page.getByText('Research · Industry · 25 points')).toHaveCount(0);
   await expect(page.getByText('Order cancelled.')).toBeVisible();
   await expect(page.getByText('Explorer · Haven → Orion')).toBeVisible();
+});
+
+test('turn controls on orders use the lobby ready action', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', is_admin: false } }));
+  let ready = false;
+  let calls = 0;
+  const game = () => ({ id: 'test', kind: 'galaxy', state: 'running', round: 9, round_ends_at: null, players: [{ nickname: 'Pilot', is_you: true, ready }] });
+  await page.route('**/api/v1/games/test/ready', (route) => { calls++; ready = route.request().postDataJSON().ready; return route.fulfill({ json: game() }); });
+  await page.route('**/api/v1/games/test', (route) => route.fulfill({ json: game() }));
+  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { round: 9, industry_options: [], systems: [] } }));
+  await page.route('**/api/v1/games/test/research', (route) => route.fulfill({ json: { technologies: [] } }));
+  await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/games/test/market', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/games/test/diplomacy', (route) => route.fulfill({ json: { empires: [] } }));
+  await page.goto('/games/test/orders');
+  await expect(page.getByRole('region', { name: 'Turn status' })).toContainText('Round 9');
+  await page.getByRole('button', { name: 'End my turn' }).click();
+  await expect(page.getByRole('button', { name: 'Take back my turn' })).toBeVisible();
+  expect(calls).toBe(1);
 });

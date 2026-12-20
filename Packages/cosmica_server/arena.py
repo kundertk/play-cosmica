@@ -125,10 +125,10 @@ class ArenaService:
         return self._catalog
 
     def list_designs(self, account):
-        out = [self._design_out(d['id'], d['spec'], stock=d) for d in self.stock.all()]
+        out = [self._design_out(d['id'], d['spec'], stock=d, with_stats=True) for d in self.stock.all()]
         with self.db() as s:
             rows = s.scalars(select(Design).where(Design.account_id == account.id).order_by(Design.name, Design.created_at)).all()
-            out += [self._design_out(r.id, self._row_spec(r)) for r in rows]
+            out += [self._design_out(r.id, self._row_spec(r), with_stats=True) for r in rows]
         return out
 
     def get_design(self, account, ref):

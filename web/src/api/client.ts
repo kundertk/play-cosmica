@@ -95,6 +95,7 @@ export const api = {
   galaxyDesigner: (base: string) => get<GalaxyDesigner>(`${base}/designer`),
   galaxyCheckDesign: (base: string, body: DesignIn) => post<DesignCheck>(`${base}/designer/check`, body),
   galaxySaveDesign: (base: string, body: DesignIn, id?: string) => id ? request<string>('PUT', `${base}/designer/designs/${encodeURIComponent(id)}`, body) : post<string>(`${base}/designer/designs`, body),
+  galaxyImportDesign: (base: string, id: string) => post<string>(`${base}/designer/import/${encodeURIComponent(id)}`, {}),
   demoProductionOrder: (body: ProductionOrder) => post<Production>('/demo/production/orders', body),
   demoProductionPreview: (body: ProductionOrder) => post<ProductionPreview>('/demo/production/preview', body),
   demoCancelProduction: (id: string) => request<Production>('DELETE', `/demo/production/orders/${encodeURIComponent(id)}`),

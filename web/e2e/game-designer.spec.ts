@@ -29,3 +29,29 @@ test('filter galaxy technology and copy a design in the shared editor', async ({
   await expect(page).toHaveURL(/designs\/ship(%3A|:)2/);
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('My Patrol');
 });
+
+test('browse by type and prevent saving an invalid unnamed drone', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const hull = { id: '101', name: 'Light drone', abr: 'LND', function: 'drone', slots: 4, hard_points: { fore: [], aft: [], port: [], star: [] }, researched: true, required_technology: 'Drones' };
+  const catalog = { ship_hulls: [], drone_hulls: [hull], components: [], weapons: [], component_limits: {}, weapon_limits: {} };
+  const design = { id: 'drone:1', kind: 'drone', name: 'Spark', hull: '101', hull_name: 'Light drone', hull_abr: 'LND', stock: false, ok: true, researched: true, battle_value: 10, errors: [], warnings: [], stats: null, quads: {} };
+  await page.route('**/api/v1/demo/designer**', (route) => route.fulfill({ json: route.request().url().endsWith('/check') ? { ok: false, errors: ['Your Drone Design does not have any Power Plant components'], warnings: [], stats: null } : { catalog, designs_left: 5, designs: [design] } }));
+  await page.goto('/game-demo/designs');
+  await page.getByRole('button', { name: 'Ships', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Spark' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Drones', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Spark' })).toBeVisible();
+  await page.getByLabel('Search designs').fill('carrier');
+  await expect(page.getByRole('heading', { name: 'Spark' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'New drone' }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('');
+  await expect(page.getByText('Not valid')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save design' })).toBeDisabled();
+  await page.getByLabel('Name', { exact: true }).fill('Test drone');
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Test drone');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page).toHaveURL(/game-demo\/designs$/);
+});

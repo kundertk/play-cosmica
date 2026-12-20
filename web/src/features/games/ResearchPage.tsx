@@ -4,11 +4,17 @@ import { api } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { ResearchTree } from '@/features/mockups/ResearchTree';
 import { useAuth } from '@/features/auth/AuthContext';
+import industryData from '../../../../Data/industrydata.csv?raw';
+
+const researchCenters = industryData.trim().split(/\r?\n/).slice(1).map((line) => line.split(','))
+  .filter((row) => ['BRC', 'ARC', 'IRC'].includes(row[2] ?? ''))
+  .map((row) => ({ id: row[0]!, output: Number(row[10]) }));
 
 export function ResearchPage({ demo = false }: { demo?: boolean }) {
   const { id = '' } = useParams();
   const { onEvent } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoResearch() : api.research(id), [demo, id]);
+  const map = useAsync(() => demo ? api.demoMap() : api.galaxyMap(id), [demo, id]);
   useEffect(() => {
     if (!demo) return onEvent((event) => { if (event.game_id === id) void reload(); });
     const timer = window.setInterval(() => void reload(), 10000);
@@ -18,10 +24,11 @@ export function ResearchPage({ demo = false }: { demo?: boolean }) {
     <Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link>
     {demo && <p className="text-sm text-muted-foreground">Shared demo research · changes apply to everyone.</p>}
     {error && <p role="alert">{error}</p>}
-    {data ? <ResearchTree research={data} onAllocate={async (techId, points) => {
-      if (demo) await api.demoSetResearch(techId, points);
-      else await api.setResearch(id, techId, points);
-      await reload();
-    }} /> : !error && <p>Loading research…</p>}
+    {data ? <ResearchTree research={data} income={map.data ? (() => {
+      const systems = map.data.systems.filter((system) => system.owner_id === map.data!.empire_id);
+      const centers = researchCenters.reduce((count, center) => count + systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
+      const points = researchCenters.reduce((count, center) => count + center.output * systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
+      return { centers, points };
+    })() : undefined} onAllocate={(techId, points) => demo ? api.demoSetResearch(techId, points) : api.setResearch(id, techId, points)} /> : !error && <p>Loading research…</p>}
   </div>;
 }

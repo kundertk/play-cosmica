@@ -408,6 +408,10 @@ def create_app(settings=None, factory=None):
     def galaxy_update_design(game_id: str, ref: str, body: S.DesignIn, account=Depends(current_account)):
         return games.designer(account, game_id, 'save', body.model_dump(), ref)
 
+    @gr.post('/{game_id}/designer/import/{ref}', response_model=str)
+    def galaxy_import_design(game_id: str, ref: str, account=Depends(current_account)):
+        return games.designer(account, game_id, 'import', ref=ref)
+
     @gr.delete('/{game_id}/production/orders/{order_id}', response_model=S.ProductionOut)
     def cancel_production(game_id: str, order_id: str, account=Depends(current_account)):
         return games.production(account, game_id, cancel_id=order_id)

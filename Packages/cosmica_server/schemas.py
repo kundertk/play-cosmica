@@ -173,6 +173,9 @@ class ProductionOptionOut(BaseModel):
     id: str
     name: str
     researched: bool
+    power: float | None = None
+    bonuses: dict[str, float] | None = None
+    cost: dict[str, float] | None = None
 
 
 class ProductionOrderOut(BaseModel):
@@ -180,6 +183,9 @@ class ProductionOrderOut(BaseModel):
     system_id: str
     operation: str
     value: str
+    cost_paid: dict[str, float] | None = None
+    shipyard_capacity_used: float | None = None
+    military_capacity_used: float | None = None
 
 
 class ProductionOut(BaseModel):

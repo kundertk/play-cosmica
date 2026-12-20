@@ -125,4 +125,7 @@ def save(lab, galaxy, empire, spec, ref=None):
     outcome = generator(spec['name'], spec['hull'], comp, weapons)
     if not isinstance(outcome, tuple):
         raise bad_request('invalid_design', str(outcome))
+    # The legacy generator prefixes the hull and internal ID. Preserve the name
+    # the player chose so the library, designer and shipyard agree.
+    table[outcome[0]].name = spec['name']
     return kind + ':' + outcome[0]

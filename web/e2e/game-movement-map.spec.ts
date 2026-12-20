@@ -29,6 +29,8 @@ test('select all units and choose their destination on the planet map', async ({
   const units = page.getByRole('region', { name: 'Unit movement' });
   await expect(units.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
   await units.getByRole('button', { name: 'Select all' }).click();
+  await expect(units.getByLabel('Destination').getByRole('option', { name: 'Port · connected' })).toHaveCount(1);
+  await expect(units.getByLabel('Destination').getByRole('option', { name: 'Farpoint · requires warp gates' })).toHaveCount(1);
   await expect(units.getByLabel('Resolute')).toBeChecked();
   await expect(units.getByLabel('Vigilant')).toBeChecked();
   await units.getByRole('button', { name: 'Clear selection' }).click();

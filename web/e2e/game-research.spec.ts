@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test('allocate real demo research as a total', async ({ page }) => {
+test('research adjustments save immediately and persist after navigation', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   let points = 0;
+  const submitted: number[] = [];
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: { empire_id: '1', systems: [{ owner_id: '1', industry: { '40': 10 } }] } }));
   await page.route('**/api/v1/demo/research**', async (route) => {
-    if (route.request().method() === 'PUT') points = route.request().postDataJSON().points;
+    if (route.request().method() === 'PUT') { points = route.request().postDataJSON().points; submitted.push(points); }
     await route.fulfill({ json: { available_points: 80 - points, used_points: points, technologies: [
       { id: '0', completed: true, current_points: 100, ordered_points: 0 },
       { id: '2', completed: false, current_points: 20, ordered_points: points },
@@ -13,49 +15,87 @@ test('allocate real demo research as a total', async ({ page }) => {
   await page.goto('/game-demo/research');
   const details = page.getByRole('complementary', { name: 'Technology details' });
   await expect(details.getByRole('heading', { name: 'Industry' })).toBeVisible();
+  await expect(page.getByText('150 points per round from 10 research centers currently built')).toBeVisible();
   await details.getByRole('button', { name: '+50', exact: true }).click();
-  await details.getByRole('button', { name: 'Set allocation' }).click();
   await expect(details).toContainText('Current order: 50 points');
+  await expect(details).toContainText('Success chance: 71%');
+  await expect(page.getByText(/30 research points available/)).toBeVisible();
+  await expect(details.getByText('Saved', { exact: true })).toBeVisible();
   await details.getByLabel('Research points', { exact: true }).fill('25');
-  await details.getByRole('button', { name: 'Set allocation' }).click();
   await expect(details).toContainText('Current order: 25 points');
-  await expect(page.getByText('55 research points available')).toBeVisible();
+  await expect(page.getByText(/55 research points available/)).toBeVisible();
+  await expect.poll(() => submitted.at(-1)).toBe(25);
+  await page.reload();
+  await expect(details).toContainText('Current order: 25 points');
+  await details.getByRole('button', { name: 'Clear all allocations' }).click();
+  await expect.poll(() => submitted.at(-1)).toBe(0);
+  await expect(details).toContainText('Current order: 0 points');
 });
 
-test('research increments respect available points, existing orders and remaining technology cost', async ({ page }) => {
+test('research increments cap to available points and failed saves roll back', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   let points = 5;
-  let progress = 20;
-  let pool = 20;
-  const submitted: number[] = [];
+  let fail = false;
   await page.route('**/api/v1/demo/research**', async (route) => {
-    if (route.request().method() === 'PUT') { points = route.request().postDataJSON().points; submitted.push(points); }
-    await route.fulfill({ json: { available_points: pool - points, used_points: points, technologies: [
+    if (route.request().method() === 'PUT') {
+      if (fail) return route.fulfill({ status: 400, json: { error: { message: 'Turn is complete', code: 'turn_complete' } } });
+      points = route.request().postDataJSON().points;
+    }
+    return route.fulfill({ json: { available_points: 20 - points, used_points: points, technologies: [
       { id: '0', completed: true, current_points: 100, ordered_points: 0 },
-      { id: '2', completed: false, current_points: progress, ordered_points: points },
+      { id: '2', completed: false, current_points: 20, ordered_points: points },
     ] } });
   });
   await page.goto('/game-demo/research');
   const details = page.getByRole('complementary', { name: 'Technology details' });
-  const input = details.getByLabel('Research points', { exact: true });
-  await expect(input).toHaveValue('5');
   await details.getByRole('button', { name: '+50', exact: true }).click();
-  await expect(input).toHaveValue('20');
-  await expect(details.getByRole('button', { name: '+10', exact: true })).toBeDisabled();
-  await details.getByRole('button', { name: 'Set allocation' }).click();
-  await expect(details).toContainText('Current order: 20 points');
-  await input.fill('999');
-  await expect(input).toHaveValue('20');
-  await input.fill('3');
+  await expect(details.getByLabel('Research points', { exact: true })).toHaveValue('20');
+  await expect(details.getByText('Saved', { exact: true })).toBeVisible();
+  fail = true;
+  await details.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(details.getByRole('alert')).toContainText('allocation was restored');
+  await expect(details.getByLabel('Research points', { exact: true })).toHaveValue('20');
+});
+
+test('research tree focuses a currently allocated technology when opened', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.route('**/api/v1/demo/research**', (route) => route.fulfill({ json: { available_points: 20, used_points: 10, technologies: [
+    { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+    { id: '2', completed: false, current_points: 0, ordered_points: 0 },
+    { id: '4', completed: false, current_points: 0, ordered_points: 10 },
+  ] } }));
+  await page.goto('/game-demo/research');
+  await expect(page.getByRole('complementary', { name: 'Technology details' }).getByRole('heading', { name: 'Radar' })).toBeVisible();
+  const viewport = page.getByRole('region', { name: 'Technology tree' });
+  const node = viewport.getByRole('button', { name: /Radar/ });
+  await expect(node).toBeInViewport();
+});
+
+test('rapid allocations to different technologies save in order', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const orders: Record<string, number> = { '2': 0, '3': 0 };
+  const requests: string[] = [];
+  await page.route('**/api/v1/demo/research**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const id = route.request().url().split('/').at(-1)!;
+      requests.push(id);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      orders[id] = route.request().postDataJSON().points;
+    }
+    const used = orders['2']! + orders['3']!;
+    return route.fulfill({ json: { available_points: 20 - used, used_points: used, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: orders['2'] },
+      { id: '3', completed: false, current_points: 0, ordered_points: orders['3'] },
+    ] } });
+  });
+  await page.goto('/game-demo/research');
+  const details = page.getByRole('complementary', { name: 'Technology details' });
   await details.getByRole('button', { name: '+10', exact: true }).click();
-  await expect(input).toHaveValue('13');
-  await details.getByRole('button', { name: 'Set allocation' }).click();
-  await expect(details).toContainText('Current order: 13 points');
-  expect(submitted).toEqual([20, 13]);
-  points = 0; progress = 90; pool = 80;
-  await page.reload();
-  await details.getByRole('button', { name: '+50', exact: true }).click();
-  await expect(input).toHaveValue('10');
-  await details.getByRole('button', { name: 'Set allocation' }).click();
-  expect(submitted.at(-1)).toBe(10);
+  await page.getByRole('button', { name: 'Starship Design Available' }).click();
+  await details.getByRole('button', { name: '+10', exact: true }).click();
+  await expect(page.getByText(/0 research points available/)).toBeVisible();
+  await expect.poll(() => orders['3']).toBe(10);
+  expect(orders['2']).toBe(10);
+  expect(requests).toEqual(['2', '3']);
 });

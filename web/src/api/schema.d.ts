@@ -1438,6 +1438,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/games/{game_id}/designer/import/{ref}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Galaxy Import Design */
+        post: operations["galaxy_import_design_api_v1_games__game_id__designer_import__ref__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/games/{game_id}/diplomacy": {
         parameters: {
             query?: never;
@@ -2899,10 +2916,20 @@ export interface components {
         };
         /** ProductionOptionOut */
         ProductionOptionOut: {
+            /** Bonuses */
+            bonuses?: {
+                [key: string]: number;
+            } | null;
+            /** Cost */
+            cost?: {
+                [key: string]: number;
+            } | null;
             /** Id */
             id: string;
             /** Name */
             name: string;
+            /** Power */
+            power?: number | null;
             /** Researched */
             researched: boolean;
         };
@@ -2922,10 +2949,18 @@ export interface components {
         };
         /** ProductionOrderOut */
         ProductionOrderOut: {
+            /** Cost Paid */
+            cost_paid?: {
+                [key: string]: number;
+            } | null;
             /** Id */
             id: string;
+            /** Military Capacity Used */
+            military_capacity_used?: number | null;
             /** Operation */
             operation: string;
+            /** Shipyard Capacity Used */
+            shipyard_capacity_used?: number | null;
             /** System Id */
             system_id: string;
             /** Value */
@@ -10637,6 +10672,92 @@ export interface operations {
                 "application/json": components["schemas"]["DesignIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    galaxy_import_design_api_v1_games__game_id__designer_import__ref__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

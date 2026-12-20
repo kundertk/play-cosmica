@@ -296,12 +296,21 @@ class GameService:
         designs = [{'id': design.id, 'name': design.name, 'researched': bool(design.hasAllTech)}
                    for design in empire.shipDesigns.values() if not design.obsolete]
         regiments = [{'id': unit.id, 'name': unit.name,
-                      'researched': bool(empire.techTree[unit.techReq].complete)}
+                      'researched': bool(empire.techTree[unit.techReq].complete),
+                      'power': unit.power,
+                      'bonuses': {'militia': unit.L, 'infantry': unit.I, 'mechanized': unit.M, 'artillery': unit.A},
+                      'cost': {'cr': unit.costCR, 'al': unit.costAL, 'ec': unit.costEC, 'ia': unit.costIA}}
                      for unit in galaxy.regimentdata.values()]
         operations = {'Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment'}
-        orders = [{'id': order.id, 'system_id': order.system, 'operation': order.type, 'value': order.value}
-                  for order in empire.industryOrders.values()
-                  if order.round == galaxy.currentRound and order.type in operations]
+        orders = []
+        for order in empire.industryOrders.values():
+            if order.round != galaxy.currentRound or order.type not in operations:
+                continue
+            reserved = getattr(order, 'web_reserved', None)
+            orders.append({'id': order.id, 'system_id': order.system, 'operation': order.type, 'value': order.value,
+                           'cost_paid': dict(zip(('cr', 'al', 'ec', 'ia'), reserved['resources'])) if reserved else None,
+                           'shipyard_capacity_used': reserved['shipyard'] if reserved else None,
+                           'military_capacity_used': reserved['military'] if reserved else None})
         return {'ship_designs': designs, 'regiments': regiments, 'orders': orders}
 
     @staticmethod
@@ -403,8 +412,18 @@ class GameService:
                 return self._production_view(original, member.empire_id)
             if original.empires[member.empire_id].roundComplete:
                 raise conflict('turn_complete', 'Take back your turn before changing orders.')
+            if body is not None:
+                request_key = '%s:%s' % (member.empire_id, body['request_id'])
+                previous = getattr(original, 'web_production_requests', {}).get(request_key)
+                if previous is not None:
+                    if previous != body:
+                        raise conflict('request_id_reused', 'This request ID was already used for a different order.')
+                    return self._production_view(original, member.empire_id)
             galaxy = pickle.loads(pickle.dumps(original))
-            self._change_production(galaxy, member.empire_id, body, cancel_id)
+            actual = self._resolve_library_production(galaxy, member.empire_id, account, body) if body else body
+            self._change_production(galaxy, member.empire_id, actual, cancel_id)
+            if body is not None:
+                galaxy.web_production_requests[request_key] = dict(body)
             galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
             self._galaxies[game_id] = galaxy
             self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
@@ -445,11 +464,62 @@ class GameService:
                 raise not_found('You are not in this game.')
             if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
                 raise conflict('not_running', 'The galaxy game is not running.')
-            return self._production_preview(self._galaxy(game), member.empire_id, body)
+            original = self._galaxy(game)
+            galaxy = pickle.loads(pickle.dumps(original))
+            actual = self._resolve_library_production(galaxy, member.empire_id, account, body)
+            return self._production_preview(galaxy, member.empire_id, actual)
 
     def demo_production_preview(self, body):
         with self.lock:
             return self._production_preview(self._demo_galaxy(), '1', body)
+
+    def _import_library_design(self, galaxy, empire_id, account, ref, reuse=False):
+        imported = {}
+        visiting = set()
+        empire = galaxy.empires[empire_id]
+
+        def import_design(source):
+            if source in imported:
+                return imported[source]
+            if source in visiting:
+                raise bad_request('invalid_design', 'Designs cannot contain cyclic drone references.')
+            visiting.add(source)
+            design, _ = self.arena._lookup(account.id, source)
+            design = pickle.loads(pickle.dumps(design))
+            for quad in design['quads'].values():
+                for weapon in quad['weapons']:
+                    if weapon.get('drone'):
+                        drone, _ = self.arena._lookup(account.id, weapon['drone'])
+                        if drone['kind'] != 'drone':
+                            raise bad_request('invalid_design', 'A launcher requires a drone design.')
+                        weapon['drone'] = import_design(weapon['drone'])
+            if reuse:
+                table = empire.shipDesigns if design['kind'] == 'ship' else empire.droneDesigns
+                for existing in table.values():
+                    if not existing.obsolete and galaxy_designs.spec_of(existing, design['kind']) == design:
+                        check = galaxy_designs.checked(self.arena.lab, galaxy, empire, design)
+                        if not check['ok']:
+                            raise bad_request('invalid_design', ' '.join(check['errors']))
+                        imported[source] = design['kind'] + ':' + existing.id
+                        visiting.remove(source)
+                        return imported[source]
+            imported[source] = galaxy_designs.save(self.arena.lab, galaxy, empire, design)
+            visiting.remove(source)
+            return imported[source]
+        return import_design(ref)
+
+    def _resolve_library_production(self, galaxy, empire_id, account, body):
+        if body['operation'] != 'Add Ship':
+            return body
+        parts = body['value'].split('-', 1)
+        if len(parts) != 2 or not parts[1].startswith('library:'):
+            return body
+        source = parts[1][len('library:'):]
+        spec, _ = self.arena._lookup(account.id, source)
+        if spec['kind'] != 'ship':
+            raise bad_request('invalid_production', 'Choose a ship design.')
+        ref = self._import_library_design(galaxy, empire_id, account, source, reuse=True)
+        return {**body, 'value': parts[0] + '-' + ref.removeprefix('ship:')}
 
     def _designer_action(self, galaxy, empire_id, action, spec=None, ref=None):
         empire = galaxy.empires[empire_id]
@@ -471,11 +541,14 @@ class GameService:
             if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
                 raise conflict('not_running', 'The galaxy game is not running.')
             original = self._galaxy(game)
-            if action == 'save' and original.empires[member.empire_id].roundComplete:
+            if action in ('save', 'import') and original.empires[member.empire_id].roundComplete:
                 raise conflict('turn_complete', 'Take back your turn before changing designs.')
             galaxy = pickle.loads(pickle.dumps(original))
-            result = self._designer_action(galaxy, member.empire_id, action, spec, ref)
-            if action == 'save':
+            if action == 'import':
+                result = self._import_library_design(galaxy, member.empire_id, account, ref)
+            else:
+                result = self._designer_action(galaxy, member.empire_id, action, spec, ref)
+            if action in ('save', 'import'):
                 galaxies.save_galaxy(galaxy, self._galaxy_path(game_id))
                 self._galaxies[game_id] = galaxy
                 self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
@@ -984,6 +1057,19 @@ class GameService:
             result = (galaxy.moveShips(unit_ids, empire_id, destination) if kind == 'ship'
                       else galaxy.moveReg(unit_ids, empire_id, destination))
         if result != 1:
+            if destination and str(result).startswith('Not enough Warp Capacity Points'):
+                origin = galaxy.systems[units[0].fromSystem]
+                target = galaxy.systems[destination]
+                required = len(unit_ids) if kind == 'ship' else (
+                    galaxy.getRegWarpMoveCost(empire_id, len(unit_ids), origin.id, target.id) -
+                    galaxy.getRegWarpMoveCost(empire_id, 0, origin.id, target.id))
+                details = ['%d required' % required]
+                # Only expose exact gate capacity on the player's own systems.
+                if origin.myEmpireID == empire_id:
+                    details.append('%s has %d available' % (origin.name, max(0, origin.availWGC - origin.usedWGC)))
+                if target.myEmpireID == empire_id:
+                    details.append('%s has %d available' % (target.name, max(0, target.availWGC - target.usedWGC)))
+                result = '%s (%s). Connected planets do not require warp gates.' % (result, '; '.join(details))
             raise bad_request('invalid_movement', str(result))
 
     def units(self, account, game_id, movement=None):

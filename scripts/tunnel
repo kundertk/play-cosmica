@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Start the built web app and a temporary Cloudflare HTTPS tunnel. Ctrl-C stops
+# the tunnel and any server started by this script.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dc() { docker compose --profile server "$@"; }
+started_server=0
+cleanup() {
+  if [[ "$started_server" == 1 ]]; then
+    echo "Stopping the server started by this command."
+    dc stop server >/dev/null 2>&1 || true
+    dc rm -f server >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [[ -n "$(dc ps --status running -q server)" ]]; then
+  echo "Using the server that is already running."
+  echo "Its reload settings are unchanged; restart it to enable Python code reload."
+else
+  echo "Starting the server..."
+  # Enable Python reload while keeping secure cookies for the HTTPS tunnel.
+  export COSMICA_DEV=1 COSMICA_INSECURE_COOKIES=0 COSMICA_RELOAD=1
+  dc up -d server
+  started_server=1
+  echo "Python code reload is enabled. Rebuild the web app after interface changes."
+fi
+
+echo "Starting the Cloudflare tunnel. Open the trycloudflare.com URL below."
+echo "Press Ctrl-C to stop."
+docker run --rm cloudflare/cloudflared:latest \
+  tunnel --no-autoupdate --url http://host.docker.internal:8000

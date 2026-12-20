@@ -49,6 +49,7 @@ Run it again after a pull. It is safe to repeat, and the image builds are cached
 | Web app and server for development | `scripts/dev`, then http://localhost:5173 (from a phone on the same Wi-Fi: `http://<the Mac's address>:5173`; `ipconfig getifaddr en0` shows it). It starts the Python server (reloads on code changes) and the web dev server together. The first start prints a one-time setup code in the server log and saves it in `server-data/setup-code.txt`; register with it to become the admin |
 | Battle viewer only (no server) | `scripts/node dev` (the pages that need the server then show errors) |
 | Web server only | `scripts/server dev` (plain-HTTP cookie, reload) or `scripts/server run` (production settings, see below) |
+| Temporary HTTPS playtest | `scripts/tunnel` (starts the built app and a Cloudflare tunnel together) |
 | Server tests | `scripts/server test` (or `scripts/py3 test tests/server`) |
 | Browser tests against the real server | `scripts/e2e-app test server- --project=desktop --project=phone` (starts a second server on `server-data-e2e/`) |
 | Regenerate the API contract | `scripts/gen-api` (writes `schema/openapi.json` and `web/src/api/schema.d.ts`; commit both) |
@@ -89,24 +90,19 @@ data folder is `server-data/` (not `data/`: on a Mac, `data` and `Data` are the 
 
 ### Temporary HTTPS playtest with Cloudflare
 
-With Docker Desktop running, stop `scripts/dev` if it is using port 8000. Start the built app from the repository root:
+With Docker Desktop running, start the built app and tunnel together from the repository root:
 
 ```sh
-scripts/server run
+scripts/tunnel
 ```
 
-In a second terminal, run the Cloudflare image:
-
-```sh
-docker run --rm -it cloudflare/cloudflared:latest \
-  tunnel --no-autoupdate --url http://host.docker.internal:8000
-```
-
-Open the public HTTPS URL printed under `trycloudflare.com`. Share that URL and the Arena game code with playtesters.
-Keep both commands running during the playtest. Press Ctrl+C in the tunnel terminal to take the URL offline. Restarting
-the tunnel gives it a new URL.
-
-If we use this regularly, consider a `scripts/tunnel` wrapper or a Docker Compose profile that forwards to the server.
+Open the public HTTPS URL printed under `trycloudflare.com` and share it with playtesters. Press Ctrl+C to stop the
+tunnel and the server started by the command. If a Compose server was already running, the command uses it and leaves
+it running. Restarting the tunnel gives it a new URL. If another process occupies port 8000, stop it first. Run
+`scripts/setup` after pulling changes to rebuild the app served by the server. When the tunnel starts the server,
+Python changes reload automatically and HTTPS cookies remain enabled. An already-running server keeps its existing
+reload settings. The browser interface is served from `web/dist` and does not rebuild automatically; after interface
+changes, run `scripts/node run npm run build -w web` and refresh the page.
 
 ## Battle simulator
 
