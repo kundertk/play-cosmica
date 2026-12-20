@@ -124,26 +124,32 @@ test('spread available research evenly and persist each allocation', async ({ pa
   await expect(page.getByText(/0 research points available/)).toBeVisible();
 });
 
-test('choose and clear a research target', async ({ page }) => {
+test('choose and remove multiple research targets', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
-  let target: string | null = null;
-  await page.route('**/api/v1/demo/research-target', (route) => {
-    target = route.request().postDataJSON().target_id;
-    return route.fulfill({ json: { target_id: target, available_points: 10, used_points: 0, technologies: [
-      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
-      { id: '2', completed: false, current_points: 0, ordered_points: 0 },
-    ] } });
-  });
-  await page.route('**/api/v1/demo/research', (route) => route.fulfill({ json: { target_id: target, available_points: 10, used_points: 0, technologies: [
+  let targets: string[] = [];
+  const state = () => ({ target_ids: targets, available_points: 10, used_points: 0, technologies: [
     { id: '0', completed: true, current_points: 100, ordered_points: 0 },
     { id: '2', completed: false, current_points: 0, ordered_points: 0 },
-  ] } }));
+    { id: '3', completed: false, current_points: 0, ordered_points: 0 },
+  ] });
+  await page.route('**/api/v1/demo/research-targets', (route) => {
+    targets = route.request().postDataJSON().target_ids;
+    return route.fulfill({ json: state() });
+  });
+  await page.route('**/api/v1/demo/research', (route) => route.fulfill({ json: state() }));
   await page.goto('/game-demo/research');
   const details = page.getByRole('complementary', { name: 'Technology details' });
-  await details.getByRole('button', { name: 'Set Industry as target' }).click();
-  await expect(details).toContainText('Research target: Industry');
+  await details.getByRole('button', { name: 'Add Industry target' }).click();
+  await expect(details).toContainText('Research targets: Industry');
+  await page.getByRole('button', { name: 'Starship Design Available' }).click();
+  await details.getByRole('button', { name: 'Add Starship Design target' }).click();
+  await expect(details).toContainText('Research targets: Industry, Starship Design');
+  await expect(page.getByRole('button', { name: 'Industry Available' })).toHaveAttribute('data-targeted', 'true');
+  await expect(page.getByRole('button', { name: 'Starship Design Available' })).toHaveAttribute('data-targeted', 'true');
   await page.reload();
-  await expect(details).toContainText('Research target: Industry');
-  await details.getByRole('button', { name: 'Clear target' }).click();
-  await expect(details).toContainText('Research target: None');
+  await expect(details).toContainText('Research targets: Industry, Starship Design');
+  await details.getByRole('button', { name: 'Remove Industry target' }).click();
+  await expect(details).toContainText('Research targets: Starship Design');
+  await details.getByRole('button', { name: 'Clear all targets' }).click();
+  await expect(details).toContainText('Research targets: None');
 });

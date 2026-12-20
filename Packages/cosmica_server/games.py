@@ -1259,12 +1259,21 @@ class GameService:
             return self._mail_view(self._demo_galaxy(), '1')
 
     @staticmethod
+    def _research_targets(empire):
+        targets = getattr(empire, 'research_target_ids', None)
+        if targets is None:
+            legacy = getattr(empire, 'research_target_id', None)
+            return [legacy] if legacy else []
+        return list(dict.fromkeys(targets))
+
+    @staticmethod
     def _research_view(galaxy, empire_id):
         empire = galaxy.empires[empire_id]
         orders = empire.getMyOrdersByRound('techOrders')
         points = {order['type']: int(order['value']) for order in orders.values()}
         return {'available_points': empire.rpAvail, 'used_points': empire.rpUsed,
-                'target_id': getattr(empire, 'research_target_id', None),
+                'target_id': next(iter(GameService._research_targets(empire)), None),
+                'target_ids': GameService._research_targets(empire),
                 'technologies': [{'id': tech.id, 'completed': bool(tech.complete),
                                   'current_points': tech.currentPoints, 'ordered_points': points.get(tech.id, 0)}
                                  for tech in empire.techTree.values()]}
@@ -1308,8 +1317,13 @@ class GameService:
                 continue
             orders = empire.getMyOrdersByRound('techOrders')
             manual = any(int(order['value']) > 0 for order in orders.values())
-            target = getattr(empire, 'research_target_id', None)
-            candidates = GameService._research_frontier(empire, target) if target and not manual else []
+            targets = GameService._research_targets(empire)
+            by_id = {}
+            if not manual:
+                for target in targets:
+                    for tech in GameService._research_frontier(empire, target):
+                        by_id[tech.id] = tech
+            candidates = [by_id[id] for id in sorted(by_id)]
             if not candidates:
                 candidates = sorted((tech for tech in empire.techTree.values() if not tech.complete and
                     sum(bool(empire.techTree[p].complete) for p in tech.preTechs if p in empire.techTree) >= tech.preTechNum), key=lambda tech: tech.id)
@@ -1352,7 +1366,7 @@ class GameService:
                     'messageType': 'research', 'subject': 'Automatic research allocation, Round:%s' % galaxy.currentRound,
                     'body': lines})
 
-    def research_target(self, account, game_id, target_id, demo=False):
+    def research_target(self, account, game_id, target_ids, demo=False):
         with self.lock:
             if demo:
                 galaxy = self._demo_galaxy()
@@ -1369,9 +1383,12 @@ class GameService:
             empire = galaxy.empires[empire_id]
             if not demo and empire.roundComplete:
                 raise conflict('turn_complete', 'Take back your turn before changing research targets.')
-            if target_id is not None and (target_id not in empire.techTree or empire.techTree[target_id].complete):
-                raise bad_request('invalid_research', 'Choose an incomplete technology as your target.')
-            empire.research_target_id = target_id
+            previous = set(self._research_targets(empire))
+            target_ids = list(dict.fromkeys(target_ids))
+            if any(id not in empire.techTree or (empire.techTree[id].complete and id not in previous) for id in target_ids):
+                raise bad_request('invalid_research', 'Choose incomplete technologies as your targets.')
+            empire.research_target_ids = target_ids
+            empire.research_target_id = target_ids[0] if target_ids else None
             try:
                 galaxies.save_galaxy(galaxy, path)
             except Exception:

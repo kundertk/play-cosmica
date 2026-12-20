@@ -14,6 +14,8 @@
 .research-node-available, .research-legend-available { color: #a4e6ff; border-color: #5ca7c2; }
 .research-node-locked, .research-legend-locked { color: #d8a9a9; border-color: #76545e; }
 .research-node[aria-pressed=true] { outline: 2px solid #f2dfaa; outline-offset: 2px; }
+.research-node[data-targeted=true] { box-shadow: inset 0 0 0 2px #d2a6ff; }
+.research-target-marker { color: #e6caff; font-size: .62rem; }
 .research-details { display: grid; align-content: start; gap: .8rem; padding: 1rem; border: 1px solid #344661; border-radius: .75rem; font-size: .85rem; }
 .research-details h2 { font-weight: 650; font-size: 1.1rem; }
 .research-details h3 { font-weight: 600; }

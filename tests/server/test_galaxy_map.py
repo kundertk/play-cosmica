@@ -221,6 +221,34 @@ def test_automatic_research_is_reported_at_round_end(server):
     assert any(target.name in line and '7 points' in line for line in report['body'])
 
 
+def test_multiple_research_targets_preserve_legacy_and_share_points(server):
+    from cosmica_server import galaxies
+    from cosmica_server.games import GameService
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    empire = galaxy.empires['1']
+    empire.techOrders = {}
+    empire.rpAvail, empire.rpUsed = 10, 0
+    choices = [tech for tech in empire.techTree.values() if not tech.complete and
+               tech.requiredPoints - tech.currentPoints >= 5 and
+               sum(bool(empire.techTree[p].complete) for p in tech.preTechs) >= tech.preTechNum][:2]
+    assert len(choices) == 2
+    empire.research_target_id = choices[0].id
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    assert visitor.get(API + '/demo/research').json()['target_ids'] == [choices[0].id]
+    ids = [tech.id for tech in choices]
+    response = visitor.put(API + '/demo/research-targets', json={'target_ids': ids})
+    assert response.status_code == 200, response.text
+    assert visitor.get(API + '/demo/research').json()['target_ids'] == ids
+    galaxy = server.games._demo_galaxy()
+    GameService._auto_research(galaxy)
+    orders = galaxy.empires['1'].getMyOrdersByRound('techOrders')
+    assert {order['type']: int(order['value']) for order in orders.values()} == {ids[0]: 5, ids[1]: 5}
+    assert visitor.put(API + '/demo/research-targets', json={'target_ids': [ids[0], 'missing']}).status_code == 400
+    assert visitor.get(API + '/demo/research').json()['target_ids'] == ids
+
+
 def test_round_reports_are_shared_in_demo_and_private_in_games(server):
     admin = server.admin()
     game = server.create_game(admin)

@@ -21,7 +21,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
 - [x] Research: add touch-friendly decrement buttons that update the current allocation immediately and stop at zero.
 - [x] Research: spread currently available points evenly across eligible incomplete technologies, respecting each remaining requirement and preserving existing allocations.
-- [x] Research targets and automatic allocation: choose or clear a target; at round end, direct unused points to an available prerequisite on a deterministic low-cost path, or spread across available technologies if there is no target or the player made manual allocations. Preserve manual orders, record automatic allocations in round reports, and enable this for existing human empires without a migration.
+- [x] Research targets and automatic allocation: choose multiple targets, marked directly on the tree, or remove them individually; at round end, spread unused points across available prerequisite steps on deterministic low-cost paths, counting shared prerequisites once. If there are no targets or the player made manual allocations, spread across available technologies. Preserve manual orders, record automatic allocations in round reports, and preserve existing single targets.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 
 ## Next

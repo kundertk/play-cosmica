@@ -341,7 +341,11 @@ def create_app(settings=None, factory=None):
 
     @demo.put('/research-target', response_model=S.ResearchOut)
     def demo_research_target(body: S.ResearchTargetIn):
-        return games.research_target(None, None, body.target_id, demo=True)
+        return games.research_target(None, None, [body.target_id] if body.target_id else [], demo=True)
+
+    @demo.put('/research-targets', response_model=S.ResearchOut)
+    def demo_research_targets(body: S.ResearchTargetsIn):
+        return games.research_target(None, None, body.target_ids, demo=True)
 
     @demo.put('/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set demo city production')
     def demo_city_allocation(system_id: str, body: S.CityAllocationIn):
@@ -510,7 +514,11 @@ def create_app(settings=None, factory=None):
 
     @gr.put('/{game_id}/research-target', response_model=S.ResearchOut)
     def set_research_target(game_id: str, body: S.ResearchTargetIn, account=Depends(current_account)):
-        return games.research_target(account, game_id, body.target_id)
+        return games.research_target(account, game_id, [body.target_id] if body.target_id else [])
+
+    @gr.put('/{game_id}/research-targets', response_model=S.ResearchOut)
+    def set_research_targets(game_id: str, body: S.ResearchTargetsIn, account=Depends(current_account)):
+        return games.research_target(account, game_id, body.target_ids)
 
     @gr.put('/{game_id}/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set city production')
     def city_allocation(game_id: str, system_id: str, body: S.CityAllocationIn, account=Depends(current_account)):

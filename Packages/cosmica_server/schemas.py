@@ -319,6 +319,7 @@ class ResearchOut(BaseModel):
     available_points: int
     used_points: int
     target_id: str | None = None
+    target_ids: list[str] = []
     technologies: list[ResearchTechnologyOut]
 
 
@@ -328,6 +329,10 @@ class ResearchAllocationIn(Body):
 
 class ResearchTargetIn(Body):
     target_id: str | None = None
+
+
+class ResearchTargetsIn(Body):
+    target_ids: list[str] = Field(max_length=100)
 
 
 class DiplomacyEmpireOut(BaseModel):
