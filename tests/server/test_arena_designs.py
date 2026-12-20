@@ -92,6 +92,10 @@ class TestLabRules:
         r = lab.check(ship('1', fore=comps(*([URA] * 5))))                # a scout has 4 slots per quadrant
         assert not r['ok'] and 'slots' in r['errors'][0]
 
+    def test_starboard_quadrant_is_named_in_validation(self, lab):
+        result = lab.check(ship('1', star=comps(*([URA] * 5))))
+        assert any('starboard quadrant' in error for error in result['errors'])
+
     def test_weapons_use_their_slots(self, lab):
         # a heavy plasma cannon takes 8 slots; a heavy corvette quadrant has 10
         assert lab.check(basic({'components': [USE, URT], 'weapons': [{'type': HPC, 'facing': 0}]}))['ok'] is False   # no power plant

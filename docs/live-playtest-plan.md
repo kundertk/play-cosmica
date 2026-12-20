@@ -24,11 +24,12 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Research targets and automatic allocation: choose multiple targets, marked directly on the tree, or remove them individually; at round end, spread unused points across available prerequisite steps on deterministic low-cost paths, counting shared prerequisites once. If there are no targets or the player made manual allocations, spread across available technologies. Preserve manual orders, record automatic allocations in round reports, and preserve existing single targets.
 - [x] Research target panel shows each target's progress and current next steps from the server's allocation logic.
 - [x] Repeat last round's eligible research allocations using available points without reducing current orders. Existing games start recording allocations after their next completed round.
+- [x] Designer validation calls the starboard quadrant by its full name without changing quadrant IDs or rules.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 
 ## Next
 
-- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought and quadrant labels without changing saved IDs; deduplicate design choices by actual design identity, not merely name; investigate stale turn status and remaining badge overlap.
+- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought labels without changing saved IDs; deduplicate design choices by actual design identity, not merely name; investigate stale turn status and remaining badge overlap.
 - [ ] Planet information: add production queues and richer unit details to the overview, and review facility/art labels and tooltips.
 - [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.

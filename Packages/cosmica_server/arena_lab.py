@@ -90,6 +90,7 @@ class DesignLab:
         weapon_dict = {}
         weapons_total = 0
         for quad in QUADS:
+            quad_name = {'fore': 'fore', 'aft': 'aft', 'port': 'port', 'star': 'starboard'}[quad]
             q = spec['quads'].get(quad, {'components': [], 'weapons': []})
             if kind == 'drone' and quad != 'fore' and (q['components'] or q['weapons']):
                 errors.append('A drone only has a fore quadrant.')
@@ -99,31 +100,31 @@ class DesignLab:
             for cid in q['components']:
                 comp = self.galaxy.componentdata.get(cid)
                 if comp is None or cid == WEAPON_COMPONENT:
-                    errors.append('Unknown component %s in %s.' % (cid, quad))
+                    errors.append('Unknown component %s in %s.' % (cid, quad_name))
                     continue
                 if comp.typeAP:
                     armor_types.add(comp.typeAP)
                 names.append(cid)
             if len(armor_types) > 1:
-                errors.append('The %s quadrant mixes energy and impact armor.' % quad)
+                errors.append('The %s quadrant mixes energy and impact armor.' % quad_name)
             for w in q['weapons']:
                 data = self.galaxy.weapondata.get(w['type'])
                 if data is None:
-                    errors.append('Unknown weapon %s in %s.' % (w['type'], quad))
+                    errors.append('Unknown weapon %s in %s.' % (w['type'], quad_name))
                     continue
                 if w['type'] in self.drone_launchers:
                     if not w.get('drone'):
-                        errors.append('The %s in %s needs a drone design.' % (data.name, quad))
+                        errors.append('The %s in %s needs a drone design.' % (data.name, quad_name))
                 elif w.get('drone'):
-                    errors.append('Only a drone launcher carries a drone design (%s in %s).' % (data.name, quad))
+                    errors.append('Only a drone launcher carries a drone design (%s in %s).' % (data.name, quad_name))
             if errors and any('Unknown' in e for e in errors):
                 continue
             used = self.slots_used({'components': names, 'weapons': [w for w in q['weapons'] if w['type'] in self.galaxy.weapondata]})
             if used > hull.componentNum:
-                errors.append('The %s quadrant uses %d slots; the hull has %d.' % (quad, used, hull.componentNum))
+                errors.append('The %s quadrant uses %d slots; the hull has %d.' % (quad_name, used, hull.componentNum))
             points = self.hard_point_count(hull, quad) if kind == 'ship' else 1
             if len(q['weapons']) > points:
-                errors.append('The %s quadrant has %d weapons; the hull has %d hard points there.' % (quad, len(q['weapons']), points))
+                errors.append('The %s quadrant has %d weapons; the hull has %d hard points there.' % (quad_name, len(q['weapons']), points))
             weapons_total += len(q['weapons'])
             if not errors:
                 slots = list(names)
