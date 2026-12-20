@@ -2,6 +2,8 @@
 
 The `jarvis demo` game and shared demo are active. Never reset or advance either for testing. Test against disposable data, preserve saves and queued orders, and do not change balance without the owner's decision. Deploy small verified batches; frontend builds are staged before switching, and Python edits trigger a brief server reload. Keep the Cloudflare tunnel running.
 
+The December 20 live-playtest brief supersedes older feedback where they conflict. Report each deployed batch with retest steps and state/balance impact; refresh is needed for UI changes. Existing saves, accounts and designs must remain compatible. Show actionable errors with required and available amounts rather than silently failing.
+
 ## Completed
 
 - Research: immediate allocation, optimistic feedback, clear all, income, accurate existing roll probability and initial focus on active research.
@@ -17,17 +19,25 @@ The `jarvis demo` game and shared demo are active. Never reset or advance either
 
 ## Next
 
+- [ ] Batch A, quick wins: investigate silent construction failures and raw movement validation errors; format tax; correct Dreadnought and quadrant labels without changing saved IDs; choose a sensible production default; deduplicate design choices; investigate stale turn status and remaining badge overlap.
 - [ ] Planet information: add production queues and richer unit details to the overview, and review facility/art labels and tooltips.
-- [ ] Movement: assess whether a safe intermediate-hop suggestion is useful when a direct route is unavailable.
+- [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.
+- [ ] Attention and guidance: investigate dismissible planet highlights, useful navigation badges, contextual empty states and first-visit tips. Avoid implying that old events are unread without tracking read state.
+- [ ] Research: bulk spread, repeat previous allocation and decrement controls; then design target/prerequisite automation and an explicit end-turn policy for unallocated points, with reporting. Preserve current probability rules.
+- [ ] Trade routes: design and implement compatible multi-hop routes over adjacent and gate links, one turn per hop, with path/ETA, intermediate progress, cancellation and cargo fate. Add capacity priority/delay and bounded strictly-shorter rerouting, route visualization, recurring-route controls and notifications. Confirm trade gate-capacity consumption with Kris; multi-stop load/unload is later work.
+- [ ] End turn: show a dismissible, nonblocking checklist only when actionable recommendations exist, with contextual fixes or navigation and an explicit end-turn-anyway action. A clean turn remains one click.
+- [ ] Designer and production: verify in-editor technology gating, cost and validation for both ship and drone editors; show design-center counts and slot usage, explain first-use and carrier-drone slot costs, and resolve duplicate/contradictory design choices. Verify filters, search, sorting and stat chips already implemented.
 - [ ] Units and captains: investigate how unassigned captains should be assigned and whether any additional shield/cargo information is meaningful outside a battle; confirm rules before changing them.
-- [ ] Market depth: establish whether safe per-price order-book data exists before adding it.
-- [ ] Remaining polish: investigate tax float, Dreadnought spelling, loading states, join-by-code, shared-demo reset confirmation, simultaneous battle log order, route badge counts, city math and map icon overlap. Investigate Cloudflare blocking if reproducible.
+- [ ] Market: verify actual depth/history availability, attribute activity where supported, and show fees and expected execution without promising a fill.
+- [ ] Remaining polish: loading states, export/import guidance, join-by-code, shared-demo reset/end-turn confirmation, simultaneous battle log order, route badge counts and city math. Investigate Cloudflare blocking if reproducible.
+- [ ] Investigate the reported disappearing Fusion Militia and relative-strength warnings based only on authorized intelligence; do not change unit costs or combat rules without a decision.
 - [ ] Live acceptance with the playtester: no automated turn advances; verify state, ship preview, research persistence, movement, reports, replay and the shared demo.
 
 ## Decisions and known limitations
 
 - Confirm before changing the free Fusion Militia, Heavy Nuclear Infantry price, power validation, build-time rules, transport/invasion mechanics, captain mechanics, or research balance. HCO9/HCO10 legacy templates use different weapon types despite matching costs.
+- Confirm scout intelligence visibility and trade warp-capacity consumption before expanding information or implementing the capacity rule. Research automation and routing must preserve existing games and queued orders.
 - One existing industry-upgrade test fails against the previously deployed code because its fixture has insufficient city capacity; investigate independently without changing balance.
 - The game currently has no separate drone production flow. Shared demo retains legacy neutral templates so its shipyard remains usable.
 - Warp-gate failures show capacity only for the player's own planets. Foreign distant-gate routes remain selectable with unknown status and are validated when ordered.
