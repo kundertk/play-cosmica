@@ -3,6 +3,10 @@ import { expect, test } from '@playwright/test';
 test('open a live galaxy map and inspect visible systems', async ({ page }, info) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', email: 'pilot@example.com', is_admin: false, created_at: '2026-01-01T00:00:00Z' } }));
+  await page.route('**/api/v1/games/demo/battles', (route) => route.fulfill({ json: [
+    { id: '9', round: 3, system_id: '2', system_name: 'Farpoint', rules_version: 'v1', ticks: 100, ended_by: 'allEmpiresDone', ships: 7, survivors: 6 },
+    { id: '8', round: 2, system_id: '1', system_name: 'Haven', rules_version: 'v1', ticks: 100, ended_by: 'allEmpiresDone', ships: 2, survivors: 1 },
+  ] }));
   await page.route('**/api/v1/games/demo/map', (route) => route.fulfill({ json: {
     empire_id: '1', round: 4, industry_options: [{ id: '1', name: 'Basic Alloy Factory', researched: true, cost_credits: 1000, cost_alloy: 100, cost_energy_crystals: 0, cost_intelligent_arrays: 0, cities: 1 }], trade_routes: [], systems: [
       { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 10, connections: ['2'], resources: { alloy: 20, energy_crystals: 5, intelligent_arrays: 3 }, production: { alloy: 2, energy_crystals: 1, intelligent_arrays: 0 }, industry: {}, city_allocation: [10, 0, 0], pending_industry: {} },
@@ -21,6 +25,10 @@ test('open a live galaxy map and inspect visible systems', async ({ page }, info
   ] }));
   await page.route('**/api/v1/games/demo/systems/1/industry/1', (route) => route.fulfill({ status: 400, json: { error: { code: 'invalid_industry', message: 'Not enough Alloy' } } }));
   await page.goto('/games/demo/galaxy');
+  const recent = page.getByRole('region', { name: 'Battles last round' });
+  await expect(recent).toContainText('Farpoint · 6 of 7 ships survived');
+  await expect(recent).not.toContainText('Haven');
+  await expect(recent.getByRole('link', { name: 'Watch replay' })).toHaveAttribute('href', '/games/demo/battles/9');
   await expect(page.getByRole('heading', { name: 'Galaxy map' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Galaxy minimap' })).toBeVisible();
   const zoom = page.getByRole('group', { name: 'Galaxy zoom' });
