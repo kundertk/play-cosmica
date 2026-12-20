@@ -35,6 +35,12 @@ test('read shared demo round reports', async ({ page }) => {
   expect(sent).toBe('Greetings');
   await page.getByRole('navigation', { name: 'Game sections' }).getByRole('link', { name: 'Round reports' }).click();
   await expect(page.getByRole('region', { name: 'Battle history' })).toContainText('1 of 2 ships survived');
+  await page.getByRole('button', { name: 'View battle details' }).click();
+  const outcome = page.getByLabel('Battle outcome');
+  await expect(outcome).toContainText('Yellow Empire');
+  await expect(outcome).toContainText('Brown Empire');
+  await expect(outcome).toContainText('SDN13-Neutral-SDN-223 · SDN · Survived');
+  await expect(outcome).toContainText('condition');
   await page.getByRole('link', { name: 'Watch replay' }).click();
   await expect(page.getByRole('heading', { name: 'Haven · Round 3' })).toBeVisible();
   const position = page.getByRole('slider', { name: 'Position in the battle' });

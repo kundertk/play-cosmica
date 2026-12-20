@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 import { CopyableReport } from './CopyableReport';
+import { BattleOutcome } from './BattleOutcome';
 
 export function ReportsPage({ demo = false }: { demo?: boolean }) {
   const { id = '' } = useParams();
@@ -11,6 +12,8 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
   const { data, error, reload } = useAsync(() => demo ? api.demoMail() : api.galaxyMail(id), [demo, id]);
   const battles = useAsync(() => api.galaxyBattles(demo ? '/demo' : `/games/${encodeURIComponent(id)}`), [demo, id]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedBattle, setSelectedBattle] = useState<string | null>(null);
+  const battleBase = demo ? '/demo' : `/games/${encodeURIComponent(id)}`;
   const selected = data?.find((message) => message.id === selectedId) ?? data?.[0];
   useEffect(() => {
     if (!demo) return onEvent((event) => { if (event.game_id === id) { void reload(); void battles.reload(); } });
@@ -20,7 +23,7 @@ export function ReportsPage({ demo = false }: { demo?: boolean }) {
   return <div className="space-y-4">
 
     <h1 className="text-xl font-semibold">Round reports</h1>
-    <section aria-label="Battle history" className="space-y-2 rounded-lg border border-border p-4"><h2 className="font-semibold">Battle history</h2>{battles.error && <p role="alert">{battles.error}</p>}{battles.data?.length === 0 && <p className="text-sm text-muted-foreground">No recorded battles yet.</p>}{battles.data?.map((battle) => <div key={battle.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Round {battle.round} · {battle.system_name} · {battle.survivors} of {battle.ships} ships survived</span><Link className="underline" to={`${demo ? '/game-demo' : `/games/${id}`}/battles/${encodeURIComponent(battle.id)}`}>Watch replay</Link></div>)}</section>
+    <section aria-label="Battle history" className="space-y-2 rounded-lg border border-border p-4"><h2 className="font-semibold">Battle history</h2>{battles.error && <p role="alert">{battles.error}</p>}{battles.data?.length === 0 && <p className="text-sm text-muted-foreground">No recorded battles yet.</p>}{battles.data?.map((battle) => <div key={battle.id} className="space-y-2 rounded border border-border p-2"><div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>Round {battle.round} · {battle.system_name} · {battle.survivors} of {battle.ships} ships survived</span><div className="flex gap-3"><button type="button" className="underline" aria-expanded={selectedBattle === battle.id} onClick={() => setSelectedBattle(selectedBattle === battle.id ? null : battle.id)}>{selectedBattle === battle.id ? 'Hide battle details' : 'View battle details'}</button><Link className="underline" to={`${demo ? '/game-demo' : `/games/${id}`}/battles/${encodeURIComponent(battle.id)}`}>Watch replay</Link></div></div>{selectedBattle === battle.id && <BattleOutcome base={battleBase} battleId={battle.id} />}</div>)}</section>
     {error && <p role="alert">{error}</p>}
     {!data && !error && <p>Loading reports…</p>}
     {data?.length === 0 && <p className="text-sm text-muted-foreground">No reports yet.</p>}
