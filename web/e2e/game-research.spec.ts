@@ -123,3 +123,27 @@ test('spread available research evenly and persist each allocation', async ({ pa
   await page.reload();
   await expect(page.getByText(/0 research points available/)).toBeVisible();
 });
+
+test('choose and clear a research target', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  let target: string | null = null;
+  await page.route('**/api/v1/demo/research-target', (route) => {
+    target = route.request().postDataJSON().target_id;
+    return route.fulfill({ json: { target_id: target, available_points: 10, used_points: 0, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: 0 },
+    ] } });
+  });
+  await page.route('**/api/v1/demo/research', (route) => route.fulfill({ json: { target_id: target, available_points: 10, used_points: 0, technologies: [
+    { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+    { id: '2', completed: false, current_points: 0, ordered_points: 0 },
+  ] } }));
+  await page.goto('/game-demo/research');
+  const details = page.getByRole('complementary', { name: 'Technology details' });
+  await details.getByRole('button', { name: 'Set Industry as target' }).click();
+  await expect(details).toContainText('Research target: Industry');
+  await page.reload();
+  await expect(details).toContainText('Research target: Industry');
+  await details.getByRole('button', { name: 'Clear target' }).click();
+  await expect(details).toContainText('Research target: None');
+});

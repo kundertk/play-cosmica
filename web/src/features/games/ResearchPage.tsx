@@ -29,6 +29,6 @@ export function ResearchPage({ demo = false }: { demo?: boolean }) {
       const centers = researchCenters.reduce((count, center) => count + systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
       const points = researchCenters.reduce((count, center) => count + center.output * systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
       return { centers, points };
-    })() : undefined} onAllocate={(techId, points) => demo ? api.demoSetResearch(techId, points) : api.setResearch(id, techId, points)} /> : !error && <p>Loading research…</p>}
+    })() : undefined} onAllocate={(techId, points) => demo ? api.demoSetResearch(techId, points) : api.setResearch(id, techId, points)} onSetTarget={async (target) => { const result = demo ? await api.demoResearchTarget(target) : await api.researchTarget(id, target); await reload(); return result; }} /> : !error && <p>Loading research…</p>}
   </div>;
 }

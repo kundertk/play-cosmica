@@ -339,6 +339,10 @@ def create_app(settings=None, factory=None):
     def demo_set_research(technology_id: str, body: S.ResearchAllocationIn):
         return games.demo_research(technology_id, body.points)
 
+    @demo.put('/research-target', response_model=S.ResearchOut)
+    def demo_research_target(body: S.ResearchTargetIn):
+        return games.research_target(None, None, body.target_id, demo=True)
+
     @demo.put('/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set demo city production')
     def demo_city_allocation(system_id: str, body: S.CityAllocationIn):
         return games.demo_city_allocation(system_id, [body.alloy, body.energy_crystals, body.intelligent_arrays])
@@ -503,6 +507,10 @@ def create_app(settings=None, factory=None):
     @gr.put('/{game_id}/research/{technology_id}', response_model=S.ResearchOut)
     def set_research(game_id: str, technology_id: str, body: S.ResearchAllocationIn, account=Depends(current_account)):
         return games.research(account, game_id, technology_id, body.points)
+
+    @gr.put('/{game_id}/research-target', response_model=S.ResearchOut)
+    def set_research_target(game_id: str, body: S.ResearchTargetIn, account=Depends(current_account)):
+        return games.research_target(account, game_id, body.target_id)
 
     @gr.put('/{game_id}/systems/{system_id}/city-allocation', response_model=S.GalaxyMapOut, summary='Set city production')
     def city_allocation(game_id: str, system_id: str, body: S.CityAllocationIn, account=Depends(current_account)):

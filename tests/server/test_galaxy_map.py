@@ -154,6 +154,73 @@ def test_demo_research_sets_total_and_preserves_research_points(server):
     assert one.put(API + '/demo/research/missing', json={'points': 1}).status_code == 404
 
 
+def test_automatic_research_targets_and_preserves_manual_orders(server):
+    from cosmica_server.games import GameService
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    empire = galaxy.empires['1']
+    empire.techOrders = {}
+    empire.rpAvail = 12
+    empire.rpUsed = 0
+    target = next(tech for tech in empire.techTree.values() if not tech.complete and
+                  tech.requiredPoints - tech.currentPoints >= 12 and
+                  sum(bool(empire.techTree[p].complete) for p in tech.preTechs) >= tech.preTechNum)
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    response = visitor.put(API + '/demo/research-target', json={'target_id': target.id})
+    assert response.status_code == 200, response.text
+    assert visitor.get(API + '/demo/research').json()['target_id'] == target.id
+    galaxy = server.games._demo_galaxy()
+    GameService._auto_research(galaxy)
+    orders = galaxy.empires['1'].getMyOrdersByRound('techOrders')
+    assert [(order['type'], int(order['value'])) for order in orders.values()] == [(target.id, 12)]
+    assert galaxy.empires['1'].rpAvail == 0
+    assert visitor.put(API + '/demo/research-target', json={'target_id': 'missing'}).status_code == 400
+
+    empire = server.games._demo_galaxy().empires['1']
+    empire.techOrders = {}
+    empire.rpAvail, empire.rpUsed = 12, 0
+    assert empire.genTechOrder({'type': target.id, 'round': empire.myGalaxy.currentRound, 'value': 2}) == 1
+    GameService._auto_research(empire.myGalaxy)
+    orders = empire.getMyOrdersByRound('techOrders')
+    assert sum(int(order['value']) for order in orders.values()) == 12
+    assert next(int(order['value']) for order in orders.values() if order['type'] == target.id) >= 2
+
+
+def test_research_target_follows_available_prerequisites():
+    from types import SimpleNamespace
+    from cosmica_server.games import GameService
+    def tech(id, prerequisites=(), required=0, cost=10, complete=False):
+        return SimpleNamespace(id=id, preTechs=prerequisites, preTechNum=required,
+                               requiredPoints=cost, currentPoints=0, complete=complete)
+    empire = SimpleNamespace(techTree={t.id: t for t in [
+        tech('a', cost=10), tech('b', cost=30), tech('target', ('a', 'b'), 1)]})
+    assert [item.id for item in GameService._research_frontier(empire, 'target')] == ['a']
+    empire.techTree['a'].complete = True
+    assert [item.id for item in GameService._research_frontier(empire, 'target')] == ['target']
+
+
+def test_automatic_research_is_reported_at_round_end(server):
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    empire = galaxy.empires['1']
+    empire.techOrders = {}
+    empire.rpAvail, empire.rpUsed = 7, 0
+    target = next(tech for tech in empire.techTree.values() if not tech.complete and
+                  tech.requiredPoints - tech.currentPoints >= 7 and
+                  sum(bool(empire.techTree[p].complete) for p in tech.preTechs) >= tech.preTechNum)
+    empire.research_target_id = target.id
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    response = visitor.post(API + '/demo/end-round')
+    assert response.status_code == 200, response.text
+    reports = visitor.get(API + '/demo/mail').json()
+    report = next(row for row in reports if row['subject'].startswith('Automatic research allocation'))
+    assert any(target.name in line and '7 points' in line for line in report['body'])
+
+
 def test_round_reports_are_shared_in_demo_and_private_in_games(server):
     admin = server.admin()
     game = server.create_game(admin)

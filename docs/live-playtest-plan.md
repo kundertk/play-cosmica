@@ -21,6 +21,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
 - [x] Research: add touch-friendly decrement buttons that update the current allocation immediately and stop at zero.
 - [x] Research: spread currently available points evenly across eligible incomplete technologies, respecting each remaining requirement and preserving existing allocations.
+- [x] Research targets and automatic allocation: choose or clear a target; at round end, direct unused points to an available prerequisite on a deterministic low-cost path, or spread across available technologies if there is no target or the player made manual allocations. Preserve manual orders, record automatic allocations in round reports, and enable this for existing human empires without a migration.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 
 ## Next
@@ -30,7 +31,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.
 - [ ] Attention and guidance: investigate dismissible planet highlights, useful navigation badges, contextual empty states and first-visit tips. Avoid implying that old events are unread without tracking read state.
-- [ ] Research: repeat previous allocation; then design target/prerequisite automation and an explicit end-turn policy for unallocated points, with reporting. Preserve current probability rules.
+- [ ] Research: repeat previous allocation; show target path, progress and estimates, completion notification and queued next target; offer selectable automatic-allocation policies and evaluate probability-aware path choices. Current target path is a deterministic low-cost heuristic, not a proven probability-optimal strategy. Preserve current probability rules.
 - [ ] Trade routes: design and implement compatible multi-hop routes over adjacent and gate links, one turn per hop, with path/ETA, intermediate progress, cancellation and cargo fate. Add capacity priority/delay and bounded strictly-shorter rerouting, route visualization, recurring-route controls and notifications. Confirm trade gate-capacity consumption with Kris; multi-stop load/unload is later work.
 - [ ] End turn: show a dismissible, nonblocking checklist only when actionable recommendations exist, with contextual fixes or navigation and an explicit end-turn-anyway action. A clean turn remains one click.
 - [ ] Designer and production: verify in-editor technology gating, cost and validation for both ship and drone editors; show design-center counts and slot usage, explain first-use and carrier-drone slot costs, and resolve duplicate/contradictory design choices. Verify filters, search, sorting and stat chips already implemented.

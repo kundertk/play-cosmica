@@ -1264,9 +1264,125 @@ class GameService:
         orders = empire.getMyOrdersByRound('techOrders')
         points = {order['type']: int(order['value']) for order in orders.values()}
         return {'available_points': empire.rpAvail, 'used_points': empire.rpUsed,
+                'target_id': getattr(empire, 'research_target_id', None),
                 'technologies': [{'id': tech.id, 'completed': bool(tech.complete),
                                   'current_points': tech.currentPoints, 'ordered_points': points.get(tech.id, 0)}
                                  for tech in empire.techTree.values()]}
+
+    @staticmethod
+    def _research_frontier(empire, target_id):
+        """Find currently available steps on a deterministic prerequisite path."""
+        tree = empire.techTree
+        def path(tech_id, visiting):
+            tech = tree.get(tech_id)
+            if tech is None or tech_id in visiting:
+                return None
+            if tech.complete:
+                return set()
+            remaining = max(0, tech.preTechNum - sum(bool(tree[p].complete) for p in tech.preTechs if p in tree))
+            candidates = []
+            for pre in tech.preTechs:
+                if pre not in tree or tree[pre].complete:
+                    continue
+                branch = path(pre, visiting | {tech_id})
+                if branch is not None:
+                    candidates.append(branch)
+            candidates.sort(key=lambda branch: (sum(max(0, tree[p].requiredPoints - tree[p].currentPoints) for p in branch), sorted(branch)))
+            if len(candidates) < remaining:
+                return None
+            chosen = {tech_id}
+            for branch in candidates[:remaining]:
+                chosen.update(branch)
+            return chosen
+        selected = path(target_id, set())
+        if selected is None:
+            return []
+        return sorted((tree[id] for id in selected if not tree[id].complete and
+                       sum(bool(tree[p].complete) for p in tree[id].preTechs if p in tree) >= tree[id].preTechNum),
+                      key=lambda tech: tech.id)
+
+    @staticmethod
+    def _auto_research(galaxy):
+        for empire_id, empire in galaxy.empires.items():
+            if empire_id == '0' or empire.ai or not empire.alive or empire.rpAvail <= 0:
+                continue
+            orders = empire.getMyOrdersByRound('techOrders')
+            manual = any(int(order['value']) > 0 for order in orders.values())
+            target = getattr(empire, 'research_target_id', None)
+            candidates = GameService._research_frontier(empire, target) if target and not manual else []
+            if not candidates:
+                candidates = sorted((tech for tech in empire.techTree.values() if not tech.complete and
+                    sum(bool(empire.techTree[p].complete) for p in tech.preTechs if p in empire.techTree) >= tech.preTechNum), key=lambda tech: tech.id)
+            current = {order['type']: int(order['value']) for order in orders.values()}
+            # calcResearch has 100 rolls; do not create more orders than it can resolve.
+            slots = max(0, 100 - len(orders))
+            limited = []
+            for tech in candidates:
+                if tech.id in current:
+                    limited.append(tech)
+                elif slots:
+                    limited.append(tech)
+                    slots -= 1
+            candidates = limited
+            room = {tech.id: max(0, tech.requiredPoints - tech.currentPoints - current.get(tech.id, 0)) for tech in candidates}
+            planned = {tech.id: 0 for tech in candidates}
+            points = empire.rpAvail
+            while points > 0:
+                active = [tech for tech in candidates if room[tech.id] > 0]
+                if not active:
+                    break
+                share = max(1, points // len(active))
+                for tech in active:
+                    amount = min(share, room[tech.id], points)
+                    room[tech.id] -= amount
+                    planned[tech.id] += amount
+                    points -= amount
+            lines = []
+            for tech in candidates:
+                amount = planned[tech.id]
+                if amount:
+                    result = empire.genTechOrder({'type': tech.id, 'round': galaxy.currentRound, 'value': amount})
+                    if result != 1:
+                        raise ValueError('Automatic research for %s failed: %s' % (tech.name, result))
+                    lines.append('%s: %s points' % (tech.name, amount))
+            if empire.rpAvail:
+                lines.append('%s points could not be allocated because no eligible technology has capacity.' % empire.rpAvail)
+            if lines:
+                empire.genMail({'fromEmpire': empire_id, 'round': galaxy.currentRound + 1,
+                    'messageType': 'research', 'subject': 'Automatic research allocation, Round:%s' % galaxy.currentRound,
+                    'body': lines})
+
+    def research_target(self, account, game_id, target_id, demo=False):
+        with self.lock:
+            if demo:
+                galaxy = self._demo_galaxy()
+                empire_id = '1'
+                path = Path(self.settings.data_dir) / 'demo-galaxy' / 'galaxy.pickle'
+            else:
+                with self.db() as session:
+                    game, member = self.member_game(session, account, game_id)
+                    if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                        raise conflict('not_running', 'The galaxy game is not running.')
+                    galaxy = self._galaxy(game)
+                    empire_id = member.empire_id
+                    path = self._galaxy_path(game_id)
+            empire = galaxy.empires[empire_id]
+            if not demo and empire.roundComplete:
+                raise conflict('turn_complete', 'Take back your turn before changing research targets.')
+            if target_id is not None and (target_id not in empire.techTree or empire.techTree[target_id].complete):
+                raise bad_request('invalid_research', 'Choose an incomplete technology as your target.')
+            empire.research_target_id = target_id
+            try:
+                galaxies.save_galaxy(galaxy, path)
+            except Exception:
+                if not demo:
+                    self._galaxies.pop(game_id, None)
+                raise
+            if not demo:
+                with self.db() as session:
+                    game = self._get(session, game_id)
+                    self.hub.publish({'type': 'game.updated', 'game_id': game_id}, {m.account_id for m in game.memberships})
+            return self._research_view(galaxy, empire_id)
 
     @staticmethod
     def _set_research(galaxy, empire_id, technology_id, points):
@@ -1402,6 +1518,11 @@ class GameService:
         with tempfile.TemporaryDirectory(prefix='battle-stage-', dir=directory) as stage:
             galaxy._web_battle_recording_dir = stage
             try:
+                try:
+                    GameService._auto_research(galaxy)
+                except Exception as exc:
+                    log.exception('Automatic research failed in round %s', round_number)
+                    return 'Automatic research failed: %s' % exc
                 result = galaxy.endRound()
             finally:
                 del galaxy._web_battle_recording_dir

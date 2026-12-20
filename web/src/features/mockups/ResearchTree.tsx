@@ -29,12 +29,13 @@ const yPosition = (tech: Technology) => PADDING + (tech.y - 1) * ROW;
 // accumulated percentage. That inclusive comparison adds one percentage point.
 const successChance = (points: number, cost: number) => Math.min(100, Math.floor(points / cost * 100) + 1);
 
-export function ResearchTree({ addOrder, orders = [], research, income, onAllocate, readOnly = false }: {
+export function ResearchTree({ addOrder, orders = [], research, income, onAllocate, onSetTarget, readOnly = false }: {
   addOrder?: (description: string, research: { technologyId: string; points: number }) => void;
   orders?: { research?: { technologyId: string; points: number } }[];
   research?: Research;
   income?: { centers: number; points: number };
   onAllocate?: (technologyId: string, points: number) => Promise<Research>;
+  onSetTarget?: (technologyId: string | null) => Promise<Research>;
   readOnly?: boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
@@ -51,6 +52,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
   const [, render] = useState(0);
   const centered = useRef(false);
   const [saveStatus, setSaveStatus] = useState('');
+  const [targetBusy, setTargetBusy] = useState(false);
   useEffect(() => {
     if (!saving.current && pending.current.size === 0) { committed.current = research; render((n) => n + 1); }
   }, [research]);
@@ -150,6 +152,13 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     }
     for (const target of targets) if (target.value !== allocated(target.id)) allocate(target.id, target.value);
   }
+  async function changeTarget(target: string | null) {
+    if (!onSetTarget) return;
+    setTargetBusy(true); setError('');
+    try { committed.current = await onSetTarget(target); render((n) => n + 1); }
+    catch (err) { setError(`Could not change research target: ${errorText(err)}`); }
+    finally { setTargetBusy(false); }
+  }
   async function submitAllocation(event: React.FormEvent) {
     event.preventDefault();
     if (onAllocate) { if (timer.current) clearTimeout(timer.current); void flush(); return; }
@@ -214,6 +223,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
       <aside className="research-details" aria-label="Technology details">
         <h2>{selected.name}</h2><p>{selected.description}</p><p>{completedIds.has(selected.id) ? 'Completed' : available(selected) ? 'Available for research' : 'Locked'}</p><p>Accumulated: {progressFor(selected.id)} / {selected.cost} points</p><p>Current order: {allocated(selected.id)} points</p>{allocated(selected.id) > 0 && <p>Success chance: {successChance(progressFor(selected.id) + allocated(selected.id), selected.cost)}%</p>}
         {selected.id !== '0' && <div><h3>Prerequisites</h3><p>{selected.requiredPrerequisites} required</p><ul>{selected.prerequisites.map((id) => <li key={id}>{byId.get(id)?.name ?? id}{completedIds.has(id) ? ' · completed' : ''}</li>)}</ul></div>}
+        {onSetTarget && base && <div className="space-y-2"><p>Research target: {base.target_id ? byId.get(base.target_id)?.name ?? base.target_id : 'None'}</p><p className="text-sm text-muted-foreground">Unused points are allocated when the round ends. A target directs automatic research toward its prerequisites; manual allocations take priority for that round.</p>{!completedIds.has(selected.id) && <Button type="button" variant="outline" disabled={targetBusy || base.target_id === selected.id} onClick={() => void changeTarget(selected.id)}>Set {selected.name} as target</Button>}{base.target_id && <Button type="button" variant="ghost" disabled={targetBusy} onClick={() => void changeTarget(null)}>Clear target</Button>}</div>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <div className="research-increments" role="group" aria-label="Remove research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => { const next = Math.max(0, (onAllocate ? allocated(selected.id) : Number(amount) || 0) - step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>−{step}</Button>)}</div>}
         {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
