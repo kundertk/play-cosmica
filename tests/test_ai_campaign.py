@@ -488,6 +488,84 @@ def test_ai_logs_production_targets_and_credit_reserves(galaxy, monkeypatch):
     assert any('TROOP PRODUCTION: target ' in line and 'newly queued 0' in line and 'credits 1000 (reserve 30000)' in line for line in messages)
 
 
+def test_ai_does_not_recruit_from_a_cash_stockpile_when_income_cannot_support_upkeep(galaxy, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.round = galaxy.currentRound = 7
+    messages = []
+    monkeypatch.setattr(rival, 'setLog', messages.append)
+    home = galaxy.getMyCaptialSystem('2')
+    for system in galaxy.systems.values():
+        if system.myEmpireID == '2':
+            system.prodAL = system.prodEC = system.prodIA = 0
+    for data_id in ('2', '5', '8'):
+        rival.myEmpire.techTree[galaxy.regimentdata[data_id].techReq].complete = 1
+    home.AL = home.EC = home.IA = 1000000
+    home.availMIC, home.usedMIC = 1000, 0
+    rival.myEmpire.CR = 1000000
+    for reg in list(galaxy.regiments.values()):
+        if reg.empireID == '2':
+            galaxy.removeRegiment(reg.id)
+    rival.buildMarines()
+    assert not any(order.type == 'Add Regiment' for order in rival.myEmpire.industryOrders.values())
+    assert any('economic limit 0' in line and 'recurring income 0' in line for line in messages)
+
+
+def test_ai_troop_target_scales_with_cities_even_with_abundant_income(galaxy, monkeypatch):
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.round = galaxy.currentRound = 7
+    monkeypatch.setattr(rival, 'setLog', lambda message: None)
+    home = galaxy.getMyCaptialSystem('2')
+    for system in galaxy.systems.values():
+        if system.myEmpireID == '2':
+            system.cities = 5 if system.id == home.id else 0
+            system.citiesUsed = 0
+            system.prodAL = 100000 if system.id == home.id else 0
+            system.prodEC = system.prodIA = 0
+            system.availMIC = system.usedMIC = 0
+    rival.myEmpire.cities = 5
+    for reg in list(galaxy.regiments.values()):
+        if reg.empireID == '2':
+            galaxy.removeRegiment(reg.id)
+    for data_id in ('2', '5', '8'):
+        rival.myEmpire.techTree[galaxy.regimentdata[data_id].techReq].complete = 1
+    home.AL = home.EC = home.IA = 1000000
+    home.availMIC, home.usedMIC = 3000, 0
+    rival.myEmpire.CR = 1000000
+    assert rival.myEmpire.genIndustryOrder({'type': 'Add Regiment', 'value': '4-2', 'system': home.id, 'round': rival.round}) == 1
+    rival.buildMarines()
+    assert sum(int(order.value.split('-')[0]) for order in rival.myEmpire.industryOrders.values()
+               if order.type == 'Add Regiment' and order.round == rival.round) == 5
+
+
+def test_ai_accounts_for_queued_ship_upkeep_before_recruiting(galaxy, monkeypatch):
+    from anw.aw.order import IndustryOrder
+    from battle_helpers import armed_designs
+    rival = galaxy.empires['2'].myAIPlayer
+    rival.myEmpireID = '2'
+    rival.round = galaxy.currentRound = 7
+    messages = []
+    monkeypatch.setattr(rival, 'setLog', messages.append)
+    home = galaxy.getMyCaptialSystem('2')
+    for system in galaxy.systems.values():
+        if system.myEmpireID == '2':
+            system.citiesUsed = system.cities
+            system.prodAL = 5000 if system.id == home.id else 0
+            system.prodEC = system.prodIA = 0
+    for data_id in ('2', '5', '8'):
+        rival.myEmpire.techTree[galaxy.regimentdata[data_id].techReq].complete = 1
+    home.AL = home.EC = home.IA = 1000000
+    home.availMIC, home.usedMIC = 1000, 0
+    rival.myEmpire.CR = 1000000
+    design = armed_designs(rival.myEmpire)[0]
+    rival.myEmpire.industryOrders['queued-ships'] = IndustryOrder({'id': 'queued-ships', 'type': 'Add Ship', 'system': home.id,
+                                                                  'value': '1000-%s' % design.id, 'round': rival.round})
+    rival.buildMarines()
+    assert not any(order.type == 'Add Regiment' for order in rival.myEmpire.industryOrders.values())
+    assert any('economic limit 0' in line and 'ship upkeep including queued' in line for line in messages)
+
+
 def test_ai_logs_when_no_scout_can_be_sent(galaxy, monkeypatch):
     rival = galaxy.empires['2'].myAIPlayer
     rival.myEmpireID = '2'

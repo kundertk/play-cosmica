@@ -818,9 +818,31 @@ class AIPlayer(root.Root):
                   for neighbor in system.connectedSystems
                   if self.myGalaxy.systems[neighbor].myEmpireID != self.myEmpireID
                   and globals.diplomacy[self.myEmpire.diplomacy[self.myGalaxy.systems[neighbor].myEmpireID].diplomacyID]['move'] == 1}
-        desired = max([8, len(fronts) * 8] + [1 + self.calcMarineStrength(system, False)
-                             for system in self.myGalaxy.systems.values()
-                             if system.myEmpireID != self.myEmpireID])
+        military_need = max([8, len(fronts) * 8] + [1 + self.calcMarineStrength(system, False)
+                                   for system in self.myGalaxy.systems.values()
+                                   if system.myEmpireID != self.myEmpireID])
+        # Budget for the next round using the game's recurring production taxes
+        # and upkeep, not cash on hand or one-off market sales. Reserve 20% of
+        # income for development and price changes. Include already queued
+        # ships and troops so two production steps cannot spend the same margin.
+        from math import floor
+        systems = [system for system in self.myGalaxy.systems.values() if system.myEmpireID == self.myEmpireID]
+        cities = sum(system.cities for system in systems)
+        prices = self.myGalaxy.prices
+        income = sum(system.prodAL * prices['AL'] + system.prodEC * prices['EC'] + system.prodIA * prices['IA'] for system in systems)
+        dole = self.myEmpire.getCRCityCosts()
+        ship_upkeep = self.myEmpire.getCRCostOfShips()
+        city_factor = self.myEmpire.cities / globals.cityupkeepMultiplier
+        for order in self.myEmpire.industryOrders.values():
+            if order.type == 'Add Ship' and order.round == self.round:
+                amount, design_id = order.value.split('-')
+                design = self.myEmpire.shipDesigns.get(design_id)
+                if design is not None:
+                    ship_upkeep += int(amount) * design.myShipHull.mass / globals.shipUpkeep * city_factor
+        upkeep_per_regiment = globals.armyUpkeep * city_factor
+        affordable = max(0, floor((income * 0.8 - dole - ship_upkeep) / upkeep_per_regiment)) if upkeep_per_regiment > 0 else 0
+        city_limit = cities  # At most one regiment per city, independent of current battle needs.
+        desired = min(military_need, city_limit, affordable)
         choices = [data for data in self.myGalaxy.regimentdata.values()
                    if data.id in ('2', '5', '8') and self.myEmpire.techTree[data.techReq].complete]
         initial_pending = pending
@@ -846,8 +868,8 @@ class AIPlayer(root.Root):
                         rejected.append('%s type %s: %s' % (system.name, data.id, result))
                 if not built:
                     break
-        self.setLog('TROOP PRODUCTION: target %d for %d fronts; existing %d, previously queued %d, newly queued %d; %d researched types; %d sites with capacity; credits %s (reserve 30000)%s' % (
-            desired, len(fronts), existing, initial_pending, pending - initial_pending, len(choices), capacity_sites, self.myEmpire.CR,
+        self.setLog('TROOP PRODUCTION: target %d (military need %d, city limit %d, economic limit %d) for %d fronts; existing %d, previously queued %d, newly queued %d; recurring income %.0f, city costs %.0f, ship upkeep including queued %.0f, upkeep per regiment %.0f; %d researched types; %d sites with capacity; credits %s (reserve 30000)%s' % (
+            desired, military_need, city_limit, affordable, len(fronts), existing, initial_pending, pending - initial_pending, income, dole, ship_upkeep, upkeep_per_regiment, len(choices), capacity_sites, self.myEmpire.CR,
             '; order rejections: ' + ' | '.join(rejected) if rejected else ''))
 
     def ensureMarineInstallation(self):
