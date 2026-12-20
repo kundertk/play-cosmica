@@ -10,6 +10,7 @@ The `jarvis demo` game and shared demo are active. Never reset or advance either
 - Designs: search, ship/drone filters, sorting, stat summaries, editor validity and cost, unsaved-change warning.
 - Movement: explain required warp capacity and owned-gate availability after a failed order; label connected versus gate routes.
 - Planet view: explicit management entry, visible facility inventory, city-allocation explanation, inbound/outbound trade lists and fog wording. Narrow map-node hitboxes so fleet badges remain clickable.
+- Navigation and orders: shared game-section navigation, always-visible production/movement/trade sections with empty states, and messaging under Diplomacy. Market price/volume history already exists.
 
 ## Next
 
@@ -17,7 +18,7 @@ The `jarvis demo` game and shared demo are active. Never reset or advance either
 - [ ] Movement: compute valid destinations for the selected units and make dropdown and map consistent; show verified warp cost and arrival timing before submission, without exposing other empires' private data.
 - [ ] Battle/intelligence: surface battle and loss notifications and link to reports/replays; establish what reports can safely reveal under fog of war.
 - [ ] Units and captains: reconcile roster and assignment screens, show known class, condition, movement and captains. Check intended captain rules before changing them.
-- [ ] Navigation and orders: consistent section navigation; visible movement, trade, production and empty sections; messages in Diplomacy; market history where data exists.
+- [ ] Market depth: establish whether safe per-price order-book data exists before adding it.
 - [ ] Remaining polish: investigate tax float, Dreadnought spelling, loading states, join-by-code, shared-demo reset confirmation, simultaneous battle log order, route badge counts, city math and map icon overlap. Investigate Cloudflare blocking if reproducible.
 - [ ] Live acceptance with the playtester: no automated turn advances; verify state, ship preview, research persistence, movement, reports, replay and the shared demo.
 

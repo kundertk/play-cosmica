@@ -33,7 +33,7 @@ export function GalaxyDesignsPage({ demo = false }: { demo?: boolean }) {
     const timer = window.setInterval(() => void reload(), 10000);
     return () => window.clearInterval(timer);
   }, [demo, id, onEvent, reload]);
-  return <div className="space-y-4"><Link to={demo ? base : `${base}/galaxy`} className="text-sm underline">Back to galaxy</Link><h1 className="text-xl font-semibold">Ship and drone designs</h1>
+  return <div className="space-y-4"><h1 className="text-xl font-semibold">Ship and drone designs</h1>
     {demo && <p className="text-sm text-muted-foreground">Shared demo designs · changes apply to everyone.</p>}
     {error && <p role="alert">{error}</p>}{!data && !error && <p>Loading designs…</p>}
     {data && <><p>{data.designs_left} designs available this turn</p><div className="flex flex-wrap gap-3"><Link className="underline" to={`${base}/designs/new/ship`}>New ship</Link><Link className="underline" to={`${base}/designs/new/drone`}>New drone</Link>{!demo && <a className="underline" href="#library-designs">Add from library</a>}</div>

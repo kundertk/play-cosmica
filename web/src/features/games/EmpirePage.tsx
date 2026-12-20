@@ -24,7 +24,7 @@ export function EmpirePage({ demo = false }: { demo?: boolean }) {
   const base = demo ? '/game-demo' : `/games/${id}`;
   const systems = data?.galaxy.systems.filter((system) => system.owner_id === data.galaxy.empire_id) ?? [];
   const player = data?.game?.players.find((member) => member.is_you);
-  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? base : `${base}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Empire overview</h1>
+  return <div className="space-y-4"><h1 className="text-xl font-semibold">Empire overview</h1>
     {demo && <p className="text-sm text-muted-foreground">Shared game demo · changes apply to everyone.</p>}
     {error && <p role="alert">{error}</p>}{!data && !error && <p>Loading empire…</p>}
     {data && <><p>Empire {data.galaxy.empire_id} · Round {data.galaxy.round}{player?.ready != null && ` · ${player.ready ? 'Turn ended' : 'Turn in progress'}`}</p>

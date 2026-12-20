@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test';
 
 test('review and cancel orders from multiple game systems', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
-  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: { round: 3, industry_options: [], systems: [
+  let routes = [{ id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true }];
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: { round: 3, industry_options: [], trade_routes: routes, systems: [
     { id: '1', name: 'Haven', pending_industry: {} },
     { id: '2', name: 'Orion', pending_industry: {} },
   ] } }));
+  await page.route('**/api/v1/demo/trade/**', (route) => { routes = []; return route.fulfill({ json: {} }); });
   let points = 25;
   await page.route('**/api/v1/demo/research**', (route) => {
     if (route.request().method() === 'PUT') points = route.request().postDataJSON().points;
@@ -21,10 +23,15 @@ test('review and cancel orders from multiple game systems', async ({ page }) => 
   await expect(page.getByText('Research · Industry · 25 points')).toBeVisible();
   await expect(page.getByText('Explorer · Haven → Orion')).toBeVisible();
   await expect(page.getByText('Haven · Build 3 × Patrol')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Production orders' })).toContainText('Patrol');
+  await expect(page.getByRole('region', { name: 'Movement orders' })).toContainText('Explorer');
+  await expect(page.getByRole('region', { name: 'Trade routes' })).toContainText('Haven → Orion · 10 Alloy');
   await page.getByRole('button', { name: 'Cancel Research · Industry · 25 points' }).click();
   await expect(page.getByText('Research · Industry · 25 points')).toHaveCount(0);
   await expect(page.getByText('Order cancelled.')).toBeVisible();
   await expect(page.getByText('Explorer · Haven → Orion')).toBeVisible();
+  await page.getByRole('region', { name: 'Trade routes' }).getByRole('button', { name: /Cancel Haven → Orion/ }).click();
+  await expect(page.getByRole('region', { name: 'Trade routes' })).toContainText('No visible trade routes');
 });
 
 test('turn controls on orders use the lobby ready action', async ({ page }) => {
@@ -42,6 +49,9 @@ test('turn controls on orders use the lobby ready action', async ({ page }) => {
   await page.route('**/api/v1/games/test/market', (route) => route.fulfill({ json: { orders: [] } }));
   await page.route('**/api/v1/games/test/diplomacy', (route) => route.fulfill({ json: { empires: [] } }));
   await page.goto('/games/test/orders');
+  await expect(page.getByRole('region', { name: 'Production orders' })).toContainText('No production orders');
+  await expect(page.getByRole('region', { name: 'Movement orders' })).toContainText('No movement orders');
+  await expect(page.getByRole('region', { name: 'Trade routes' })).toContainText('No visible trade routes');
   await expect(page.getByRole('region', { name: 'Turn status' })).toContainText('Round 9');
   await page.getByRole('button', { name: 'End my turn' }).click();
   await expect(page.getByRole('button', { name: 'Take back my turn' })).toBeVisible();

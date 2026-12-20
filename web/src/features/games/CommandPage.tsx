@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Command } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,7 @@ export function CommandPage({ demo = false }: { demo?: boolean }) {
     catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
   const systems = [...new Set(command.data?.ships.map((ship) => ship.system_id) ?? [])];
-  return <div className="space-y-4"><Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link><h1 className="text-xl font-semibold">Ships and captains</h1>
+  return <div className="space-y-4"><h1 className="text-xl font-semibold">Ships and captains</h1>
     {demo && <p className="text-sm text-muted-foreground">Shared demo fleet · changes apply to everyone.</p>}
     {(problem || command.error || galaxy.error || units.error) && <p role="alert">{problem || command.error || galaxy.error || units.error}</p>}{notice && <p role="status">{notice}</p>}
     {command.data && galaxy.data && <>{command.data.ships.length === 0 && <p>No ships available.</p>}

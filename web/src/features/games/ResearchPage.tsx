@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { ResearchTree } from '@/features/mockups/ResearchTree';
@@ -21,7 +21,7 @@ export function ResearchPage({ demo = false }: { demo?: boolean }) {
     return () => window.clearInterval(timer);
   }, [demo, id, onEvent, reload]);
   return <div className="space-y-4">
-    <Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link>
+
     {demo && <p className="text-sm text-muted-foreground">Shared demo research · changes apply to everyone.</p>}
     {error && <p role="alert">{error}</p>}
     {data ? <ResearchTree research={data} income={map.data ? (() => {

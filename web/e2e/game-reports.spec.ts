@@ -28,10 +28,12 @@ test('read shared demo round reports', async ({ page }) => {
   await expect(page.getByText('Radar researched')).toBeVisible();
   await page.getByRole('button', { name: 'Copy report' }).click();
   expect(await page.evaluate(() => (window as unknown as { copiedReport: string }).copiedReport)).toBe('Round 3 · Research report\nRadar researched');
+  await page.getByRole('navigation', { name: 'Game sections' }).getByRole('link', { name: 'Diplomacy' }).click();
   await page.getByLabel('Message', { exact: true }).fill('Greetings');
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText('Message sent.')).toBeVisible();
   expect(sent).toBe('Greetings');
+  await page.getByRole('navigation', { name: 'Game sections' }).getByRole('link', { name: 'Round reports' }).click();
   await expect(page.getByRole('region', { name: 'Battle history' })).toContainText('1 of 2 ships survived');
   await page.getByRole('link', { name: 'Watch replay' }).click();
   await expect(page.getByRole('heading', { name: 'Haven · Round 3' })).toBeVisible();

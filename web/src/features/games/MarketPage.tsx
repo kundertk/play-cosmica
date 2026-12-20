@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { MarketOrder } from '@/api/client';
 import { Button } from '@/components/ui/button';
@@ -58,7 +58,7 @@ export function MarketPage({ demo = false, initialSystem, embedded = false, onCh
   }
 
   return <div className="space-y-4">
-    {!embedded && <Link className="text-sm underline" to={demo ? '/game-demo' : `/games/${id}/galaxy`}>Back to galaxy</Link>}
+
     <h2 className="text-xl font-semibold">Galactic market</h2>
     {demo && <p className="text-sm text-muted-foreground">Shared demo market · orders affect everyone.</p>}
     {(market.error || galaxy.error || problem) && <p role="alert">{problem || market.error || galaxy.error}</p>}

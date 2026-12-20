@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './AuthContext';
+import { GameSectionNav } from '@/features/games/GameSectionNav';
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
   `rounded-md px-2 py-1 text-sm ${isActive ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`;
@@ -10,6 +11,9 @@ export function Layout({ wide = false, children }: { wide?: boolean; children?: 
   const { account, signOut } = useAuth();
   const { pathname } = useLocation();
   const game = pathname === '/game-demo' || pathname.startsWith('/game-demo/') || /^\/games\/[^/]+\//.test(pathname);
+  const sections = '(orders|empire|designs|production|command|diplomacy|market|reports|research)';
+  const liveSection = pathname.match(new RegExp(`^/games/([^/]+)/${sections}(?:/|$)`));
+  const demoSection = new RegExp(`^/game-demo/${sections}(?:/|$)`).test(pathname);
   return (
     <div className={game ? 'flex min-h-dvh flex-col' : 'min-h-dvh'}>
       <header className="border-b border-border pt-[env(safe-area-inset-top)]">
@@ -56,6 +60,7 @@ export function Layout({ wide = false, children }: { wide?: boolean; children?: 
         </nav>
       </header>
       <main className={game ? 'flex w-full min-w-0 flex-1 flex-col p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4' : `mx-auto space-y-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] ${wide ? 'max-w-7xl' : 'max-w-3xl'}`}>
+        {(demoSection || liveSection) && <div className="mb-3"><GameSectionNav demo={demoSection} gameId={liveSection ? decodeURIComponent(liveSection[1]!) : ''} /></div>}
         {children ?? <Outlet />}
       </main>
     </div>
