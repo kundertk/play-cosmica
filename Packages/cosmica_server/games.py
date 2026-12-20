@@ -883,6 +883,20 @@ class GameService:
             return
         result = system.validateAddIndustry(empire_id, amount, industry_id)
         if result != 1:
+            required_cities = industry.cities * amount
+            available_cities = system.cities - system.citiesUsed
+            if required_cities > available_cities:
+                result = '%s (cities: %s required, %s available)' % (result, required_cities, max(0, available_cities))
+            elif str(result).startswith('You Require:'):
+                credits = industry.costCR * system.getCRToChargeToAddIndustry(amount, industry_id)
+                resources = [('Credits', credits, max(0, empire.CR)),
+                             ('Alloy', industry.costAL * amount, system.AL),
+                             ('Energy Crystals', industry.costEC * amount, system.EC),
+                             ('Intelligent Arrays', industry.costIA * amount, system.IA)]
+                shortages = ['%s: %s required, %s available' % (name, needed, available)
+                             for name, needed, available in resources if needed > available]
+                if shortages:
+                    result = 'Not enough resources: ' + '; '.join(shortages) + '.'
             raise bad_request('invalid_industry', str(result))
         credits = industry.costCR * system.getCRToChargeToAddIndustry(amount, industry_id)
         cost = [credits, industry.costAL * amount, industry.costEC * amount, industry.costIA * amount]

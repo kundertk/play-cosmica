@@ -213,6 +213,31 @@ def test_demo_movement_is_shared_validated_and_cancelled(server):
     assert first.get(API + '/demo/units').json() == initial.json()
 
 
+def test_industry_construction_reports_city_and_resource_shortages(server):
+    from cosmica_server import galaxies
+
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1' and item.cities >= 2)
+    industry = galaxy.industrydata['1']
+    galaxy.empires['1'].techTree[industry.techReq].complete = 1
+    system.citiesUsed = system.cities
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    url = API + '/demo/systems/%s/industry/1' % system.id
+    response = visitor.put(url, json={'amount': 1})
+    assert response.status_code == 400
+    assert 'cities: %s required, 0 available' % industry.cities in response.json()['error']['message']
+    system.citiesUsed = 0
+    galaxy.empires['1'].CR = 0
+    system.AL = 0
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    response = visitor.put(url, json={'amount': 1})
+    assert response.status_code == 400
+    assert 'Alloy: %s required, 0 available' % industry.costAL in response.json()['error']['message']
+    assert not galaxy.empires['1'].industryOrders
+
+
 def test_demo_industry_queue_replacement_refund_and_round(server):
     from cosmica_server import galaxies
 

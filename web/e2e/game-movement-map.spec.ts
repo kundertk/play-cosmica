@@ -156,4 +156,9 @@ test('inspect stationed ships and regiments from map symbols', async ({ page }) 
   await page.getByRole('button', { name: 'Select Port as unit destination' }).click();
   await expect(units).toContainText('Queued: Haven → Port.');
   expect(orders).toEqual([{ kind: 'regiment', unit_ids: ['r1'], destination: '2' }]);
+  await page.getByRole('complementary', { name: 'Map unit orders' }).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Inspect regiments at Haven' }).click();
+  await expect(page.getByRole('region', { name: 'Unit movement' }).getByLabel('Marines')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Unit movement' }).getByRole('alert')).toHaveCount(0);
+  expect(orders).toHaveLength(1);
 });

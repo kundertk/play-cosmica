@@ -7,9 +7,10 @@ import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 
-export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, choosingDestination, onChooseDestination, onDestinationsChange, initialMovement, onMovementHandled, initialKind }: {
+export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, onMapDestinationHandled, choosingDestination, onChooseDestination, onDestinationsChange, initialMovement, onMovementHandled, initialKind }: {
   system: GalaxyMap['systems'][number]; galaxy: GalaxyMap; demo: boolean; gameId?: string; onChanged?: () => Promise<void>;
   mapDestination: string | null; choosingDestination: boolean; onChooseDestination: (choosing: boolean) => void;
+  onMapDestinationHandled: () => void;
   initialMovement: MapMovement | null; onMovementHandled: () => void; initialKind: GalaxyUnit['kind'] | null;
   onDestinationsChange: (destinations: UnitMovementDestination[] | null) => void;
 }) {
@@ -46,6 +47,8 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
 
   useEffect(() => {
     if (mapDestination) {
+      onMapDestinationHandled();
+      if (!selected.length) return;
       setDestination(mapDestination);
       void move(mapDestination);
     }
