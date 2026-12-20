@@ -86,6 +86,8 @@ test('open a live galaxy map and inspect visible systems', async ({ page }, info
   const sections = page.getByRole('navigation', { name: 'Planet management sections' });
   await sections.getByRole('button', { name: 'Industry' }).click();
   const industry = page.getByRole('region', { name: 'Build industry' });
+  await expect(industry.getByText('Choose at least 1 facility to queue construction.')).toBeVisible();
+  await expect(industry.getByRole('button', { name: 'Set construction' })).toBeDisabled();
   await industry.getByLabel('Queued amount', { exact: true }).fill('1');
   await industry.getByRole('button', { name: 'Set construction' }).click();
   await expect(industry.getByRole('alert')).toHaveText('Not enough Alloy');

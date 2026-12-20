@@ -16,6 +16,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - Fleet identity: show unit design, condition and known captain in movement controls, plus an empire captain roster even when no ships are present. The assignment control explains that existing captains are swapped and does not offer unsupported unassigned captains.
 - Movement picker: read-only, group-specific destination checks power the map and dropdown; show warp cost and arrival timing. Distant routes involving foreign gates remain unknown to avoid revealing their capacity.
 - Battle notices: the galaxy shows battles from the most recently completed round with links to the authorized replay and round reports. Counts cover all ships in the battle, not just the player's losses.
+- Construction: explain that a positive quantity is needed when there is no existing order; a zero quantity still cancels an existing order. Other construction failures and required/available amounts need investigation.
 
 ## Next
 
