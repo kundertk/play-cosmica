@@ -32,7 +32,11 @@ export function ProductionPage({ demo = false, initialSystem, mode, embedded = f
   const [preview, setPreview] = useState<{ signature: string; result: ProductionPreview } | null>(null);
   const pendingRequest = useRef<{ signature: string; id: string } | null>(null);
   const systems = galaxy.data?.systems.filter((system) => system.owner_id === galaxy.data?.empire_id) ?? [];
-  const selectedSystem = systemId || systems[0]?.id || '';
+  const defaultSystem = systems.find((system) => (system.shipyard_capacity ?? 0) > 0) ?? systems[0];
+  const selectedSystem = systemId || defaultSystem?.id || '';
+  useEffect(() => {
+    if (!systemId && defaultSystem) setSystemId(defaultSystem.id);
+  }, [systemId, defaultSystem?.id]);
   const designs = production.data?.ship_designs.filter((design) => design.researched && (demo || !/-neutral-/i.test(design.name))) ?? [];
   const libraryShips = designer.data && library.data ? library.data.filter((design) => design.kind === 'ship' && design.ok && designResearched(design, designer.data!.catalog, library.data!)).map((design) => ({ id: `library:${design.id}`, name: design.name })) : [];
   const regiments = production.data?.regiments.filter((regiment) => regiment.researched) ?? [];

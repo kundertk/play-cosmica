@@ -35,7 +35,7 @@ test('queue and cancel regiment production', async ({ page }) => {
 test('a researched library design appears in the game shipyard and can be previewed', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
   await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', is_admin: false } }));
-  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { empire_id: '1', systems: [{ id: '1', name: 'Cygnu', owner_id: '1' }] } }));
+  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { empire_id: '1', systems: [{ id: '2', name: 'Ydraco', owner_id: '1', shipyard_capacity: 0 }, { id: '1', name: 'Cygnu', owner_id: '1', shipyard_capacity: 100 }] } }));
   await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
   const stats = { battle_value: 20, cost: { cr: 2400, al: 240, ec: 120, ia: 60 }, mass: 4000, accel: 10, rotation: 5, power: 200, battery: 0, weapon_power: 50, radar: 0, jamming: 0, repair: 0, marines: 0, max_hp: 400, comps: 1, quads: { fore: { slots: 1, weapons: 1 } }, shield: 100, armor: 200 };
   const catalog = { ship_hulls: [{ id: '1', name: 'Scout', slots: 4, researched: true }], drone_hulls: [], components: [{ id: '1', researched: true }], weapons: [{ id: '1', name: 'Laser', researched: true }], component_limits: {}, weapon_limits: {} };
@@ -51,6 +51,10 @@ test('a researched library design appears in the game shipyard and can be previe
     return route.fulfill({ json: { ship_designs: [{ id: '2', name: 'HCO1-Neutral-HCO', researched: true }], regiments: [], orders: [] } });
   });
   await page.goto('/games/test/production');
+  await expect(page.getByLabel('Planet')).toHaveValue('1');
+  await page.getByLabel('Planet').selectOption('2');
+  await expect(page.getByLabel('Planet')).toHaveValue('2');
+  await page.getByLabel('Planet').selectOption('1');
   const choices = page.getByLabel('Ship design');
   await expect(choices.getByRole('option', { name: 'Needle' })).toHaveCount(1);
   await expect(choices.getByRole('option', { name: 'HCO1-Neutral-HCO' })).toHaveCount(0);

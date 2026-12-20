@@ -18,10 +18,11 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - Battle notices: the galaxy shows battles from the most recently completed round with links to the authorized replay and round reports. Counts cover all ships in the battle, not just the player's losses.
 - Construction: explain that a positive quantity is needed when there is no existing order; a zero quantity still cancels an existing order. Other construction failures and required/available amounts need investigation.
 - Construction failures now report required versus available cities or short resources using the existing cost rules; movement-map destinations are consumed after use so reopening a unit panel cannot submit an empty movement order.
+- Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
 
 ## Next
 
-- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought and quadrant labels without changing saved IDs; choose a sensible production default; deduplicate design choices; investigate stale turn status and remaining badge overlap.
+- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought and quadrant labels without changing saved IDs; deduplicate design choices by actual design identity, not merely name; investigate stale turn status and remaining badge overlap.
 - [ ] Planet information: add production queues and richer unit details to the overview, and review facility/art labels and tooltips.
 - [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.
