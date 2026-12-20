@@ -40,7 +40,7 @@ test('turn controls on orders use the lobby ready action', async ({ page }) => {
   let ready = false;
   let calls = 0;
   const game = () => ({ id: 'test', kind: 'galaxy', state: 'running', round: 9, round_ends_at: null, players: [{ nickname: 'Pilot', is_you: true, ready }] });
-  await page.route('**/api/v1/games/test/ready', (route) => { calls++; ready = route.request().postDataJSON().ready; return route.fulfill({ json: game() }); });
+  await page.route('**/api/v1/games/test/ready', async (route) => { calls++; ready = route.request().postDataJSON().ready; await new Promise((resolve) => setTimeout(resolve, 300)); return route.fulfill({ json: game() }); });
   await page.route('**/api/v1/games/test', (route) => route.fulfill({ json: game() }));
   await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { round: 9, industry_options: [], systems: [] } }));
   await page.route('**/api/v1/games/test/research', (route) => route.fulfill({ json: { technologies: [] } }));
@@ -54,6 +54,7 @@ test('turn controls on orders use the lobby ready action', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Trade routes' })).toContainText('No visible trade routes');
   await expect(page.getByRole('region', { name: 'Turn status' })).toContainText('Round 9');
   await page.getByRole('button', { name: 'End my turn' }).click();
+  await expect(page.getByRole('status')).toContainText('Ending your turn; the round may be resolving');
   await expect(page.getByRole('button', { name: 'Take back my turn' })).toBeVisible();
   expect(calls).toBe(1);
 });
