@@ -133,6 +133,23 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     if (debounce) timer.current = setTimeout(() => { timer.current = null; void flush(); }, 350);
     else void flush();
   }
+  function spreadAvailable() {
+    if (!base || !onAllocate) return;
+    let points = remainingPoints;
+    const targets = technologies.filter((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech))
+      .map((tech) => ({ id: tech.id, value: allocated(tech.id), limit: Math.max(0, tech.cost - progressFor(tech.id)) }))
+      .filter((target) => target.value < target.limit);
+    while (points > 0 && targets.some((target) => target.value < target.limit)) {
+      const active = targets.filter((target) => target.value < target.limit);
+      const share = Math.max(1, Math.floor(points / active.length));
+      for (const target of active) {
+        const add = Math.min(share, target.limit - target.value, points);
+        target.value += add;
+        points -= add;
+      }
+    }
+    for (const target of targets) if (target.value !== allocated(target.id)) allocate(target.id, target.value);
+  }
   async function submitAllocation(event: React.FormEvent) {
     event.preventDefault();
     if (onAllocate) { if (timer.current) clearTimeout(timer.current); void flush(); return; }
@@ -199,7 +216,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
         {selected.id !== '0' && <div><h3>Prerequisites</h3><p>{selected.requiredPrerequisites} required</p><ul>{selected.prerequisites.map((id) => <li key={id}>{byId.get(id)?.name ?? id}{completedIds.has(id) ? ' · completed' : ''}</li>)}</ul></div>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <div className="research-increments" role="group" aria-label="Remove research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => { const next = Math.max(0, (onAllocate ? allocated(selected.id) : Number(amount) || 0) - step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>−{step}</Button>)}</div>}
-        {onAllocate && base && <><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
+        {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
         <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}
       </aside>
     </div>

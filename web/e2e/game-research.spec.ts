@@ -102,3 +102,24 @@ test('rapid allocations to different technologies save in order', async ({ page 
   expect(orders['2']).toBe(10);
   expect(requests).toEqual(['2', '3']);
 });
+
+test('spread available research evenly and persist each allocation', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const orders: Record<string, number> = { '2': 0, '3': 0 };
+  await page.route('**/api/v1/demo/research**', async (route) => {
+    if (route.request().method() === 'PUT') orders[route.request().url().split('/').at(-1)!] = route.request().postDataJSON().points;
+    const used = orders['2']! + orders['3']!;
+    await route.fulfill({ json: { available_points: 21 - used, used_points: used, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: orders['2'] },
+      { id: '3', completed: false, current_points: 0, ordered_points: orders['3'] },
+    ] } });
+  });
+  await page.goto('/game-demo/research');
+  await page.getByRole('button', { name: 'Spread available points' }).click();
+  await expect.poll(() => orders['2']! + orders['3']!).toBe(21);
+  expect(Math.abs(orders['2']! - orders['3']!)).toBe(1);
+  await expect(page.getByText(/0 research points available/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/0 research points available/)).toBeVisible();
+});
