@@ -8,13 +8,14 @@ test('select all units and choose their destination on the planet map', async ({
     { id: '3', name: 'Farpoint', x: 3, y: 3, owner_id: '0', cities: 5, connections: [], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
   ] };
   const ships = [
-    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1' },
+    { id: 's1', name: 'Resolute', kind: 'ship', from_system: '1', to_system: '1', unit_type: 'Scout', strength: 95 },
     { id: 's2', name: 'Vigilant', kind: 'ship', from_system: '1', to_system: '1' },
     { id: 'r1', name: 'Marines', kind: 'regiment', from_system: '1', to_system: '1' },
   ];
   const requests: { kind: string; unit_ids: string[]; destination: string | null }[] = [];
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
   await page.route('**/api/v1/demo/units', (route) => route.fulfill({ json: ships }));
+  await page.route('**/api/v1/demo/command', (route) => route.fulfill({ json: { ships: [{ id: 's1', captain_id: 'c1' }], captains: [{ id: 'c1', name: 'Ace', rank: 'Captain' }] } }));
   await page.route('**/api/v1/demo/units/movement', (route) => {
     const body = route.request().postDataJSON();
     requests.push(body);
@@ -27,6 +28,7 @@ test('select all units and choose their destination on the planet map', async ({
   await page.getByRole('button', { name: 'View planet' }).click();
   await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Units' }).click();
   const units = page.getByRole('region', { name: 'Unit movement' });
+  await expect(units).toContainText('Resolute · Scout · 95% condition · Captain Ace');
   await expect(units.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
   await units.getByRole('button', { name: 'Select all' }).click();
   await expect(units.getByLabel('Destination').getByRole('option', { name: 'Port · connected' })).toHaveCount(1);
