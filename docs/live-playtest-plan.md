@@ -21,6 +21,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
 - [x] Research: add touch-friendly decrement buttons that update the current allocation immediately and stop at zero.
 - [x] Research: spread currently available points evenly across eligible incomplete technologies, respecting each remaining requirement and preserving existing allocations.
+- [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 
 ## Next
 
@@ -35,7 +36,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [ ] Designer and production: verify in-editor technology gating, cost and validation for both ship and drone editors; show design-center counts and slot usage, explain first-use and carrier-drone slot costs, and resolve duplicate/contradictory design choices. Verify filters, search, sorting and stat chips already implemented.
 - [ ] Units and captains: investigate how unassigned captains should be assigned and whether any additional shield/cargo information is meaningful outside a battle; confirm rules before changing them.
 - [ ] Market: verify actual depth/history availability, attribute activity where supported, and show fees and expected execution without promising a fill.
-- [ ] Remaining polish: loading states, export/import guidance, join-by-code, shared-demo reset/end-turn confirmation, simultaneous battle log order, route badge counts and city math. Investigate Cloudflare blocking if reproducible.
+- [ ] Remaining polish: loading states, export/import guidance, join-by-code, simultaneous battle log order, route badge counts and city math. Investigate Cloudflare blocking if reproducible.
 - [ ] Investigate the reported disappearing Fusion Militia and relative-strength warnings based only on authorized intelligence; do not change unit costs or combat rules without a decision.
 - [ ] Live acceptance with the playtester: no automated turn advances; verify state, ship preview, research persistence, movement, reports, replay and the shared demo.
 

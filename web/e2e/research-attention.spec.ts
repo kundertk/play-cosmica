@@ -11,6 +11,8 @@ test('research navigation highlights unallocated points and clears when none rem
   const research = page.getByRole('link', { name: 'Research: 7 research points to allocate' });
   await expect(research).toHaveAttribute('data-attention', 'true');
   await expect(research).toContainText('7 to allocate');
+  await page.getByText('Demo reset', { exact: true }).click();
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Reset demo' }).click();
   const clear = page.getByRole('link', { name: 'Research', exact: true });
   await expect(clear).not.toHaveAttribute('data-attention');
