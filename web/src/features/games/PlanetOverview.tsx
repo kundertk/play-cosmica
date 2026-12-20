@@ -14,6 +14,7 @@ export function PlanetOverview({ system, options }: {
     {system.resources && system.production ? <div className="planet-resource-grid">
       {([['Alloy', 'alloy'], ['Energy Crystals', 'energy_crystals'], ['Intelligent Arrays', 'intelligent_arrays']] as const).map(([label, key], index) => <div key={key}><span>{label}</span><strong>{system.resources![key].toLocaleString()} stored</strong><span>+{system.production![key].toLocaleString()} per turn</span>{system.city_allocation && <span>{system.city_allocation[index]} cities assigned</span>}</div>)}
     </div> : <p>Detailed resources are unavailable.</p>}
+    {system.city_allocation && availableCities !== null && <p className="text-xs text-muted-foreground">City assignments choose which resources cities produce. Facility space is counted separately, so assigned cities can also contain facilities.</p>}
     {system.pending_industry != null && <div className="planet-queue-summary" aria-label="Queued industry changes"><strong>Industry queue</strong>{hasQueue ? <ul>
       {builds.map(([id, amount]) => <li key={`build-${id}`}>Build {amount} {byId.get(id) ?? `facility ${id}`}</li>)}
       {changes.map((change) => <li key={`change-${change.source_id}`}>{change.target_id ? `Upgrade ${change.amount} ${byId.get(change.source_id) ?? `facility ${change.source_id}`} to ${byId.get(change.target_id) ?? `facility ${change.target_id}`}` : `Remove ${change.amount} ${byId.get(change.source_id) ?? `facility ${change.source_id}`}`}</li>)}

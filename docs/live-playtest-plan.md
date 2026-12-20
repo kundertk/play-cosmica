@@ -1,0 +1,29 @@
+# Live playtest fixes
+
+The `jarvis demo` game and shared demo are active. Never reset or advance either for testing. Test against disposable data, preserve saves and queued orders, and do not change balance without the owner's decision. Deploy small verified batches; frontend builds are staged before switching, and Python edits trigger a brief server reload. Keep the Cloudflare tunnel running.
+
+## Completed
+
+- Research: immediate allocation, optimistic feedback, clear all, income, accurate existing roll probability and initial focus on active research.
+- Shipyard: eligible stock and personal library designs can be previewed and queued; first use consumes one design slot per new design, including carried drones. Existing copies are reused. Preview and failed orders do not mutate game state. Show ship/regiment stats, preview cost and capacity, and queue names, reserved costs and scheduled round. Hide neutral templates in regular games while preserving existing ships and orders.
+- Galaxy and Orders: end-turn action and status; readable production labels.
+- Designs: search, ship/drone filters, sorting, stat summaries, editor validity and cost, unsaved-change warning.
+- Movement: explain required warp capacity and owned-gate availability after a failed order; label connected versus gate routes.
+- Planet view: explicit management entry, visible facility inventory, city-allocation explanation, inbound/outbound trade lists and fog wording. Narrow map-node hitboxes so fleet badges remain clickable.
+
+## Next
+
+- [ ] Planet information: add production queues and richer unit details to the overview, and review facility/art labels and tooltips.
+- [ ] Movement: compute valid destinations for the selected units and make dropdown and map consistent; show verified warp cost and arrival timing before submission, without exposing other empires' private data.
+- [ ] Battle/intelligence: surface battle and loss notifications and link to reports/replays; establish what reports can safely reveal under fog of war.
+- [ ] Units and captains: reconcile roster and assignment screens, show known class, condition, movement and captains. Check intended captain rules before changing them.
+- [ ] Navigation and orders: consistent section navigation; visible movement, trade, production and empty sections; messages in Diplomacy; market history where data exists.
+- [ ] Remaining polish: investigate tax float, Dreadnought spelling, loading states, join-by-code, shared-demo reset confirmation, simultaneous battle log order, route badge counts, city math and map icon overlap. Investigate Cloudflare blocking if reproducible.
+- [ ] Live acceptance with the playtester: no automated turn advances; verify state, ship preview, research persistence, movement, reports, replay and the shared demo.
+
+## Decisions and known limitations
+
+- Confirm before changing the free Fusion Militia, Heavy Nuclear Infantry price, power validation, build-time rules, transport/invasion mechanics, captain mechanics, or research balance. HCO9/HCO10 legacy templates use different weapon types despite matching costs.
+- One existing industry-upgrade test fails against the previously deployed code because its fixture has insufficient city capacity; investigate independently without changing balance.
+- The game currently has no separate drone production flow. Shared demo retains legacy neutral templates so its shipyard remains usable.
+- Warp-gate failures show capacity only for the player's own planets. The dropdown currently labels gate routes but does not yet prove reachability or disable invalid choices.

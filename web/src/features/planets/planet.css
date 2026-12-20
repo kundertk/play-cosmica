@@ -64,7 +64,7 @@
 @keyframes map-traffic-line { to { stroke-dashoffset: -19; } }
 .planet-map-node {
   position: absolute;
-  width: 9rem;
+  width: calc(clamp(1.8rem, 4vw, 2.5rem) * var(--planet-scale, 1));
   transform: translate(-50%, calc(-.5 * clamp(1.8rem, 4vw, 2.5rem) * var(--planet-scale, 1)));
   display: flex;
   flex-direction: column;
@@ -75,6 +75,7 @@
   text-shadow: 0 1px 8px #070d1c;
 }
 .planet-map-node small { color: #b5c6df; font-size: .7rem; }
+.planet-map-node > strong, .planet-map-node > small { white-space: nowrap; }
 .planet-map-resources { position: absolute; z-index: 6; top: calc(100% + .35rem); left: 50%; transform: translateX(-50%); display: grid; gap: .25rem; min-width: 13rem; padding: .55rem .65rem; border: 1px solid #587493; border-radius: .45rem; background: #101d30f5; box-shadow: 0 .35rem 1rem #0009; color: #dceaff; font-size: .7rem; line-height: 1.25; text-align: left; font-variant-numeric: tabular-nums; pointer-events: none; visibility: hidden; }
 .planet-map-resources > strong { color: #edf6ff; font-size: .65rem; }
 .planet-map-resources > span { display: flex; justify-content: space-between; gap: .8rem; white-space: nowrap; }
@@ -208,7 +209,7 @@
 .compact-galaxy-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .compact-galaxy-heading h3 { color: #edf4ff; font-size: .8rem; font-weight: 650; }
 .compact-galaxy.planet-map { height: 14rem; min-height: 0; border-radius: .5rem; }
-.compact-galaxy .planet-map-node { width: 5rem; transform: translate(-50%, calc(-.5rem * var(--planet-scale, 1))); gap: .1rem; font-size: .62rem; line-height: 1.1; }
+.compact-galaxy .planet-map-node { width: calc(1rem * var(--planet-scale, 1)); transform: translate(-50%, calc(-.5rem * var(--planet-scale, 1))); gap: .1rem; font-size: .62rem; line-height: 1.1; }
 .compact-galaxy .planet-map-node small, .compact-galaxy .planet-map-resources { display: none; }
 .compact-galaxy .planet-map-globe { width: calc(1rem * var(--planet-scale, 1)); }
 .compact-galaxy .planet-map-symbols { max-width: 4.5rem; gap: .05rem; }
