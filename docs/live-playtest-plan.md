@@ -26,11 +26,12 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Repeat last round's eligible research allocations using available points without reducing current orders. Existing games start recording allocations after their next completed round.
 - [x] Designer validation calls the starboard quadrant by its full name without changing quadrant IDs or rules.
 - [x] Turn controls show an updating/resolving message while an end-turn request runs and report refresh failures rather than displaying an unexplained stale status.
+- [x] Shipyard hides library designs already present in the empire by comparing the actual designs, including carried drones; same-named designs with different contents remain selectable.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 
 ## Next
 
-- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought labels without changing saved IDs; deduplicate design choices by actual design identity, not merely name; investigate remaining badge overlap.
+- [ ] Batch A, quick wins: investigate any remaining silent construction failures; format tax; correct Dreadnought labels without changing saved IDs; investigate remaining badge overlap.
 - [ ] Planet information: add production queues and richer unit details to the overview, and review facility/art labels and tooltips.
 - [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.

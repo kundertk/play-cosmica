@@ -10,6 +10,7 @@ import { AmountAdjust } from './AmountAdjust';
 import { productionLabel, productionOrderDetails } from './productionLabel';
 import { ProductionDetails } from './ProductionDetails';
 import { designResearched } from '@/features/arena/designResearch';
+import { sameDesign } from './designIdentity';
 
 const operations: ProductionOrder['operation'][] = ['Add Ship', 'Add Regiment', 'Repair Starship', 'Upgrade Starship', 'Restore Regiment', 'Upgrade Regiment'];
 
@@ -38,7 +39,7 @@ export function ProductionPage({ demo = false, initialSystem, mode, embedded = f
     if (!systemId && defaultSystem) setSystemId(defaultSystem.id);
   }, [systemId, defaultSystem?.id]);
   const designs = production.data?.ship_designs.filter((design) => design.researched && (demo || !/-neutral-/i.test(design.name))) ?? [];
-  const libraryShips = designer.data && library.data ? library.data.filter((design) => design.kind === 'ship' && design.ok && designResearched(design, designer.data!.catalog, library.data!)).map((design) => ({ id: `library:${design.id}`, name: design.name })) : [];
+  const libraryShips = designer.data && library.data ? library.data.filter((design) => design.kind === 'ship' && design.ok && designResearched(design, designer.data!.catalog, library.data!) && !designer.data!.designs.some((owned) => owned.kind === 'ship' && designs.some((item) => `ship:${item.id}` === owned.id) && sameDesign(design, owned, library.data!, designer.data!.designs))).map((design) => ({ id: `library:${design.id}`, name: design.name })) : [];
   const regiments = production.data?.regiments.filter((regiment) => regiment.researched) ?? [];
   const availableUnits = units.data?.filter((unit) => unit.from_system === selectedSystem && unit.to_system === selectedSystem &&
     unit.kind === (operation.endsWith('Starship') ? 'ship' : 'regiment')) ?? [];

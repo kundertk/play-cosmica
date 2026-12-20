@@ -64,3 +64,20 @@ test('a researched library design appears in the game shipyard and can be previe
   await expect(page.getByLabel('Production cost preview')).toContainText('Credits 2400');
   expect(previewed).toBe('1-library:stock:SCT');
 });
+
+test('shipyard hides imported duplicates but keeps different same-named designs', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', is_admin: false } }));
+  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { empire_id: '1', systems: [{ id: '1', name: 'Cygnu', owner_id: '1' }] } }));
+  await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
+  const catalog = { ship_hulls: [{ id: '1', name: 'Scout', slots: 4, researched: true }], drone_hulls: [], components: [{ id: '1', researched: true }, { id: '2', researched: true }], weapons: [], component_limits: {}, weapon_limits: {} };
+  const design = { id: 'stock:SCT', kind: 'ship', name: 'Needle', hull: '1', ok: true, quads: { fore: { components: ['1'], weapons: [] } } };
+  await page.route('**/api/v1/designs', (route) => route.fulfill({ json: [design, { ...design, id: 'different', quads: { fore: { components: ['2'], weapons: [] } } }] }));
+  await page.route('**/api/v1/games/test/designer', (route) => route.fulfill({ json: { catalog, designs: [{ ...design, id: 'ship:7' }], designs_left: 2 } }));
+  await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { ship_designs: [{ id: '7', name: 'Needle', researched: true }], regiments: [], orders: [] } }));
+  await page.goto('/games/test/production');
+  const choice = page.getByLabel('Ship design');
+  await expect(choice.locator('option[value="7"]')).toHaveCount(1);
+  await expect(choice.locator('option[value="library:stock:SCT"]')).toHaveCount(0);
+  await expect(choice.locator('option[value="library:different"]')).toHaveCount(1);
+});
