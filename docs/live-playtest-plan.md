@@ -30,6 +30,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shipyard hides library designs already present in the empire by comparing the actual designs, including carried drones; same-named designs with different contents remain selectable.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 - [x] Multi-hop trade: deterministic pathfinding primitive chooses the fewest turns over the caller's authorized systems, preferring fewer warp hops on ties. It is not yet connected to trade orders or the map.
+- [x] End-turn checklist first slice: warn about unallocated research and cities without facilities, link to research or the specific planet's industry panel, and allow ending anyway. A clean turn takes one click; a failed check is reported with an end-anyway option.
 
 ## Next
 
@@ -40,7 +41,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [ ] Attention and guidance: investigate dismissible planet highlights, useful navigation badges, contextual empty states and first-visit tips. Avoid implying that old events are unread without tracking read state.
 - [ ] Research: show the full target path and estimates, completion notification and queued next target; offer selectable automatic-allocation policies and evaluate probability-aware path choices. Current target path is a deterministic low-cost heuristic, not a proven probability-optimal strategy. Preserve current probability rules.
 - [ ] Trade routes: design and implement compatible multi-hop routes over adjacent and gate links, one turn per hop, with path/ETA, intermediate progress, cancellation and cargo fate. Ships and troops have priority over resources; split shipments across turns when remaining capacity is insufficient, using the existing resource-based warp-capacity formula (Kris's decisions). Add bounded strictly-shorter rerouting, route visualization, recurring-route controls and notifications. Multi-stop load/unload is later work.
-- [ ] End turn: show a dismissible, nonblocking checklist only when actionable recommendations exist, with contextual fixes or navigation and an explicit end-turn-anyway action. A clean turn remains one click.
+- [ ] End turn: add remaining recommendations, contextual one-click fixes and per-type dismissal. The first slice covers unallocated research and cities without facilities, links to relevant screens, and allows ending anyway.
 - [ ] Designer and production: verify in-editor technology gating, cost and validation for both ship and drone editors; show design-center counts and slot usage, explain first-use and carrier-drone slot costs, and resolve duplicate/contradictory design choices. Verify filters, search, sorting and stat chips already implemented.
 - [ ] Units and captains: investigate how unassigned captains should be assigned and whether any additional shield/cargo information is meaningful outside a battle; confirm rules before changing them.
 - [ ] Market: verify actual depth/history availability, attribute activity where supported, and show fees and expected execution without promising a fill.

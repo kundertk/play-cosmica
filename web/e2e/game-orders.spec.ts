@@ -58,3 +58,34 @@ test('turn controls on orders use the lobby ready action', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Take back my turn' })).toBeVisible();
   expect(calls).toBe(1);
 });
+
+test('end-turn checklist offers contextual actions without submitting until confirmed', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: true } }));
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { id: 'p1', nickname: 'Pilot', is_admin: false } }));
+  let calls = 0;
+  const game = { id: 'test', kind: 'galaxy', state: 'running', round: 9, round_ends_at: null, players: [{ nickname: 'Pilot', is_you: true, ready: false }] };
+  await page.route('**/api/v1/games/test/ready', (route) => { calls++; return route.fulfill({ json: game }); });
+  await page.route('**/api/v1/games/test', (route) => route.fulfill({ json: game }));
+  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { empire_id: '1', round: 9, research_points_available: 5, industry_options: [], trade_routes: [], systems: [
+    { id: '1', name: 'Haven', owner_id: '1', cities: 10, industry_cities_used: 6, pending_industry: {} },
+    { id: '2', name: 'Enemy', owner_id: '2', cities: 10, industry_cities_used: null, pending_industry: null },
+  ] } }));
+  await page.route('**/api/v1/games/test/research', (route) => route.fulfill({ json: { technologies: [] } }));
+  await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/v1/games/test/market', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/games/test/diplomacy', (route) => route.fulfill({ json: { empires: [] } }));
+  await page.goto('/games/test/orders');
+  await page.getByRole('button', { name: 'End my turn' }).click();
+  const checklist = page.getByRole('region', { name: 'Before ending your turn' });
+  await expect(checklist).toContainText('5 research points are unallocated');
+  await expect(checklist).toContainText('Haven: 4 cities have no facility');
+  await expect(checklist).not.toContainText('Enemy');
+  await expect(checklist.getByRole('link', { name: 'Build industry' })).toHaveAttribute('href', '/games/test/galaxy?system=1&section=industry');
+  expect(calls).toBe(0);
+  await checklist.getByRole('button', { name: 'Cancel' }).click();
+  expect(calls).toBe(0);
+  await page.getByRole('button', { name: 'End my turn' }).click();
+  await checklist.getByRole('button', { name: 'End turn anyway' }).click();
+  await expect.poll(() => calls).toBe(1);
+});

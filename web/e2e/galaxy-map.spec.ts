@@ -121,4 +121,7 @@ test('open a live galaxy map and inspect visible systems', async ({ page }, info
   await expect(page.getByRole('region', { name: 'Selected system' })).toContainText('Detailed resources are unavailable.');
   await page.getByRole('button', { name: /^Haven/ }).dblclick();
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
+  await page.goto('/games/demo/galaxy?system=1&section=industry');
+  await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Build industry' })).toBeVisible();
 });
