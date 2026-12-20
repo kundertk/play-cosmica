@@ -30,6 +30,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shipyard hides library designs already present in the empire by comparing the actual designs, including carried drones; same-named designs with different contents remain selectable.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 - [x] Multi-hop trade: deterministic pathfinding primitive chooses the fewest turns over the caller's authorized systems, preferring fewer warp hops on ties. It is not yet connected to trade orders or the map.
+- [x] Multi-hop trade: capacity-splitting primitive uses the existing resource formula, proportionally ships what fits after higher-priority movements, and keeps the remainder. It is not yet connected to round processing.
 - [x] End-turn checklist first slice: warn about unallocated research and cities without facilities, link to research or the specific planet's industry panel, and allow ending anyway. A clean turn takes one click; a failed check is reported with an end-anyway option.
 
 ## Next
