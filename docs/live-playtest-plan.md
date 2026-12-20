@@ -29,6 +29,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Turn controls show an updating/resolving message while an end-turn request runs and report refresh failures rather than displaying an unexplained stale status.
 - [x] Shipyard hides library designs already present in the empire by comparing the actual designs, including carried drones; same-named designs with different contents remain selectable.
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
+- [x] Multi-hop trade: deterministic pathfinding primitive chooses the fewest turns over the caller's authorized systems, preferring fewer warp hops on ties. It is not yet connected to trade orders or the map.
 
 ## Next
 
