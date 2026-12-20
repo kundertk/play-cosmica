@@ -25,8 +25,11 @@ test('research adjustments save immediately and persist after navigation', async
   await expect(details).toContainText('Current order: 25 points');
   await expect(page.getByText(/55 research points available/)).toBeVisible();
   await expect.poll(() => submitted.at(-1)).toBe(25);
+  await details.getByRole('button', { name: '−10', exact: true }).click();
+  await expect(details).toContainText('Current order: 15 points');
+  await expect.poll(() => submitted.at(-1)).toBe(15);
   await page.reload();
-  await expect(details).toContainText('Current order: 25 points');
+  await expect(details).toContainText('Current order: 15 points');
   await details.getByRole('button', { name: 'Clear all allocations' }).click();
   await expect.poll(() => submitted.at(-1)).toBe(0);
   await expect(details).toContainText('Current order: 0 points');

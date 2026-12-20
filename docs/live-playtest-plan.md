@@ -6,19 +6,20 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 
 ## Completed
 
-- Research: immediate allocation, optimistic feedback, clear all, income, accurate existing roll probability and initial focus on active research.
-- Shipyard: eligible stock and personal library designs can be previewed and queued; first use consumes one design slot per new design, including carried drones. Existing copies are reused. Preview and failed orders do not mutate game state. Show ship/regiment stats, preview cost and capacity, and queue names, reserved costs and scheduled round. Hide neutral templates in regular games while preserving existing ships and orders.
-- Galaxy and Orders: end-turn action and status; readable production labels.
-- Designs: search, ship/drone filters, sorting, stat summaries, editor validity and cost, unsaved-change warning.
-- Movement: explain required warp capacity and owned-gate availability after a failed order; label connected versus gate routes.
-- Planet view: explicit management entry, visible facility inventory, city-allocation explanation, inbound/outbound trade lists and fog wording. Narrow map-node hitboxes so fleet badges remain clickable.
-- Navigation and orders: shared game-section navigation, always-visible production/movement/trade sections with empty states, and messaging under Diplomacy. Market price/volume history already exists.
-- Fleet identity: show unit design, condition and known captain in movement controls, plus an empire captain roster even when no ships are present. The assignment control explains that existing captains are swapped and does not offer unsupported unassigned captains.
-- Movement picker: read-only, group-specific destination checks power the map and dropdown; show warp cost and arrival timing. Distant routes involving foreign gates remain unknown to avoid revealing their capacity.
-- Battle notices: the galaxy shows battles from the most recently completed round with links to the authorized replay and round reports. Counts cover all ships in the battle, not just the player's losses.
-- Construction: explain that a positive quantity is needed when there is no existing order; a zero quantity still cancels an existing order. Other construction failures and required/available amounts need investigation.
-- Construction failures now report required versus available cities or short resources using the existing cost rules; movement-map destinations are consumed after use so reopening a unit panel cannot submit an empty movement order.
-- Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
+- [x] Research: immediate allocation, optimistic feedback, clear all, income, accurate existing roll probability and initial focus on active research.
+- [x] Shipyard: eligible stock and personal library designs can be previewed and queued; first use consumes one design slot per new design, including carried drones. Existing copies are reused. Preview and failed orders do not mutate game state. Show ship/regiment stats, preview cost and capacity, and queue names, reserved costs and scheduled round. Hide neutral templates in regular games while preserving existing ships and orders.
+- [x] Galaxy and Orders: end-turn action and status; readable production labels.
+- [x] Designs: search, ship/drone filters, sorting, stat summaries, editor validity and cost, unsaved-change warning.
+- [x] Movement: explain required warp capacity and owned-gate availability after a failed order; label connected versus gate routes.
+- [x] Planet view: explicit management entry, visible facility inventory, city-allocation explanation, inbound/outbound trade lists and fog wording. Narrow map-node hitboxes so fleet badges remain clickable.
+- [x] Navigation and orders: shared game-section navigation, always-visible production/movement/trade sections with empty states, and messaging under Diplomacy. Market price/volume history already exists.
+- [x] Fleet identity: show unit design, condition and known captain in movement controls, plus an empire captain roster even when no ships are present. The assignment control explains that existing captains are swapped and does not offer unsupported unassigned captains.
+- [x] Movement picker: read-only, group-specific destination checks power the map and dropdown; show warp cost and arrival timing. Distant routes involving foreign gates remain unknown to avoid revealing their capacity.
+- [x] Battle notices: the galaxy shows battles from the most recently completed round with links to the authorized replay and round reports. Counts cover all ships in the battle, not just the player's losses.
+- [x] Construction: explain that a positive quantity is needed when there is no existing order; a zero quantity still cancels an existing order. Other construction failures and required/available amounts need investigation.
+- [x] Construction failures now report required versus available cities or short resources using the existing cost rules; movement-map destinations are consumed after use so reopening a unit panel cannot submit an empty movement order.
+- [x] Shipyard defaults to an owned planet with available shipyard capacity when one exists, while preserving the player's choice during the visit and any explicit planet selected in planet view.
+- [x] Research: add touch-friendly decrement buttons that update the current allocation immediately and stop at zero.
 
 ## Next
 
@@ -27,7 +28,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [ ] Movement: assess safe intermediate-hop suggestions, travel timing and picker consistency; show no error when no move was attempted.
 - [ ] Battle/intelligence: add player-specific loss details and richer reports; establish what scout intelligence can safely reveal under fog of war. The notice currently covers recorded ship battles only.
 - [ ] Attention and guidance: investigate dismissible planet highlights, useful navigation badges, contextual empty states and first-visit tips. Avoid implying that old events are unread without tracking read state.
-- [ ] Research: bulk spread, repeat previous allocation and decrement controls; then design target/prerequisite automation and an explicit end-turn policy for unallocated points, with reporting. Preserve current probability rules.
+- [ ] Research: bulk spread and repeat previous allocation; then design target/prerequisite automation and an explicit end-turn policy for unallocated points, with reporting. Preserve current probability rules.
 - [ ] Trade routes: design and implement compatible multi-hop routes over adjacent and gate links, one turn per hop, with path/ETA, intermediate progress, cancellation and cargo fate. Add capacity priority/delay and bounded strictly-shorter rerouting, route visualization, recurring-route controls and notifications. Confirm trade gate-capacity consumption with Kris; multi-stop load/unload is later work.
 - [ ] End turn: show a dismissible, nonblocking checklist only when actionable recommendations exist, with contextual fixes or navigation and an explicit end-turn-anyway action. A clean turn remains one click.
 - [ ] Designer and production: verify in-editor technology gating, cost and validation for both ship and drone editors; show design-center counts and slot usage, explain first-use and carrier-drone slot costs, and resolve duplicate/contradictory design choices. Verify filters, search, sorting and stat chips already implemented.
