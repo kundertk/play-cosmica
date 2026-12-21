@@ -371,6 +371,24 @@ def test_demo_industry_queue_replacement_refund_and_round(server):
     assert after['pending_industry'] == {}
 
 
+def test_trade_path_preview_is_read_only_and_checks_membership(server):
+    admin = server.admin()
+    game = server.create_game(admin)
+    player = server.player(game['code'], 1)
+    server.start(admin, game['id'])
+    base = API + '/games/%s' % game['id']
+    state = player.get(base + '/map').json()
+    own = next(system for system in state['systems'] if system['owner_id'] == state['empire_id'])
+    foreign = next(system for system in state['systems'] if system['owner_id'] != state['empire_id'])
+    body = {'from_system': own['id'], 'to_system': foreign['id']}
+    assert server.browser().post(base + '/trade/preview', json=body).status_code == 401
+    assert admin.post(base + '/trade/preview', json=body).status_code == 404
+    result = player.post(base + '/trade/preview', json=body)
+    assert result.status_code == 200, result.text
+    assert result.json() == {'status': 'unknown', 'systems': [], 'hops': []}
+    assert player.get(base + '/map').json() == state
+
+
 def test_demo_trade_creation_replacement_and_cancel(server):
     from cosmica_server import galaxies
 

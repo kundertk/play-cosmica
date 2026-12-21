@@ -12,6 +12,7 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
     else galaxy.trade_routes = [];
     return route.fulfill({ json: galaxy });
   });
+  await page.route('**/api/v1/demo/trade/preview', (route) => route.fulfill({ json: { status: 'available', systems: ['1', '2'], hops: ['connection'] } }));
   await page.goto('/game-demo');
   await page.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('region', { name: 'Selected system' }).getByRole('button', { name: 'Trade' }).click();
@@ -36,6 +37,7 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
   await expect(planetTrade).toContainText('No outgoing routes');
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await planetTrade.getByRole('combobox', { name: 'Destination' }).selectOption('2');
+  await expect(planetTrade.getByLabel('Trade path preview')).toContainText('Haven → Port · 1 hop');
   await planetTrade.getByRole('button', { name: 'Create trade route' }).click();
   await expect(planetTrade).toContainText('To Port · 10 Alloy');
   await page.getByRole('button', { name: 'Expand galaxy map' }).click();
@@ -83,4 +85,24 @@ test('queue and cancel independent one-time shipments between the same planets',
   await map.getByRole('button', { name: '2 trade routes' }).click();
   await expect(map.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '10 Energy Crystals · Every turn' })).toBeVisible();
   await expect(map.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '50 Intelligent Arrays · One time' })).toBeVisible();
+});
+
+test('show multi-hop path as a preview until shipment execution is available', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '2', name: 'Relay', x: 2, y: 1, owner_id: '1', cities: 5, connections: ['1', '3'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '3', name: 'Frontier', x: 3, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+  ] };
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.route('**/api/v1/demo/trade/preview', (route) => route.fulfill({ json: { status: 'available', systems: ['1', '2', '3'], hops: ['connection', 'warp'] } }));
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();
+  const trade = page.getByRole('region', { name: 'Planet trade routes' });
+  await trade.getByRole('combobox', { name: 'Destination' }).selectOption('3');
+  await expect(trade.getByLabel('Trade path preview')).toContainText('Haven → Relay → Frontier · 2 hops · at least 2 turns');
+  await expect(trade).toContainText('Multi-hop shipments are not available yet');
+  await expect(trade.getByRole('button', { name: 'Create trade route' })).toBeDisabled();
 });

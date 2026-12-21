@@ -51,3 +51,15 @@ def test_split_preserves_cargo_and_never_exceeds_remaining_capacity():
 def test_invalid_cargo_is_rejected(cargo):
     with pytest.raises(ValueError):
         split_for_gate(cargo, 2)
+
+
+def test_preview_excludes_foreign_intermediate_systems_and_gate_details():
+    from cosmica_server.games import GameService
+    own = lambda connections=(), gates=(): SimpleNamespace(myEmpireID='1', connectedSystems=connections, warpGateSystems=gates)
+    other = lambda connections=(), gates=(): SimpleNamespace(myEmpireID='2', connectedSystems=connections, warpGateSystems=gates)
+    galaxy = SimpleNamespace(systems={'a': own(('b', 'x')), 'b': own(('d',)), 'd': own(), 'x': other(('d',), ('d',))})
+    preview = GameService._trade_path_preview(galaxy, '1', 'a', 'd')
+    assert preview == {'status': 'available', 'systems': ['a', 'b', 'd'], 'hops': ['connection', 'connection']}
+    assert GameService._trade_path_preview(galaxy, '1', 'a', 'x') == {'status': 'unknown', 'systems': [], 'hops': []}
+    galaxy.systems['a'].connectedSystems = ['x']
+    assert GameService._trade_path_preview(galaxy, '1', 'a', 'd')['status'] == 'unreachable'

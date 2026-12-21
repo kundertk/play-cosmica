@@ -774,6 +774,34 @@ class GameService:
             return self._market_view(galaxy, '1')
 
     @staticmethod
+    def _trade_path_preview(galaxy, empire_id, source_id, destination_id):
+        from cosmica_server.trade_paths import shortest_trade_path
+        source = galaxy.systems.get(source_id)
+        destination = galaxy.systems.get(destination_id)
+        if source is None or source.myEmpireID != empire_id or destination is None:
+            raise not_found('Trade source or destination is unavailable.')
+        if source_id == destination_id:
+            raise bad_request('invalid_trade', 'Choose a different destination.')
+        # The route graph may contain private foreign gate details. Do not expose them.
+        if destination.myEmpireID != empire_id:
+            return {'status': 'unknown', 'systems': [], 'hops': []}
+        systems = {id: system for id, system in galaxy.systems.items() if system.myEmpireID == empire_id}
+        path = shortest_trade_path(systems, source_id, destination_id)
+        if path is None:
+            return {'status': 'unreachable', 'systems': [], 'hops': []}
+        return {'status': 'available', 'systems': path[0], 'hops': path[1]}
+
+    def trade_path_preview(self, account, game_id, source_id, destination_id, demo=False):
+        with self.lock:
+            if demo:
+                return self._trade_path_preview(self._demo_galaxy(), '1', source_id, destination_id)
+            with self.db() as session:
+                game, member = self.member_game(session, account, game_id)
+                if game.kind != 'galaxy' or game.state != 'running' or member.empire_id is None:
+                    raise conflict('not_running', 'The galaxy game is not running.')
+                return self._trade_path_preview(self._galaxy(game), member.empire_id, source_id, destination_id)
+
+    @staticmethod
     def _change_trade(galaxy, empire_id, route, cancel_id):
         if cancel_id is not None:
             existing = galaxy.tradeRoutes.get(cancel_id)

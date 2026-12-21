@@ -403,6 +403,17 @@ class GalaxyTradeRouteOut(BaseModel):
     can_cancel: bool
 
 
+class TradePathIn(Body):
+    from_system: str
+    to_system: str
+
+
+class TradePathOut(BaseModel):
+    status: Literal['available', 'unreachable', 'unknown']
+    systems: list[str]
+    hops: list[Literal['connection', 'warp']]
+
+
 class TradeRouteIn(Body):
     replace_id: str | None = Field(default=None, max_length=120)
     request_id: str | None = Field(default=None, min_length=1, max_length=64, pattern=r'^[A-Za-z0-9_]+$')

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { api } from '@/api/client';
-import type { GalaxyMap, GalaxyUnit, CityAllocation, TradeRoute, UnitMovementDestination } from '@/api/client';
+import type { GalaxyMap, GalaxyUnit, CityAllocation, TradeRoute, TradePath, UnitMovementDestination } from '@/api/client';
 import { useAsync } from '@/lib/useAsync';
 import { RecentBattles } from './RecentBattles';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -17,6 +17,7 @@ import { PlanetOverview } from './PlanetOverview';
 import { MovementPanel } from './MovementPanel';
 import { MapSelectionPrompt } from './MapSelectionPrompt';
 import { TradeRouteEditor } from './TradeRouteEditor';
+import { TradePathPreview } from './TradePathPreview';
 import { formatResource } from './formatResource';
 import { CityProduction } from './CityProduction';
 import { ProductionPage } from './ProductionPage';
@@ -60,6 +61,7 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
   const [inspectedKind, setInspectedKind] = useState<'ship' | 'regiment' | null>(null);
   const [unitMapDestination, setUnitMapDestination] = useState<string | null>(null);
   const [planetTradeDestination, setPlanetTradeDestination] = useState('');
+  const [tradePath, setTradePath] = useState<TradePath | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
   const tradeRequest = useRef<{ fingerprint: string; id: string } | null>(null);
   const [routeId, setRouteId] = useState<string | null>(null);
@@ -268,8 +270,9 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
           <form className="planet-trade-form" onSubmit={(event) => { event.preventDefault(); if (planetTradeDestination) void submitTrade(selected.id, planetTradeDestination); }}>
             <h3>Create trade route</h3><label>Schedule<NativeSelect value={tradeSchedule} onChange={(event) => setTradeSchedule(event.target.value as typeof tradeSchedule)}><option value="recurring">Every turn</option><option value="one-time">One time</option><option value="production">All production</option></NativeSelect></label>
             {tradeSchedule !== 'production' && <><label>Resource<NativeSelect value={tradeResource} onChange={(event) => setTradeResource(event.target.value as typeof tradeResource)}><option value="alloy">Alloy</option><option value="energy_crystals">Energy Crystals</option><option value="intelligent_arrays">Intelligent Arrays</option></NativeSelect></label><label>Amount<Input type="number" min="1" step="1" required value={tradeAmount} onChange={(event) => setTradeAmount(event.target.value)} /></label></>}
-            <label>Destination<NativeSelect value={planetTradeDestination} onChange={(event) => { setPlanetTradeDestination(event.target.value); setPlanetTradePicking(false); }}><option value="">Choose a destination</option>{galaxy.systems.filter((system) => system.id !== selected.id).map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></label>
-            <div className="planet-panel-actions"><Button type="submit" size="sm" disabled={tradeBusy || !planetTradeDestination}>Create trade route</Button><Button type="button" size="sm" variant="outline" disabled={tradeBusy || (!planetTradePicking && tradeSchedule !== 'production' && (!Number.isFinite(Number(tradeAmount)) || Number(tradeAmount) <= 0))} onClick={() => { setPlanetTradePicking((value) => !value); setUnitMapPicking(false); setEditPicking(false); setTradeProblem(''); }}>{planetTradePicking ? 'Cancel map selection' : 'Choose destination on map'}</Button></div>
+            <label>Destination<NativeSelect value={planetTradeDestination} onChange={(event) => { setTradePath(null); setPlanetTradeDestination(event.target.value); setPlanetTradePicking(false); }}><option value="">Choose a destination</option>{galaxy.systems.filter((system) => system.id !== selected.id).map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></label>
+            {!mockup && (demo || gameId) && <TradePathPreview gameId={gameId} demo={demo} source={selected.id} destination={planetTradeDestination} systems={galaxy.systems} onChange={setTradePath} />}
+            <div className="planet-panel-actions"><Button type="submit" size="sm" disabled={tradeBusy || !planetTradeDestination || (!mockup && (demo || !!gameId) && !tradePath) || tradePath?.status === 'unreachable' || (tradePath?.status === 'available' && tradePath.hops.length > 1)}>Create trade route</Button><Button type="button" size="sm" variant="outline" disabled={tradeBusy || (!planetTradePicking && tradeSchedule !== 'production' && (!Number.isFinite(Number(tradeAmount)) || Number(tradeAmount) <= 0))} onClick={() => { setPlanetTradePicking((value) => !value); setUnitMapPicking(false); setEditPicking(false); setTradeProblem(''); }}>{planetTradePicking ? 'Cancel map selection' : 'Choose destination on map'}</Button></div>
           </form></>}
           {tradeProblem && <p role="alert">{tradeProblem}</p>}{tradeNotice && <p role="status">{tradeNotice}</p>}
         </section>}

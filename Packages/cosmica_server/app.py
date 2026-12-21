@@ -299,6 +299,10 @@ def create_app(settings=None, factory=None):
     def demo_trade(body: S.TradeRouteIn):
         return games.demo_trade(route=body.model_dump())
 
+    @demo.post('/trade/preview', response_model=S.TradePathOut)
+    def demo_trade_preview(body: S.TradePathIn):
+        return games.trade_path_preview(None, None, body.from_system, body.to_system, demo=True)
+
     @demo.delete('/trade/{route_id}', response_model=S.GalaxyMapOut)
     def demo_cancel_trade(route_id: str):
         return games.demo_trade(cancel_id=route_id)
@@ -471,6 +475,10 @@ def create_app(settings=None, factory=None):
     @gr.put('/{game_id}/trade', response_model=S.GalaxyMapOut)
     def set_trade(game_id: str, body: S.TradeRouteIn, account=Depends(current_account)):
         return games.trade(account, game_id, route=body.model_dump())
+
+    @gr.post('/{game_id}/trade/preview', response_model=S.TradePathOut)
+    def trade_preview(game_id: str, body: S.TradePathIn, account=Depends(current_account)):
+        return games.trade_path_preview(account, game_id, body.from_system, body.to_system)
 
     @gr.delete('/{game_id}/trade/{route_id}', response_model=S.GalaxyMapOut)
     def cancel_trade(game_id: str, route_id: str, account=Depends(current_account)):
