@@ -60,7 +60,7 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   const initialDraft = useRef<string | null>(null);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [researchedOnly, setResearchedOnly] = useState(true);
+  const [researchedOnly, setResearchedOnly] = useState(false);
   const stock = id !== undefined && loaded.data?.stock === true;
 
   // the starting point: a saved design, a copy of one, or an empty design of the kind asked for
@@ -199,12 +199,15 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
   }
 
   const stats = check?.stats;
+  const currentCheck = checkedDraft === JSON.stringify(draft);
+  const noDesignSlots = !!galaxy && !id && gameData.data?.designs_left === 0;
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="truncate text-xl font-semibold">{id ? (stock ? 'Stock design' : 'Edit design') : `New ${draft.kind} design`}</h1>
         <Link to={designPath} className="text-sm underline">All designs</Link>
       </div>
+      {galaxy && gameData.data && <p className="text-sm">Design slots remaining this turn: <strong>{gameData.data.designs_left}</strong>. {id ? 'Editing this design does not use a slot.' : 'Saving a new design uses one slot.'}</p>}
       {stock && (
         <Card size="sm">
           <CardContent className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -250,6 +253,7 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
             </p>
           )}
           {stats && <p>Cost: {Object.entries(stats.cost).map(([resource, value]) => `${resource.toUpperCase()} ${value.toLocaleString()}`).join(' · ')}{!galaxy && ' (excludes carried drones)'}</p>}
+          {currentCheck && stats && stats.power < stats.weapon_power && <p role="status" className="text-amber-400">Power output ({stats.power}) is below weapons draw ({stats.weapon_power}). Weapons may charge and fire more slowly.</p>}
           {checkedDraft !== JSON.stringify(draft) && <p className="text-muted-foreground">Checking design…</p>}
           {check?.errors.map((e) => <p key={e} role="alert" className="text-red-400">{e}</p>)}
           {check?.warnings.map((w) => <p key={w} className="text-amber-400">{w}</p>)}
@@ -265,7 +269,8 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
           onSelect={setQuad}
           freeSlots={freeSlots}
           capacity={capacity}
-          components={usableComponents}
+          components={components}
+          galaxy={!!galaxy}
           readOnly={readOnly}
           onAdd={addComponent}
         />
@@ -275,9 +280,10 @@ export function DesignerPage({ galaxy }: { galaxy?: 'demo' | 'live' } = {}) {
         drone={draft.kind === 'drone'} onChange={setQuadSpec} />
 
       {message && <p role={message.ok ? 'status' : 'alert'} className={message.ok ? 'text-sm text-green-400' : 'text-sm text-red-400'}>{message.text}</p>}
+      {noDesignSlots && <p role="status" className="text-amber-400">No design slots remain this turn. Save a new design after the next round.</p>}
       {!readOnly && (
         <div className="flex gap-2">
-          <Button disabled={busy || !check?.ok || checkedDraft !== JSON.stringify(draft) || draft.name.trim() === ''} onClick={() => void save()}>{id ? 'Save' : 'Save design'}</Button>
+          <Button disabled={busy || noDesignSlots || !check?.ok || !currentCheck || draft.name.trim() === ''} onClick={() => void save()}>{id ? 'Save' : 'Save design'}</Button>
           <Button variant="outline" onClick={() => { if (!dirty || window.confirm('Discard your unsaved design changes?')) navigate(designPath); }}>Cancel</Button>
         </div>
       )}

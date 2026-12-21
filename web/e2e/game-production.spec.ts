@@ -51,6 +51,7 @@ test('a researched library design appears in the game shipyard and can be previe
     return route.fulfill({ json: { ship_designs: [{ id: '2', name: 'HCO1-Neutral-HCO', researched: true }], regiments: [], orders: [] } });
   });
   await page.goto('/games/test/production');
+  await expect(page.getByText('Design slots remaining this turn:')).toContainText('2');
   await expect(page.getByLabel('Planet')).toHaveValue('1');
   await page.getByLabel('Planet').selectOption('2');
   await expect(page.getByLabel('Planet')).toHaveValue('2');

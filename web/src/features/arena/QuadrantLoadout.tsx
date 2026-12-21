@@ -23,11 +23,12 @@ interface Props {
   freeSlots: (quad: Quad) => number;
   capacity: number;
   components: readonly ComponentInfo[];
+  galaxy?: boolean;
   readOnly: boolean;
   onAdd: (quad: Quad, id: string) => void;
 }
 
-export function QuadrantLoadout({ hull, hullName, quadrants, selected, onSelect, freeSlots, capacity, components, readOnly, onAdd }: Props) {
+export function QuadrantLoadout({ hull, hullName, quadrants, selected, onSelect, freeSlots, capacity, components, galaxy = false, readOnly, onAdd }: Props) {
   const [search, setSearch] = useState('');
   const [over, setOver] = useState<Quad | null>(null);
   const match = search.trim().toLowerCase();
@@ -75,8 +76,8 @@ export function QuadrantLoadout({ hull, hullName, quadrants, selected, onSelect,
             </p>
             <div className="max-h-48 space-y-1 overflow-y-auto sm:max-h-56" onDragEnd={() => setOver(null)}>
               {visible.map((part) => (
-                <button key={part.id} type="button" draggable aria-disabled={freeSlots(selected) <= 0}
-                  className="block w-full cursor-grab rounded border border-border px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                <button key={part.id} type="button" draggable={!(galaxy && !part.researched)} disabled={galaxy && !part.researched} aria-disabled={freeSlots(selected) <= 0 || (galaxy && !part.researched)}
+                  className="block w-full cursor-grab rounded border border-border px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = 'copy';
                     event.dataTransfer.setData(COMPONENT_TYPE, part.id);
@@ -84,6 +85,7 @@ export function QuadrantLoadout({ hull, hullName, quadrants, selected, onSelect,
                   onClick={() => onAdd(selected, part.id)}>
                   <span className="block font-medium">{part.name}</span>
                   <span className="text-muted-foreground">{componentNote(part)}</span>
+                  {galaxy && !part.researched && <span className="block">Requires {part.required_technology}</span>}
                 </button>
               ))}
               {visible.length === 0 && <p className="text-xs text-muted-foreground">No matching components.</p>}

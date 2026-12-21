@@ -88,6 +88,7 @@ export function ProductionPage({ demo = false, initialSystem, mode, embedded = f
     } catch (error) { setProblem(errorText(error)); } finally { setBusy(false); }
   }
   return <div className="space-y-4"><h2 className="text-xl font-semibold">{mode === 'shipyard' ? 'Shipyard' : mode === 'military' ? 'Military installation' : 'Shipyard and military production'}</h2><FirstVisitTip id="design-slots">Adding a library design to your empire uses a design slot for the round; new carried drone designs use slots too. Preview an order to check its costs.</FirstVisitTip>{mode !== 'military' && <Link className="text-sm underline" to={demo ? "/game-demo/designs" : `/games/${id}/designs`}>Manage designs</Link>}
+    {mode !== 'military' && designer.data && <p className="text-sm">Design slots remaining this turn: <strong>{designer.data.designs_left}</strong></p>}
     {demo && <p className="text-sm text-muted-foreground">Shared demo production · orders affect everyone.</p>}
     {(problem || production.error || galaxy.error || units.error) && <p role="alert">{problem || production.error || galaxy.error || units.error}</p>}{notice && <p role="status">{notice}</p>}
     {production.data && galaxy.data && units.data && <div className="grid gap-4 lg:grid-cols-2"><section className="space-y-3 rounded-lg border border-border p-4"><h2 className="font-semibold">Queue production</h2>

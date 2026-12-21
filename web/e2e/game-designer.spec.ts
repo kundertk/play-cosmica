@@ -6,12 +6,12 @@ test('filter galaxy technology and copy a design in the shared editor', async ({
   const catalog = { ship_hulls: [hull, { ...hull, id: '2', name: 'Advanced hull', researched: false, required_technology: 'Advanced hulls' }], drone_hulls: [], components: [
     { id: '1', name: 'Basic engine', abr: 'SSE', engine: 1, researched: true, required_technology: 'Engines' },
     { id: '2', name: 'Advanced engine', abr: 'PSE', engine: 2, researched: false, required_technology: 'Advanced engines' },
-  ], weapons: [], component_limits: {}, weapon_limits: {} };
+  ], weapons: [{ id: '1', name: 'Advanced laser', abr: 'AL', slots: 1, researched: false, required_technology: 'Advanced lasers' }], component_limits: {}, weapon_limits: {} };
   const design = { id: 'ship:1', kind: 'ship', name: 'Patrol', hull: '1', hull_name: 'Scout', hull_abr: 'SCT', stock: false, ok: true, researched: true, battle_value: 10, errors: [], warnings: [], stats: null, quads: { fore: { components: ['1'], weapons: [] }, aft: { components: [], weapons: [] }, port: { components: [], weapons: [] }, star: { components: [], weapons: [] } } };
   let saved = '';
   await page.route('**/api/v1/demo/designer**', (route) => {
     const url = route.request().url();
-    if (url.endsWith('/check')) return route.fulfill({ json: { ok: true, errors: [], warnings: [], stats: null } });
+    if (url.endsWith('/check')) return route.fulfill({ json: { ok: true, errors: [], warnings: [], stats: { battle_value: 10, accel: 1, rotation: 1, power: 5, weapon_power: 10, shield: 0, armor: 0, max_hp: 10, marines: 0, cost: {} } } });
     if (url.endsWith('/designs')) { saved = route.request().postDataJSON().name; return route.fulfill({ json: 'ship:2' }); }
     return route.fulfill({ json: { catalog, designs_left: 5, designs: saved ? [design, { ...design, id: 'ship:2', name: saved }] : [design] } });
   });
@@ -19,11 +19,16 @@ test('filter galaxy technology and copy a design in the shared editor', async ({
   await page.getByRole('link', { name: 'Copy and edit' }).click();
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Copy of Patrol');
   const hulls = page.getByLabel('Hull', { exact: true });
-  await expect(hulls.getByRole('option', { name: /Advanced hull/ })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Component palette' })).not.toContainText('Advanced engine');
-  await page.getByLabel('Show only researched technology').uncheck();
   await expect(hulls.getByRole('option', { name: /Advanced hull.*Advanced hulls/ })).toBeDisabled();
+  const palette = page.getByRole('region', { name: 'Component palette' });
+  await expect(palette.getByRole('button', { name: /Advanced engine.*Requires Advanced engines/ })).toBeDisabled();
   await expect(page.getByLabel('Component to fill slots with').getByRole('option', { name: /Advanced engine.*Advanced engines/ })).toBeDisabled();
+  await expect(page.getByLabel('Weapon to add').getByRole('option', { name: /Advanced laser.*Advanced lasers/ })).toBeDisabled();
+  await expect(page.getByText('Design slots remaining this turn:')).toContainText('5');
+  await expect(page.getByText(/Power output \(5\) is below weapons draw \(10\)/)).toBeVisible();
+  await page.getByLabel('Show only researched technology').check();
+  await expect(hulls.getByRole('option', { name: /Advanced hull/ })).toHaveCount(0);
+  await expect(palette).not.toContainText('Advanced engine');
   await page.getByLabel('Name', { exact: true }).fill('My Patrol');
   await page.getByRole('button', { name: 'Save design' }).click();
   await expect(page).toHaveURL(/designs\/ship(%3A|:)2/);
