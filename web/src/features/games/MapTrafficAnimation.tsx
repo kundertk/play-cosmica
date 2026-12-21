@@ -29,9 +29,28 @@ export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedM
   function usesWarp(fromId: string, toId: string) {
     return !galaxy.systems.find((system) => system.id === fromId)?.connections.includes(toId);
   }
+  function curvedRoute(ids: string[]) {
+    const stops = ids.map((id) => points.find((point) => point.id === id));
+    if (stops.some((point) => !point)) return undefined;
+    return stops.slice(1).reduce((d, point, index) => {
+      const [x1, y1] = stops[index]!.map, [x2, y2] = point!.map;
+      // Each curve ends at the next planet, so the moving marker visits every stop.
+      return `${d} Q ${(x1 + x2) / 2 - (y2 - y1) * .14} ${(y1 + y2) / 2 + (x2 - x1) * .14} ${x2} ${y2}`;
+    }, `M ${stops[0]!.map[0]} ${stops[0]!.map[1]}`);
+  }
   return <div className="planet-map-traffic-animation" aria-hidden="true">
     {galaxy.trade_routes.flatMap((route) => {
       const ids = route.multi_hop && (route.path?.length ?? 0) > 1 ? route.path! : [route.from_system, route.to_system];
+      const curve = route.multi_hop && ids.length > 2 ? curvedRoute(ids) : undefined;
+      if (curve) {
+        const selected = route.id === selectedRouteId;
+        return [<svg key={route.id} className="map-traffic-multihop" viewBox="0 0 100 100" preserveAspectRatio="none" data-multihop-route={route.id} data-path={ids.join(',')}>
+          <path d={curve} className="map-traffic-multihop-arc" vectorEffect="non-scaling-stroke" />
+          {tradeResources(route, galaxy).map((resource, index) => <circle key={resource} r={selected ? '.5' : '.35'} fill={TRADE_COLORS[resource]} data-traffic-resource={resource}>
+            <animateMotion path={curve} dur={selected ? '8s' : '20s'} begin={`${-index * 2}s`} repeatCount="indefinite" />
+          </circle>)}
+        </svg>];
+      }
       return ids.slice(1).flatMap((to, leg) => {
         const from = ids[leg]!;
         const coords = path(from, to);
