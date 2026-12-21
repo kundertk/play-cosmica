@@ -104,6 +104,8 @@ test('create a multi-hop shipment and inspect its route and cargo', async ({ pag
         energy_crystals: body.energy_crystals, intelligent_arrays: body.intelligent_arrays, remaining_path: ['1', '2', '3'] }] }];
     return route.fulfill({ json: galaxy });
   });
+  let cancellations = 0;
+  await page.route('**/api/v1/demo/trade/multi', (route) => { cancellations++; galaxy.trade_routes = []; return route.fulfill({ json: galaxy }); });
   await page.goto('/game-demo');
   await page.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
@@ -118,4 +120,13 @@ test('create a multi-hop shipment and inspect its route and cargo', async ({ pag
   await expect(progress).toContainText('Route: Haven → Relay → Frontier');
   await expect(progress).toContainText('At Haven · 100 Alloy');
   await expect(progress).toContainText('at least 2 turns remaining');
+  await trade.getByRole('button', { name: 'Cancel selected route' }).click();
+  const confirmation = trade.getByRole('group', { name: 'Confirm route cancellation' });
+  await expect(confirmation).toContainText('Cargo in transit will be left at its current planet');
+  await confirmation.getByRole('button', { name: 'Keep route' }).click();
+  expect(cancellations).toBe(0);
+  await trade.getByRole('button', { name: 'Cancel selected route' }).click();
+  await confirmation.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(trade).toContainText('Cancelled: trade route.');
+  expect(cancellations).toBe(1);
 });

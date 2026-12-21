@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('review and cancel orders from multiple game systems', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
-  let routes = [{ id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true }];
+  let routes = [{ id: '1-2-REG', from_system: '1', to_system: '2', kind: 'REG', one_time: false, alloy: 10, energy_crystals: 0, intelligent_arrays: 0, can_cancel: true, multi_hop: true }];
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: { round: 3, industry_options: [], trade_routes: routes, systems: [
     { id: '1', name: 'Haven', pending_industry: {} },
     { id: '2', name: 'Orion', pending_industry: {} },
@@ -31,6 +31,7 @@ test('review and cancel orders from multiple game systems', async ({ page }) => 
   await expect(page.getByText('Order cancelled.')).toBeVisible();
   await expect(page.getByText('Explorer · Haven → Orion')).toBeVisible();
   await page.getByRole('region', { name: 'Trade routes' }).getByRole('button', { name: /Cancel Haven → Orion/ }).click();
+  await page.getByRole('group', { name: 'Confirm route cancellation' }).getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(page.getByRole('region', { name: 'Trade routes' })).toContainText('No visible trade routes');
 });
 
