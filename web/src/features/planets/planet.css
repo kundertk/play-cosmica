@@ -427,6 +427,8 @@
 .planet-map-unit-detail { max-height: min(70%, 32rem); overflow: auto; }
 .planet-map-unit-detail .planet-panel-section { padding: .5rem 0 0; border: 0; }
 .planet-map-node[aria-pressed=true] .planet-map-globe { outline: 2px solid #a7e8b4; outline-offset: 4px; }
+.planet-map-node[data-attention=idle] .planet-map-globe { box-shadow: 0 0 0 3px #e3ad51, 0 0 1rem #e3ad51; }
+.planet-map-node[data-attention=threat] .planet-map-globe { box-shadow: 0 0 0 3px #ff7272, 0 0 1rem #ff7272; }
 .planet-map-node[data-order-endpoint=source] .planet-map-globe { outline: 3px solid #f3d77c; outline-offset: 4px; }
 .planet-map-node[data-order-endpoint=destination] .planet-map-globe { outline: 3px solid #78d6ff; outline-offset: 4px; }
 .planet-map-node[data-order-endpoint] .planet-map-endpoint-label { position: absolute; top: -.8rem; left: 50%; transform: translateX(-50%); padding: .08rem .25rem; border-radius: .2rem; background: #17263b; font-size: .6rem; line-height: 1; white-space: nowrap; }

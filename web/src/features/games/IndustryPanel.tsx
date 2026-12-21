@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { errorText } from '@/lib/useAsync';
 import { AmountAdjust } from './AmountAdjust';
+import { FirstVisitTip } from './FirstVisitTip';
 
 export function IndustryPanel({ system, options, onSave, onChange, family }: {
   system: GalaxyMap['systems'][number];
@@ -51,6 +52,7 @@ export function IndustryPanel({ system, options, onSave, onChange, family }: {
 
   return <section className="planet-panel-section industry-management" aria-label="Build industry">
     <h3>Industry by facility and technology</h3>
+    <FirstVisitTip id="industry">Facilities occupy cities and use local resources. Trade resources to a newly captured planet before building if its stockpile is low.</FirstVisitTip>
     <div className="industry-grid-wrap"><table className="industry-grid"><thead><tr><th>Facility</th><th>Basic</th><th>Advanced</th><th>Intelligent</th></tr></thead><tbody>
       {Array.from({ length: Math.ceil(sortedOptions.length / 3) }, (_, index) => sortedOptions.slice(index * 3, index * 3 + 3)).map((tiers) => <tr key={tiers[0]?.id}><th scope="row">{tiers[0]?.name.replace(/^(Basic|Advanced|Intelligent) /, '')}</th>{tiers.map((option) => {
         const built = system.industry?.[option.id] ?? 0, queued = system.pending_industry?.[option.id] ?? 0;

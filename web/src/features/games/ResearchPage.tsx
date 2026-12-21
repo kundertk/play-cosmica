@@ -5,6 +5,7 @@ import { useAsync } from '@/lib/useAsync';
 import { ResearchTree } from '@/features/mockups/ResearchTree';
 import { useAuth } from '@/features/auth/AuthContext';
 import industryData from '../../../../Data/industrydata.csv?raw';
+import { FirstVisitTip } from './FirstVisitTip';
 
 const researchCenters = industryData.trim().split(/\r?\n/).slice(1).map((line) => line.split(','))
   .filter((row) => ['BRC', 'ARC', 'IRC'].includes(row[2] ?? ''))
@@ -30,5 +31,6 @@ export function ResearchPage({ demo = false }: { demo?: boolean }) {
       const points = researchCenters.reduce((count, center) => count + center.output * systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
       return { centers, points };
     })() : undefined} onAllocate={(techId, points) => demo ? api.demoSetResearch(techId, points) : api.setResearch(id, techId, points)} onSetTarget={async (targets) => { const result = demo ? await api.demoResearchTargets(targets) : await api.researchTargets(id, targets); await reload(); return result; }} /> : !error && <p>Loading research…</p>}
+    <FirstVisitTip id="research">Research points improve a technology’s completion chance; unfinished progress carries over. Targets guide automatic allocation when no points are allocated manually.</FirstVisitTip>
   </div>;
 }

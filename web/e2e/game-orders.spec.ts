@@ -67,26 +67,41 @@ test('end-turn checklist offers contextual actions without submitting until conf
   const game = { id: 'test', kind: 'galaxy', state: 'running', round: 9, round_ends_at: null, players: [{ nickname: 'Pilot', is_you: true, ready: false }] };
   await page.route('**/api/v1/games/test/ready', (route) => { calls++; return route.fulfill({ json: game }); });
   await page.route('**/api/v1/games/test', (route) => route.fulfill({ json: game }));
-  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: { empire_id: '1', round: 9, research_points_available: 5, industry_options: [], trade_routes: [], systems: [
-    { id: '1', name: 'Haven', owner_id: '1', cities: 10, industry_cities_used: 6, pending_industry: {} },
+  const option = { id: '1', name: 'Basic Alloy Factory', researched: true, cities: 1, cost_credits: 100, cost_alloy: 10, cost_energy_crystals: 5, cost_intelligent_arrays: 0 };
+  let used = 6;
+  const map = () => ({ empire_id: '1', round: 9, research_points_available: 5, industry_options: [option], trade_routes: [], systems: [
+    { id: '1', name: 'Haven', owner_id: '1', cities: 10, industry_cities_used: used, shipyard_capacity: 10, enemy_ships: [{ count: 2 }], resources: { alloy: 100, energy_crystals: 100, intelligent_arrays: 0 }, pending_industry: {} },
     { id: '2', name: 'Enemy', owner_id: '2', cities: 10, industry_cities_used: null, pending_industry: null },
-  ] } }));
+  ] });
+  await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: map() }));
+  await page.route('**/api/v1/games/test/systems/1/industry/1', (route) => { used = 7; return route.fulfill({ json: map() }); });
   await page.route('**/api/v1/games/test/research', (route) => route.fulfill({ json: { technologies: [] } }));
   await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { orders: [] } }));
   await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/v1/games/test/market', (route) => route.fulfill({ json: { orders: [] } }));
   await page.route('**/api/v1/games/test/diplomacy', (route) => route.fulfill({ json: { empires: [] } }));
   await page.goto('/games/test/orders');
+  await expect(page.getByRole('link', { name: /Shipyard and military.*1 yard without ships queued/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Research: 5 research points to allocate' })).toBeVisible();
   await page.getByRole('button', { name: 'End my turn' }).click();
   const checklist = page.getByRole('region', { name: 'Before ending your turn' });
   await expect(checklist).toContainText('5 research points are unallocated');
   await expect(checklist).toContainText('Haven: 4 cities have no facility');
+  await expect(checklist).toContainText('Haven: 2 enemy ships in orbit');
+  await expect(checklist).toContainText('Haven: no ships queued at its shipyard');
   await expect(checklist).not.toContainText('Enemy');
   await expect(checklist.getByRole('link', { name: 'Build industry' })).toHaveAttribute('href', '/games/test/galaxy?system=1&section=industry');
+  await expect(checklist.getByRole('button', { name: 'Queue 1 Basic Alloy Factory' })).toBeVisible();
   expect(calls).toBe(0);
+  await checklist.getByRole('button', { name: 'Queue 1 Basic Alloy Factory' }).click();
+  await expect(checklist).toContainText('Haven: 3 cities have no facility');
   await checklist.getByRole('button', { name: 'Cancel' }).click();
   expect(calls).toBe(0);
   await page.getByRole('button', { name: 'End my turn' }).click();
+  await checklist.getByRole('button', { name: 'Use automatic allocation this turn' }).click();
+  await expect(checklist).not.toContainText('research points are unallocated');
+  await checklist.getByRole('button', { name: 'Don’t remind me about empty shipyards' }).click();
+  await expect(checklist).not.toContainText('no ships queued');
   await checklist.getByRole('button', { name: 'End turn anyway' }).click();
   await expect.poll(() => calls).toBe(1);
 });

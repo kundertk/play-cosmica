@@ -5,6 +5,7 @@ import type { GalaxyMap, GalaxyUnit, UnitMovement, UnitMovementDestination } fro
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
+import { FirstVisitTip } from './FirstVisitTip';
 import { useAuth } from '@/features/auth/AuthContext';
 
 export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDestination, onMapDestinationHandled, choosingDestination, onChooseDestination, onDestinationsChange, initialMovement, onMovementHandled, initialKind }: {
@@ -90,6 +91,7 @@ export function MovementPanel({ system, galaxy, demo, gameId, onChanged, mapDest
   }
 
   return <section className="planet-panel-section" aria-label="Unit movement">
+    <FirstVisitTip id="movement">Connected planets need no warp capacity. Warp travel uses capacity at both gates; ships and regiments get priority over resource shipments.</FirstVisitTip>
     <h3>Ships and regiments</h3>
     {initialMovement && <p>Editing {initialMovement.count} {initialMovement.kind === 'ship' ? 'ships' : 'regiments'} moving to {galaxy.systems.find((item) => item.id === initialMovement.to_system)?.name ?? initialMovement.to_system}.</p>}
     <label>Unit type<NativeSelect value={kind} onChange={(event) => { setKind(event.target.value as GalaxyUnit['kind']); setSelected([]); onChooseDestination(false); }}><option value="ship">Ships</option><option value="regiment">Regiments</option></NativeSelect></label>
