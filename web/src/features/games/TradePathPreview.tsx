@@ -23,5 +23,5 @@ export function TradePathPreview({ gameId, demo, source, destination, systems, o
   if (!path) return <p>Checking trade path…</p>;
   if (path.status === 'unknown') return <p>Path availability for another empire is unknown.</p>;
   if (path.status === 'unreachable') return <p>No route through your planets is currently available.</p>;
-  return <div aria-label="Trade path preview"><p>{path.systems.map((id) => systems.find((system) => system.id === id)?.name ?? id).join(' → ')} · {path.hops.length} {path.hops.length === 1 ? 'hop' : 'hops'}{path.hops.length > 1 && ` · at least ${path.hops.length} turns`}</p>{path.hops.length > 1 && <p>Multi-hop shipments are not available yet.</p>}</div>;
+  return <div aria-label="Trade path preview"><p>{path.systems.map((id) => systems.find((system) => system.id === id)?.name ?? id).join(' → ')} · {path.hops.length} {path.hops.length === 1 ? 'hop' : 'hops'}{path.hops.length > 1 && ` · at least ${path.hops.length} turns`}</p>{path.hops.length > 1 && <p>Each hop takes one turn. Shipments wait or split when warp capacity is occupied by ships or troops.</p>}</div>;
 }

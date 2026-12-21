@@ -2685,8 +2685,25 @@ export interface components {
              * @enum {string}
              */
             kind: "REG" | "GEN";
+            /**
+             * Multi Hop
+             * @default false
+             */
+            multi_hop: boolean;
             /** One Time */
             one_time: boolean;
+            /**
+             * Path
+             * @default []
+             */
+            path: string[];
+            /**
+             * Shipments
+             * @default []
+             */
+            shipments: components["schemas"]["TradeShipmentOut"][];
+            /** Status */
+            status?: string | null;
             /** To System */
             to_system: string;
         };
@@ -3361,6 +3378,19 @@ export interface components {
             request_id?: string | null;
             /** To System */
             to_system: string;
+        };
+        /** TradeShipmentOut */
+        TradeShipmentOut: {
+            /** Alloy */
+            alloy: number;
+            /** Current System */
+            current_system: string;
+            /** Energy Crystals */
+            energy_crystals: number;
+            /** Intelligent Arrays */
+            intelligent_arrays: number;
+            /** Remaining Path */
+            remaining_path: string[];
         };
         /** UnitMovementDestinationOut */
         UnitMovementDestinationOut: {

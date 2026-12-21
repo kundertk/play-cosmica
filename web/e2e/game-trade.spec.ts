@@ -87,15 +87,23 @@ test('queue and cancel independent one-time shipments between the same planets',
   await expect(map.getByRole('button', { name: 'Trade route from Halcyon to Vesper', description: '50 Intelligent Arrays · One time' })).toBeVisible();
 });
 
-test('show multi-hop path as a preview until shipment execution is available', async ({ page }) => {
+test('create a multi-hop shipment and inspect its route and cargo', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
-  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [] as object[], unit_movements: [], systems: [
     { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '2', name: 'Relay', x: 2, y: 1, owner_id: '1', cities: 5, connections: ['1', '3'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '3', name: 'Frontier', x: 3, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
   ] };
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
   await page.route('**/api/v1/demo/trade/preview', (route) => route.fulfill({ json: { status: 'available', systems: ['1', '2', '3'], hops: ['connection', 'warp'] } }));
+  await page.route('**/api/v1/demo/trade', (route) => {
+    const body = route.request().postDataJSON();
+    galaxy.trade_routes = [{ id: 'multi', from_system: '1', to_system: '3', kind: body.kind, one_time: body.one_time,
+      alloy: body.alloy, energy_crystals: body.energy_crystals, intelligent_arrays: body.intelligent_arrays, can_cancel: true,
+      multi_hop: true, path: ['1', '2', '3'], status: 'queued', shipments: [{ current_system: '1', alloy: body.alloy,
+        energy_crystals: body.energy_crystals, intelligent_arrays: body.intelligent_arrays, remaining_path: ['1', '2', '3'] }] }];
+    return route.fulfill({ json: galaxy });
+  });
   await page.goto('/game-demo');
   await page.getByRole('button', { name: /^Haven/ }).click();
   await page.getByRole('button', { name: 'View planet' }).click();
@@ -103,6 +111,11 @@ test('show multi-hop path as a preview until shipment execution is available', a
   const trade = page.getByRole('region', { name: 'Planet trade routes' });
   await trade.getByRole('combobox', { name: 'Destination' }).selectOption('3');
   await expect(trade.getByLabel('Trade path preview')).toContainText('Haven → Relay → Frontier · 2 hops · at least 2 turns');
-  await expect(trade).toContainText('Multi-hop shipments are not available yet');
-  await expect(trade.getByRole('button', { name: 'Create trade route' })).toBeDisabled();
+  await expect(trade).toContainText('Each hop takes one turn');
+  await trade.getByRole('button', { name: 'Create trade route' }).click();
+  await trade.getByRole('button', { name: 'Details for route from Haven to Frontier' }).click();
+  const progress = trade.getByRole('region', { name: 'Shipment progress' });
+  await expect(progress).toContainText('Route: Haven → Relay → Frontier');
+  await expect(progress).toContainText('At Haven · 100 Alloy');
+  await expect(progress).toContainText('at least 2 turns remaining');
 });

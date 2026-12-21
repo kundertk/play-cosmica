@@ -69,7 +69,7 @@ export function PlanetMockup() {
         const originalBase = original && `${original.from_system}-${original.to_system}-${original.kind}`;
         const base = `${route.from_system}-${route.to_system}-${route.kind}`;
         const id = original && original.id !== originalBase && route.kind === 'REG' ? original.id : request_id ? `${base}-o${request_id}` : base;
-        return { ...current, trade_routes: [...current.trade_routes.filter((item) => item.id !== replace_id && item.id !== id), { ...values, id, can_cancel: true }] };
+        return { ...current, trade_routes: [...current.trade_routes.filter((item) => item.id !== replace_id && item.id !== id), { ...values, id, can_cancel: true, multi_hop: false, path: [], shipments: [] }] };
       }); }}
       onCancelTrade={async (id) => { setGalaxy((current) => ({ ...current, trade_routes: current.trade_routes.filter((route) => route.id !== id) })); }} />
   </div>;

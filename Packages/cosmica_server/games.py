@@ -221,6 +221,16 @@ class GameService:
                    'energy_crystals': route['EC'], 'intelligent_arrays': route['IA'],
                    'can_cancel': galaxy.systems[route['fromSystem']].myEmpireID == empire_id}
                   for route in galaxy.getMyTradeRouteInfo(empire_id).values()]
+        from cosmica_server import multi_trade
+        routes.extend({'id': route['id'], 'from_system': route['from_system'], 'to_system': route['to_system'],
+                       'kind': route['kind'], 'one_time': route['one_time'],
+                       'alloy': route['cargo'][0], 'energy_crystals': route['cargo'][1],
+                       'intelligent_arrays': route['cargo'][2], 'can_cancel': True, 'multi_hop': True,
+                       'path': route['path'], 'status': route.get('status', 'queued'),
+                       'shipments': [{'current_system': batch['at'], 'alloy': batch['cargo'][0],
+                                      'energy_crystals': batch['cargo'][1], 'intelligent_arrays': batch['cargo'][2],
+                                      'remaining_path': batch['path']} for batch in route['shipments']]}
+                      for route in multi_trade.routes(galaxy).values() if route['owner'] == empire_id)
         return {'empire_id': empire_id, 'research_points_available': empire.rpAvail, 'round': galaxy.currentRound, 'systems': systems,
                 'industry_options': options, 'trade_routes': routes,
                 'unit_movements': [{'from_system': start, 'to_system': end, 'kind': kind, 'count': count}
@@ -803,7 +813,11 @@ class GameService:
 
     @staticmethod
     def _change_trade(galaxy, empire_id, route, cancel_id):
+        from cosmica_server import multi_trade
         if cancel_id is not None:
+            if cancel_id in multi_trade.routes(galaxy):
+                multi_trade.cancel(galaxy, empire_id, cancel_id)
+                return
             existing = galaxy.tradeRoutes.get(cancel_id)
             if existing is None:
                 return
@@ -833,6 +847,22 @@ class GameService:
                         raise conflict('request_id_reused', 'This trade request ID was already used for a different trade.')
                     return
                 route_id += '-o' + request_id
+            if replace_id in multi_trade.routes(galaxy):
+                raise bad_request('invalid_trade', 'Cancel this multi-hop route before changing it. Cargo will be left at its current planet.')
+            if replace_id is None and route_id in multi_trade.routes(galaxy):
+                multi_trade.create(galaxy, empire_id, route_id, route, multi_trade.routes(galaxy)[route_id]['path'])
+                return
+            if route['kind'] == 'GEN' and any(item['kind'] == 'GEN' and item['from_system'] == source.id and item['id'] != route_id for item in multi_trade.routes(galaxy).values()):
+                raise bad_request('invalid_trade', 'This planet already has an all-production route.')
+            if replace_id is None and destination.myEmpireID == empire_id:
+                preview = GameService._trade_path_preview(galaxy, empire_id, source.id, destination.id)
+                if preview['status'] == 'available' and len(preview['hops']) > 1:
+                    multi_trade.create(galaxy, empire_id, route_id, route, preview['systems'])
+                    if request_key is not None:
+                        if not hasattr(galaxy, 'web_trade_requests'):
+                            galaxy.web_trade_requests = {}
+                        galaxy.web_trade_requests[request_key] = fingerprint
+                    return
             if replace_id is not None:
                 original = galaxy.tradeRoutes.get(replace_id)
                 if original is None or original.fromSystem != source.id:
@@ -1564,7 +1594,9 @@ class GameService:
         directory.mkdir(parents=True, exist_ok=True)
         round_number = galaxy.currentRound
         with tempfile.TemporaryDirectory(prefix='battle-stage-', dir=directory) as stage:
+            from cosmica_server.multi_trade import process as process_multi_trade
             galaxy._web_battle_recording_dir = stage
+            galaxy._web_multi_trade_process = process_multi_trade
             try:
                 try:
                     GameService._auto_research(galaxy)
@@ -1580,6 +1612,7 @@ class GameService:
                 result = galaxy.endRound()
             finally:
                 del galaxy._web_battle_recording_dir
+                del galaxy._web_multi_trade_process
             if result == 1:
                 root = directory / 'battles'
                 root.mkdir(exist_ok=True)

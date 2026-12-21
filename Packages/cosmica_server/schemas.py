@@ -391,6 +391,14 @@ class MarketOut(BaseModel):
     history: list[MarketHistoryOut]
 
 
+class TradeShipmentOut(BaseModel):
+    current_system: str
+    alloy: float
+    energy_crystals: float
+    intelligent_arrays: float
+    remaining_path: list[str]
+
+
 class GalaxyTradeRouteOut(BaseModel):
     id: str
     from_system: str
@@ -401,6 +409,10 @@ class GalaxyTradeRouteOut(BaseModel):
     energy_crystals: float
     intelligent_arrays: float
     can_cancel: bool
+    multi_hop: bool = False
+    path: list[str] = []
+    shipments: list[TradeShipmentOut] = []
+    status: str | None = None
 
 
 class TradePathIn(Body):

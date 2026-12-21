@@ -1283,6 +1283,12 @@ class Galaxy(root.Root):
                 # calculate diplomacy
                 resultsList.append('%s(%s) - resolveDiplomacy:%s' % (myEmpire.name, empireID, myEmpire.resolveDiplomacy()))
             
+            # The web service may add multi-hop shipments without affecting
+            # legacy games or the old in-process client.
+            multi_trade = getattr(self, '_web_multi_trade_process', None)
+            if multi_trade is not None:
+                resultsList.append('Process multi-hop trade:%s' % multi_trade(self))
+
             # Process trade routes
             resultsList.append('Process Trade Routes:%s' % self.processTradeRoutes())
             

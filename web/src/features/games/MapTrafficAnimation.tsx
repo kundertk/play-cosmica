@@ -31,12 +31,16 @@ export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedM
   }
   return <div className="planet-map-traffic-animation" aria-hidden="true">
     {galaxy.trade_routes.flatMap((route) => {
-      const coords = path(route.from_system, route.to_system);
-      if (!coords) return [];
-      return tradeResources(route, galaxy).map((resource, index) => <span key={`${route.id}-${resource}`}
-        className="map-traffic-trade" data-traffic-resource={resource} data-from={route.from_system} data-to={route.to_system}
-        data-selected={route.id === selectedRouteId || undefined} data-warp={usesWarp(route.from_system, route.to_system) || undefined}
-        style={{ ...coords, color: TRADE_COLORS[resource], animationDelay: `${-index * 5}s` }} />);
+      const ids = route.multi_hop && (route.path?.length ?? 0) > 1 ? route.path! : [route.from_system, route.to_system];
+      return ids.slice(1).flatMap((to, leg) => {
+        const from = ids[leg]!;
+        const coords = path(from, to);
+        if (!coords) return [];
+        return tradeResources(route, galaxy).map((resource, index) => <span key={`${route.id}-${leg}-${resource}`}
+          className="map-traffic-trade" data-traffic-resource={resource} data-from={from} data-to={to}
+          data-selected={route.id === selectedRouteId || undefined} data-warp={usesWarp(from, to) || undefined}
+          style={{ ...coords, color: TRADE_COLORS[resource], animationDelay: `${-(index + leg) * 5}s` }} />);
+      });
     })}
     {(galaxy.unit_movements ?? []).map((movement) => {
       const coords = path(movement.from_system, movement.to_system);

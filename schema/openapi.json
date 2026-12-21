@@ -1902,9 +1902,41 @@
             "title": "Kind",
             "type": "string"
           },
+          "multi_hop": {
+            "default": false,
+            "title": "Multi Hop",
+            "type": "boolean"
+          },
           "one_time": {
             "title": "One Time",
             "type": "boolean"
+          },
+          "path": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Path",
+            "type": "array"
+          },
+          "shipments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TradeShipmentOut"
+            },
+            "title": "Shipments",
+            "type": "array"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           },
           "to_system": {
             "title": "To System",
@@ -3752,6 +3784,42 @@
           "intelligent_arrays"
         ],
         "title": "TradeRouteIn",
+        "type": "object"
+      },
+      "TradeShipmentOut": {
+        "properties": {
+          "alloy": {
+            "title": "Alloy",
+            "type": "number"
+          },
+          "current_system": {
+            "title": "Current System",
+            "type": "string"
+          },
+          "energy_crystals": {
+            "title": "Energy Crystals",
+            "type": "number"
+          },
+          "intelligent_arrays": {
+            "title": "Intelligent Arrays",
+            "type": "number"
+          },
+          "remaining_path": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Remaining Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "current_system",
+          "alloy",
+          "energy_crystals",
+          "intelligent_arrays",
+          "remaining_path"
+        ],
+        "title": "TradeShipmentOut",
         "type": "object"
       },
       "UnitMovementDestinationOut": {
