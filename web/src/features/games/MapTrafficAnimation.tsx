@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Navigation2, Users } from 'lucide-react';
 import type { GalaxyMap } from '@/api/client';
@@ -17,6 +18,17 @@ export function tradeResources(route: GalaxyMap['trade_routes'][number], galaxy:
 export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedMovement }: {
   galaxy: GalaxyMap; points: MapPoint[]; selectedRouteId: string | null; selectedMovement: MapMovement | null;
 }) {
+  const layer = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 100, height: 100 });
+  useEffect(() => {
+    const element = layer.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width && entry.contentRect.height) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   function path(fromId: string, toId: string): CSSProperties | undefined {
     const from = points.find((point) => point.id === fromId), to = points.find((point) => point.id === toId);
     if (!from || !to) return undefined;
@@ -33,20 +45,24 @@ export function MapTrafficAnimation({ galaxy, points, selectedRouteId, selectedM
     const stops = ids.map((id) => points.find((point) => point.id === id));
     if (stops.some((point) => !point)) return undefined;
     return stops.slice(1).reduce((d, point, index) => {
-      const [x1, y1] = stops[index]!.map, [x2, y2] = point!.map;
+      const [px1, py1] = stops[index]!.map, [px2, py2] = point!.map;
+      const x1 = px1 * size.width / 100, y1 = py1 * size.height / 100;
+      const x2 = px2 * size.width / 100, y2 = py2 * size.height / 100;
       // Each curve ends at the next planet, so the moving marker visits every stop.
       return `${d} Q ${(x1 + x2) / 2 - (y2 - y1) * .14} ${(y1 + y2) / 2 + (x2 - x1) * .14} ${x2} ${y2}`;
-    }, `M ${stops[0]!.map[0]} ${stops[0]!.map[1]}`);
+    }, `M ${stops[0]!.map[0] * size.width / 100} ${stops[0]!.map[1] * size.height / 100}`);
   }
-  return <div className="planet-map-traffic-animation" aria-hidden="true">
+  return <div ref={layer} className="planet-map-traffic-animation" aria-hidden="true">
     {galaxy.trade_routes.flatMap((route) => {
       const ids = route.multi_hop && (route.path?.length ?? 0) > 1 ? route.path! : [route.from_system, route.to_system];
       const curve = route.multi_hop && ids.length > 2 ? curvedRoute(ids) : undefined;
       if (curve) {
         const selected = route.id === selectedRouteId;
-        return [<svg key={route.id} className="map-traffic-multihop" viewBox="0 0 100 100" preserveAspectRatio="none" data-multihop-route={route.id} data-path={ids.join(',')}>
-          <path d={curve} className="map-traffic-multihop-arc" vectorEffect="non-scaling-stroke" />
-          {tradeResources(route, galaxy).map((resource, index) => <circle key={resource} r={selected ? '.5' : '.35'} fill={TRADE_COLORS[resource]} data-traffic-resource={resource}>
+        const resources = tradeResources(route, galaxy);
+        const color = resources.length === 1 ? TRADE_COLORS[resources[0]!] : '#f3d77c';
+        return [<svg key={route.id} className="map-traffic-multihop" viewBox={`0 0 ${size.width} ${size.height}`} data-multihop-route={route.id} data-path={ids.join(',')} data-selected={selected || undefined}>
+          <path d={curve} className="map-traffic-multihop-arc" data-selected={selected || undefined} style={selected ? { stroke: color } : undefined} vectorEffect="non-scaling-stroke" />
+          {tradeResources(route, galaxy).map((resource, index) => <circle key={resource} r={selected ? '4.4' : '3.2'} fill={TRADE_COLORS[resource]} data-traffic-resource={resource}>
             <animateMotion path={curve} dur={selected ? '8s' : '20s'} begin={`${-index * 2}s`} repeatCount="indefinite" />
           </circle>)}
         </svg>];

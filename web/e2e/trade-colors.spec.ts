@@ -32,7 +32,7 @@ test('trade arrows show their resources in both galaxy views', async ({ page }) 
   await expect(traffic.locator('[data-traffic-resource="alloy"][data-to="2"]')).toHaveAttribute('data-selected', 'true');
   await expect(page.getByTestId('selected-order-link').locator('line')).toHaveCSS('stroke', 'rgb(90, 178, 255)');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(traffic).toHaveCSS('display', 'none');
+  await expect(traffic.locator('[data-traffic-resource="alloy"][data-from="1"][data-to="2"]')).toHaveCSS('display', 'none');
   await expect(page.getByTestId('selected-order-link').locator('line')).toHaveCSS('animation-name', 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(page.getByLabel('Trade resource colors')).toContainText('Energy Crystals');

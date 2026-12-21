@@ -41,7 +41,7 @@ export function GalaxyMapContent({ galaxy, points, connections, selectedId, onSe
       const from = points.find((point) => point.id === order.from), to = points.find((point) => point.id === order.to);
       return from && to && <line key={key} data-testid="hovered-order-link" data-from={order.from} data-to={order.to} x1={from.map[0]} y1={from.map[1]} x2={to.map[0]} y2={to.map[1]} vectorEffect="non-scaling-stroke" style={{ stroke: order.color }} />;
     })}</svg>}
-    {selectedOrder && (() => {
+    {selectedOrder && !(selectedRoute?.multi_hop && !selectedMovement && (selectedRoute.path?.length ?? 0) > 2 && selectedRoute.path!.every((id) => points.some((point) => point.id === id))) && (() => {
       const ids = !selectedMovement && selectedRoute?.multi_hop && (selectedRoute.path?.length ?? 0) > 1 ? selectedRoute.path! : [selectedOrder.from_system, selectedOrder.to_system];
       const color = selectedMovement ? (selectedMovement.kind === 'ship' ? '#85e2bb' : '#d4a7ff') : selectedRoute && tradeResources(selectedRoute, galaxy).length === 1 ? TRADE_COLORS[tradeResources(selectedRoute, galaxy)[0]!] : '#f3d77c';
       return <svg className="planet-map-links planet-map-selected-link" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" data-testid="selected-order-link">{ids.slice(1).map((id, index) => { const from = points.find((point) => point.id === ids[index]), to = points.find((point) => point.id === id); return from && to && <line key={`${ids[index]}-${id}`} x1={from.map[0]} y1={from.map[1]} x2={to.map[0]} y2={to.map[1]} vectorEffect="non-scaling-stroke" style={{ stroke: color }} />; })}</svg>;

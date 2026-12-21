@@ -41,6 +41,7 @@
 .planet-map-traffic-animation { position: absolute; inset: 0; container-type: size; pointer-events: none; }
 .map-traffic-multihop { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .map-traffic-multihop-arc { fill: none; stroke: #a3c8ed; stroke-width: 1; stroke-dasharray: 4 6; opacity: .45; }
+.map-traffic-multihop-arc[data-selected] { stroke-width: 3; stroke-dasharray: 10 9; opacity: 1; filter: drop-shadow(0 0 3px #f3d77c88); animation: map-traffic-line 2s linear infinite; }
 .map-traffic-multihop circle { filter: drop-shadow(0 0 3px currentColor); }
 .map-traffic-trade, .map-traffic-unit { position: absolute; left: var(--traffic-from-x); top: var(--traffic-from-y); pointer-events: none; transform: translate(-50%, -50%); opacity: 0; animation: map-traffic-travel 20s linear infinite; }
 .map-traffic-trade { width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; box-shadow: 0 0 .5rem currentColor; }
@@ -470,6 +471,7 @@
 .planet-map-forces-actions button:disabled { pointer-events: none; opacity: .5; }
 
 @media (prefers-reduced-motion: reduce) {
-  .planet-map-traffic-animation { display: none; }
+  .map-traffic-trade, .map-traffic-unit, .map-traffic-multihop circle, .map-traffic-multihop:not([data-selected]) { display: none; }
+  .map-traffic-multihop-arc[data-selected] { animation: none; }
   .planet-map-selected-link line { animation: none; stroke-dasharray: none; }
 }

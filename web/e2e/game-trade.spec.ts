@@ -129,6 +129,12 @@ test('create a multi-hop shipment and inspect its route and cargo', async ({ pag
   await expect(animatedRoute.locator('path')).toHaveAttribute('d', /Q .* Q /);
   await expect(animatedRoute.locator('circle[data-traffic-resource="alloy"] animateMotion')).toHaveAttribute('repeatCount', 'indefinite');
   await trade.getByRole('button', { name: 'Details for route from Haven to Frontier' }).click();
+  await expect(animatedRoute).toHaveAttribute('data-selected', 'true');
+  await expect(animatedRoute.locator('path')).toHaveAttribute('data-selected', 'true');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(animatedRoute.locator('path')).toBeVisible();
+  await expect(animatedRoute.locator('circle')).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   const progress = trade.getByRole('region', { name: 'Shipment progress' });
   await expect(progress).toContainText('Route: Haven → Relay → Frontier');
   await expect(progress).toContainText('At Haven · 100 Alloy');
