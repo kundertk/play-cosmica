@@ -72,3 +72,54 @@ def shortest_trade_path(systems, source, destination):
                     best[neighbor] = score
                     heappush(queue, (*score, hops + (kind,)))
     return None
+
+
+def advance_shipments(systems, shipments, destination, capacity):
+    """Advance each existing cargo batch by at most one hop.
+
+    `capacity` is the remaining gate capacity at each system *after* ship,
+    troop and previously committed traffic. Returns waiting batches,
+    delivered batches, remaining capacity and movement records; inputs are
+    never mutated. A strictly shorter path replaces a batch's remaining path.
+    """
+    remaining = dict(capacity)
+    waiting, delivered, moves = [], [], []
+    for batch in shipments:
+        at = batch['at']
+        cargo = tuple(batch['cargo'])
+        trade_warp_capacity(cargo)  # validate even on a non-warp hop
+        path = list(batch['path'])
+        if not path or path[0] != at or path[-1] != destination:
+            raise ValueError('Shipment path does not match its current location and destination.')
+        if at == destination:
+            delivered.append({'at': at, 'cargo': cargo, 'path': path})
+            continue
+        shortest = shortest_trade_path(systems, at, destination)
+        rerouted = bool(shortest and len(shortest[0]) < len(path))
+        if rerouted:
+            path = shortest[0]
+        current = systems.get(at)
+        next_id = path[1]
+        if current is None or next_id not in systems:
+            waiting.append({'at': at, 'cargo': cargo, 'path': path})
+            continue
+        if next_id in current.connectedSystems:
+            sent, left = cargo, (0.0, 0.0, 0.0)
+            kind = 'connection'
+        elif next_id in current.warpGateSystems:
+            available = max(0, min(remaining.get(at, 0), remaining.get(next_id, 0)))
+            sent, left = split_for_gate(cargo, available)
+            used = trade_warp_capacity(sent)
+            remaining[at] = remaining.get(at, 0) - used
+            remaining[next_id] = remaining.get(next_id, 0) - used
+            kind = 'warp'
+        else:
+            waiting.append({'at': at, 'cargo': cargo, 'path': path})
+            continue
+        if any(left):
+            waiting.append({'at': at, 'cargo': left, 'path': path})
+        if any(sent):
+            moved = {'at': next_id, 'cargo': sent, 'path': path[1:]}
+            (delivered if next_id == destination else waiting).append(moved)
+            moves.append({'from_system': at, 'to_system': next_id, 'kind': kind, 'cargo': sent, 'rerouted': rerouted})
+    return waiting, delivered, remaining, moves

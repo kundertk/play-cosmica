@@ -31,6 +31,7 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Shared demo: confirm end-turn and reset actions, and place reset behind a separate disclosure.
 - [x] Multi-hop trade: deterministic pathfinding primitive chooses the fewest turns over the caller's authorized systems, preferring fewer warp hops on ties. It is not yet connected to trade orders or the map.
 - [x] Multi-hop trade: capacity-splitting primitive uses the existing resource formula, proportionally ships what fits after higher-priority movements, and keeps the remainder. It is not yet connected to round processing.
+- [x] Multi-hop trade: tested shipment-advance primitive moves at most one hop per turn, waits or splits at capacity, and adopts strictly shorter paths. It is not yet connected to live route orders or round processing.
 - [x] Multi-hop trade: read-only path preview for destinations within the player's empire shows the route and minimum hops in planet trade controls. It explicitly disables multi-hop creation until shipment execution is implemented; foreign gate details remain private.
 - [x] End-turn checklist first slice: warn about unallocated research and cities without facilities, link to research or the specific planet's industry panel, and allow ending anyway. A clean turn takes one click; a failed check is reported with an end-anyway option.
 
