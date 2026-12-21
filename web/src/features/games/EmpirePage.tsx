@@ -4,6 +4,7 @@ import { api } from '@/api/client';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useAsync } from '@/lib/useAsync';
 import { ResearchAttentionLink } from './ResearchAttentionLink';
+import { formatResource } from './formatResource';
 
 const countLabel = (count: number, singular: string, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
 
@@ -34,7 +35,7 @@ export function EmpirePage({ demo = false }: { demo?: boolean }) {
         <section className="rounded-lg border border-border p-4"><h2 className="font-semibold">Research</h2><p>{data.research.available_points} points available · {data.research.used_points} allocated</p><p>{data.research.technologies.filter((technology) => technology.completed).length} technologies completed</p><ResearchAttentionLink to={`${base}/research`} label="Research tree" points={data.research.available_points} /></section>
         <section className="rounded-lg border border-border p-4"><h2 className="font-semibold">Orders and relations</h2><p>{data.galaxy.trade_routes.filter((route) => route.can_cancel).length} outgoing trade routes</p><p>{data.diplomacy.empires.filter((empire) => empire.alive).length} other active empires</p><Link className="text-sm underline" to={`${base}/orders`}>Review orders</Link></section>
       </div>
-      <section className="space-y-2 rounded-lg border border-border p-4" aria-label="Owned systems"><h2 className="font-semibold">Owned systems</h2>{systems.length === 0 ? <p>No owned systems.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>System</th><th>Cities</th><th>Alloy stored / per turn</th><th>Crystals stored / per turn</th><th>Arrays stored / per turn</th></tr></thead><tbody>{systems.map((system) => <tr key={system.id}><th scope="row">{system.name}</th><td>{system.cities}</td>{(['alloy', 'energy_crystals', 'intelligent_arrays'] as const).map((resource) => <td key={resource}>{system.resources && system.production ? `${system.resources[resource]} / ${system.production[resource]}` : 'Unavailable'}</td>)}</tr>)}</tbody></table></div>}</section>
+      <section className="space-y-2 rounded-lg border border-border p-4" aria-label="Owned systems"><h2 className="font-semibold">Owned systems</h2>{systems.length === 0 ? <p>No owned systems.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>System</th><th>Cities</th><th>Alloy stored / per turn</th><th>Crystals stored / per turn</th><th>Arrays stored / per turn</th></tr></thead><tbody>{systems.map((system) => <tr key={system.id}><th scope="row">{system.name}</th><td>{system.cities}</td>{(['alloy', 'energy_crystals', 'intelligent_arrays'] as const).map((resource) => <td key={resource}>{system.resources && system.production ? `${formatResource(system.resources[resource])} / ${formatResource(system.production[resource])}` : 'Unavailable'}</td>)}</tr>)}</tbody></table></div>}</section>
     </>}
   </div>;
 }

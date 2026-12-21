@@ -70,6 +70,10 @@ export function GalaxyMapView({ galaxy, onCityAllocation, onIndustry, onIndustry
   const [editingRoute, setEditingRoute] = useState(false);
   const [editPicking, setEditPicking] = useState(false);
   const [editDestination, setEditDestination] = useState<string | null>(null);
+  useEffect(() => {
+    setTradeSchedule('recurring'); setTradeResource('alloy'); setTradeAmount('100');
+    setPlanetTradeDestination(''); setTradePath(null); setTradeProblem(''); setTradeNotice('');
+  }, [selectedId]);
   const selected = galaxy.systems.find((system) => system.id === selectedId);
   const selectedRoute = galaxy.trade_routes.find((route) => route.id === routeId);
   const nameOf = (id: string) => galaxy.systems.find((system) => system.id === id)?.name ?? id;

@@ -39,7 +39,11 @@ test('select all units and choose their destination on the planet map', async ({
   await expect(units.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
   await units.getByRole('button', { name: 'Select all' }).click();
   await expect(units.getByLabel('Destination').getByRole('option', { name: 'Port · connected' })).toHaveCount(1);
-  await expect(units.getByLabel('Destination').getByRole('option', { name: 'Farpoint · gate capacity unknown' })).toHaveCount(1);
+  const unknown = units.getByLabel('Destination').getByRole('option', { name: 'Farpoint · Neutral · gate capacity unknown' });
+  await expect(unknown).toBeEnabled();
+  await units.getByLabel('Destination').selectOption('3');
+  await expect(units.getByRole('button', { name: 'Move selected' })).toBeEnabled();
+  await expect(units).toContainText('Required warp capacity: 2 at each end.');
   await expect(units.getByLabel('Destination').getByRole('option', { name: /Distant · unavailable/ })).toBeDisabled();
   await units.getByLabel('Destination').selectOption('2');
   await expect(units).toContainText('Connected route · no warp-gate capacity required.');

@@ -35,6 +35,8 @@ The December 20 live-playtest brief supersedes older feedback where they conflic
 - [x] Multi-hop trade: read-only path preview for destinations within the player's empire shows the route and minimum hops in planet trade controls; foreign gate details remain private.
 - [x] Multi-hop trade first playable slice: new routes between owned planets reserve and ship cargo one hop per round, split and wait after ship/troop capacity, reroute to strictly shorter paths, show the selected path and shipment locations, and return cargo to its current planet on cancellation. Existing direct routes remain on their legacy processing path.
 - [x] Multi-hop route cancellation uses an in-page confirmation with explicit cargo fate and visible errors instead of a browser dialog; covered in planet and Orders views. Live playtest verification remains pending.
+- [x] Trade form resets schedule, resource, amount, destination and errors when changing planets; research panel explains the existing manual-allocation override; empire resource cells hide floating-point noise.
+- [x] Movement destinations identify neutral and foreign planets, show invalidity reasons consistently, and keep destinations with unknown foreign gate capacity selectable. Investigate any remaining reports of disabled destinations.
 - [x] End-turn checklist first slice: warn about unallocated research and cities without facilities, link to research or the specific planet's industry panel, and allow ending anyway. A clean turn takes one click; a failed check is reported with an end-anyway option.
 
 ## Next

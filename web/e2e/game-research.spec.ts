@@ -15,6 +15,7 @@ test('research adjustments save immediately and persist after navigation', async
   await page.goto('/game-demo/research');
   const details = page.getByRole('complementary', { name: 'Technology details' });
   await expect(details.getByRole('heading', { name: 'Industry' })).toBeVisible();
+  await expect(details).toContainText('If you allocate points manually, those orders are kept and any remaining points spread across all eligible technologies');
   await expect(page.getByText('150 points per round from 10 research centers currently built')).toBeVisible();
   await details.getByRole('button', { name: '+50', exact: true }).click();
   await expect(details).toContainText('Current order: 50 points');

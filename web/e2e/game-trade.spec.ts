@@ -53,6 +53,15 @@ test('create and cancel a shared trade route on the map', async ({ page }) => {
   await expect(planetTrade).toContainText('No outgoing routes');
   await page.getByRole('button', { name: 'Galaxy map', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Trade route from Haven to Port' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();
+  await planetTrade.getByRole('combobox', { name: 'Schedule' }).selectOption('one-time');
+  await planetTrade.getByRole('spinbutton', { name: 'Amount' }).fill('42');
+  await page.getByRole('region', { name: 'Galaxy map in planet view' }).getByRole('button', { name: 'Warp to Port' }).click();
+  await expect(planetTrade.getByRole('combobox', { name: 'Schedule' })).toHaveValue('recurring');
+  await expect(planetTrade.getByRole('spinbutton', { name: 'Amount' })).toHaveValue('100');
+  await expect(planetTrade.getByRole('combobox', { name: 'Destination' })).toHaveValue('');
 });
 
 test('queue and cancel independent one-time shipments between the same planets', async ({ page }) => {
