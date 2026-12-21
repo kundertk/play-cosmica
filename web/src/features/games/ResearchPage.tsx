@@ -13,7 +13,7 @@ const researchCenters = industryData.trim().split(/\r?\n/).slice(1).map((line) =
 
 export function ResearchPage({ demo = false }: { demo?: boolean }) {
   const { id = '' } = useParams();
-  const { onEvent } = useAuth();
+  const { onEvent, account } = useAuth();
   const { data, error, reload } = useAsync(() => demo ? api.demoResearch() : api.research(id), [demo, id]);
   const map = useAsync(() => demo ? api.demoMap() : api.galaxyMap(id), [demo, id]);
   useEffect(() => {
@@ -30,7 +30,7 @@ export function ResearchPage({ demo = false }: { demo?: boolean }) {
       const centers = researchCenters.reduce((count, center) => count + systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
       const points = researchCenters.reduce((count, center) => count + center.output * systems.reduce((sum, system) => sum + (system.industry?.[center.id] ?? 0), 0), 0);
       return { centers, points };
-    })() : undefined} onAllocate={(techId, points) => demo ? api.demoSetResearch(techId, points) : api.setResearch(id, techId, points)} onSetTarget={async (targets) => { const result = demo ? await api.demoResearchTargets(targets) : await api.researchTargets(id, targets); await reload(); return result; }} /> : !error && <p>Loading research…</p>}
+    })() : undefined} pendingKey={`cosmica-research-pending:${demo ? 'demo' : `${id}:${account?.id ?? 'unknown'}`}`} onAllocate={(techId, points, signal) => demo ? api.demoSetResearch(techId, points, signal) : api.setResearch(id, techId, points, signal)} onSetTarget={async (targets) => { const result = demo ? await api.demoResearchTargets(targets) : await api.researchTargets(id, targets); await reload(); return result; }} /> : !error && <p>Loading research…</p>}
     <FirstVisitTip id="research">Research points improve a technology’s completion chance; unfinished progress carries over. Targets guide automatic allocation when no points are allocated manually.</FirstVisitTip>
   </div>;
 }

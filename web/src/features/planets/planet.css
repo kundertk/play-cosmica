@@ -185,6 +185,8 @@
 .planet-panel-section:last-child { border-bottom: 0; }
 .planet-panel-section h3, .planet-panel-section label { color: #edf4ff; font-weight: 650; }
 .planet-panel-section select { width: 100%; padding: .45rem; border: 1px solid #3a5069; border-radius: .32rem; background: #151f30; color: #edf4ff; }
+.planet-panel-section select option, .planet-map-actions select option { color: #edf4ff; background: #151f30; }
+.planet-panel-section select option:disabled, .planet-map-actions select option:disabled { color: #8693a6; }
 .planet-resources { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
 .planet-resources th, .planet-resources td { padding: .25rem 0; }
 .planet-resources thead th { font-weight: 400; color: #91a6c3; }

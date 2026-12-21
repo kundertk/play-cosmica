@@ -56,8 +56,8 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const init: RequestInit = { method, credentials: 'same-origin', headers: { 'X-Cosmica-Client': 'web' } };
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const init: RequestInit = { method, signal, credentials: 'same-origin', headers: { 'X-Cosmica-Client': 'web' } };
   if (body !== undefined) {
     (init.headers as Record<string, string>)['Content-Type'] = 'application/json';
     init.body = JSON.stringify(body);
@@ -145,11 +145,11 @@ export const api = {
   demoResearch: () => get<Research>('/demo/research'),
   demoResearchTarget: (target_id: string | null) => request<Research>('PUT', '/demo/research-target', { target_id }),
   demoResearchTargets: (target_ids: string[]) => request<Research>('PUT', '/demo/research-targets', { target_ids }),
-  demoSetResearch: (id: string, points: number) => request<Research>('PUT', `/demo/research/${encodeURIComponent(id)}`, { points }),
+  demoSetResearch: (id: string, points: number, signal?: AbortSignal) => request<Research>('PUT', `/demo/research/${encodeURIComponent(id)}`, { points }, signal),
   research: (gameId: string) => get<Research>(`/games/${encodeURIComponent(gameId)}/research`),
   researchTarget: (gameId: string, target_id: string | null) => request<Research>('PUT', `/games/${encodeURIComponent(gameId)}/research-target`, { target_id }),
   researchTargets: (gameId: string, target_ids: string[]) => request<Research>('PUT', `/games/${encodeURIComponent(gameId)}/research-targets`, { target_ids }),
-  setResearch: (gameId: string, id: string, points: number) => request<Research>('PUT', `/games/${encodeURIComponent(gameId)}/research/${encodeURIComponent(id)}`, { points }),
+  setResearch: (gameId: string, id: string, points: number, signal?: AbortSignal) => request<Research>('PUT', `/games/${encodeURIComponent(gameId)}/research/${encodeURIComponent(id)}`, { points }, signal),
   demoMap: () => get<GalaxyMap>('/demo/map'),
   demoEndRound: () => post<GalaxyMap>('/demo/end-round'),
   demoReset: () => post<GalaxyMap>('/demo/reset'),

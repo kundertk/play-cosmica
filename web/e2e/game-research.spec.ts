@@ -61,6 +61,35 @@ test('research increments cap to available points and failed saves roll back', a
   await expect(details.getByLabel('Research points', { exact: true })).toHaveValue('20');
 });
 
+test('network failure preserves unconfirmed research across reload for explicit retry', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  let points = 0;
+  let fail = true;
+  await page.route('**/api/v1/demo/research**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      if (fail) { fail = false; return route.abort('failed'); }
+      points = route.request().postDataJSON().points;
+    }
+    return route.fulfill({ json: { available_points: 30 - points, used_points: points, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: points },
+    ] } });
+  });
+  await page.goto('/game-demo/research');
+  const details = page.getByRole('complementary', { name: 'Technology details' });
+  await details.getByRole('button', { name: '+10', exact: true }).click();
+  await expect(details.getByRole('alert')).toContainText('Could not confirm');
+  await expect(details).toContainText('Current order: 10 points');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.reload();
+  await expect(details.getByRole('alert')).toContainText('recovered');
+  await expect(details).toContainText('Current order: 10 points');
+  expect(points).toBe(0);
+  await details.getByRole('button', { name: 'Retry unsaved changes' }).click();
+  await expect(details.getByText('Saved', { exact: true })).toBeVisible();
+  expect(points).toBe(10);
+});
+
 test('research tree focuses a currently allocated technology when opened', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   await page.route('**/api/v1/demo/research**', (route) => route.fulfill({ json: { available_points: 20, used_points: 10, technologies: [

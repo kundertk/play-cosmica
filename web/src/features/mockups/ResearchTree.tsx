@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
+import { ApiError } from '@/api/client';
 import type { Research } from '@/api/client';
 import { errorText } from '@/lib/useAsync';
 import techData from '../../../../Data/tech.csv?raw';
@@ -29,12 +30,13 @@ const yPosition = (tech: Technology) => PADDING + (tech.y - 1) * ROW;
 // accumulated percentage. That inclusive comparison adds one percentage point.
 const successChance = (points: number, cost: number) => Math.min(100, Math.floor(points / cost * 100) + 1);
 
-export function ResearchTree({ addOrder, orders = [], research, income, onAllocate, onSetTarget, readOnly = false }: {
+export function ResearchTree({ addOrder, orders = [], research, income, onAllocate, onSetTarget, pendingKey, readOnly = false }: {
   addOrder?: (description: string, research: { technologyId: string; points: number }) => void;
   orders?: { research?: { technologyId: string; points: number } }[];
   research?: Research;
   income?: { centers: number; points: number };
-  onAllocate?: (technologyId: string, points: number) => Promise<Research>;
+  onAllocate?: (technologyId: string, points: number, signal?: AbortSignal) => Promise<Research>;
+  pendingKey?: string;
   onSetTarget?: (technologyIds: string[]) => Promise<Research>;
   readOnly?: boolean;
 }) {
@@ -48,11 +50,35 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
   const committed = useRef(research);
   const pending = useRef(new Map<string, number>());
   const saving = useRef(false);
+  const activeRequest = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [, render] = useState(0);
   const centered = useRef(false);
   const [saveStatus, setSaveStatus] = useState('');
   const [targetBusy, setTargetBusy] = useState(false);
+  const [needsRetry, setNeedsRetry] = useState(false);
+  function storePending() {
+    if (!pendingKey) return;
+    try {
+      if (pending.current.size) sessionStorage.setItem(pendingKey, JSON.stringify([...pending.current]));
+      else sessionStorage.removeItem(pendingKey);
+    } catch { /* Browser storage may be unavailable. */ }
+  }
+  useEffect(() => {
+    if (!pendingKey) return;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(pendingKey) ?? '[]');
+      if (Array.isArray(saved)) for (const row of saved) {
+        if (Array.isArray(row) && typeof row[0] === 'string' && byId.has(row[0]) && Number.isInteger(row[1]) && row[1] >= 0) pending.current.set(row[0], row[1]);
+      }
+      if (pending.current.size) {
+        setNeedsRetry(true);
+        setError('Unsaved research changes were recovered in this browser. Check the current round and retry or discard them; a previous request may have reached the server.');
+        render((n) => n + 1);
+      }
+    } catch { /* Ignore invalid saved data. */ }
+    return () => { activeRequest.current?.abort(); if (timer.current) clearTimeout(timer.current); };
+  }, [pendingKey]);
   useEffect(() => {
     if (!saving.current && pending.current.size === 0) { committed.current = research; render((n) => n + 1); }
   }, [research]);
@@ -63,9 +89,8 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     };
     const warnNavigation = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest('a[href]');
-      if (link && (saving.current || pending.current.size)) {
+      if (link && (saving.current || pending.current.size) && !window.confirm('Research changes have not been confirmed. Leave and keep them in this browser for review?')) {
         event.preventDefault(); event.stopPropagation();
-        setNotice('Research changes are still saving. Please wait before leaving.');
       }
     };
     window.addEventListener('beforeunload', warnUnload);
@@ -110,27 +135,45 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
   async function flush() {
     if (saving.current || !onAllocate) return;
     saving.current = true;
+    setNeedsRetry(false);
+    setError('');
     while (pending.current.size) {
       const [id, points] = pending.current.entries().next().value!;
+      const controller = new AbortController();
+      activeRequest.current = controller;
+      const deadline = window.setTimeout(() => controller.abort(), 15000);
       try {
-        const result = await onAllocate(id, points);
+        const result = await onAllocate(id, points, controller.signal);
         committed.current = result;
         if (pending.current.get(id) === points) pending.current.delete(id);
+        storePending();
         setSaveStatus(pending.current.size ? 'Saving…' : 'Saved');
         if (!pending.current.size) setNotice('');
       } catch (err) {
-        pending.current.delete(id);
-        setError(`Could not save ${byId.get(id)?.name ?? 'research'}: ${errorText(err)}. The allocation was restored.`);
+        if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+          if (pending.current.get(id) === points) pending.current.delete(id);
+          storePending();
+          setError(`Could not save ${byId.get(id)?.name ?? 'research'}: ${errorText(err)}. The allocation was restored.`);
+        } else {
+          setNeedsRetry(true);
+          setError(`Could not confirm ${byId.get(id)?.name ?? 'research'} was saved. The change is kept in this browser; the server may already have received it. Retry or discard it after checking the current round.`);
+          setSaveStatus('Not confirmed');
+          break;
+        }
         setNotice('');
         setSaveStatus('');
+      } finally {
+        window.clearTimeout(deadline);
+        if (activeRequest.current === controller) activeRequest.current = null;
+        render((n) => n + 1);
       }
-      render((n) => n + 1);
     }
     saving.current = false;
   }
   function allocate(id: string, points: number, debounce = false) {
     if (!onAllocate) return;
     pending.current.set(id, points);
+    storePending();
     setError(''); setSaveStatus('Saving…'); render((n) => n + 1);
     if (timer.current) clearTimeout(timer.current);
     if (debounce) timer.current = setTimeout(() => { timer.current = null; void flush(); }, 350);
@@ -244,7 +287,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <div className="research-increments" role="group" aria-label="Remove research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => { const next = Math.max(0, (onAllocate ? allocated(selected.id) : Number(amount) || 0) - step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>−{step}</Button>)}</div>}
         {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={remainingPoints === 0 || repeatable.length === 0} onClick={repeatPrevious}>Repeat last round</Button><p className="text-xs text-muted-foreground">Repeat uses available points to restore last round's eligible allocations without reducing current orders.</p><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
-        <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}
+        <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}{needsRetry && <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void flush()}>Retry unsaved changes</Button><Button type="button" variant="outline" onClick={() => { pending.current.clear(); storePending(); setNeedsRetry(false); setError(''); setSaveStatus('Discarded local changes; reload to check the server.'); render((n) => n + 1); }}>Discard local changes</Button></div>}
       </aside>
     </div>
   </div>;

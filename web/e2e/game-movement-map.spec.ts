@@ -49,6 +49,9 @@ test('select all units and choose their destination on the planet map', async ({
   await expect(units).toContainText('Connected route · no warp-gate capacity required.');
   await expect(units.getByLabel('Resolute')).toBeChecked();
   await expect(units.getByLabel('Vigilant')).toBeChecked();
+  await units.getByRole('button', { name: 'Move selected' }).click();
+  expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '2' });
+  await units.getByRole('button', { name: 'Select all' }).click();
   await units.getByRole('button', { name: 'Clear selection' }).click();
   await expect(units.getByLabel('Resolute')).not.toBeChecked();
   await units.getByRole('button', { name: 'Select all' }).click();
@@ -59,10 +62,10 @@ test('select all units and choose their destination on the planet map', async ({
   await map.getByRole('button', { name: 'Select Farpoint as unit destination' }).click();
   await expect(units.getByLabel('Destination')).toHaveValue('3');
   await expect(units.getByRole('alert')).toContainText('Not enough Warp Capacity');
-  expect(requests).toHaveLength(1);
+  expect(requests).toHaveLength(2);
   await units.getByRole('button', { name: 'Choose destination on map' }).click();
   await map.getByRole('button', { name: 'Select Port as unit destination' }).click();
-  await expect(units).toContainText('Queued: Haven → Port.');
+  await expect(units).toContainText('Updated: Haven → Port.');
   expect(requests.at(-1)).toEqual({ kind: 'ship', unit_ids: ['s1', 's2'], destination: '2' });
   await expect(page.getByRole('region', { name: 'Haven horizon' })).toBeVisible();
   await units.getByLabel('Unit type').selectOption('regiment');
