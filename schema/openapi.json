@@ -1710,6 +1710,34 @@
             ],
             "title": "City Allocation"
           },
+          "city_allocation_baseline": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Allocation Baseline"
+          },
+          "city_allocation_draft": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City Allocation Draft"
+          },
           "connections": {
             "items": {
               "type": "string"

@@ -3,9 +3,10 @@ import { useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { MarketOrder } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { Field, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
+import { AmountAdjust } from './AmountAdjust';
 
 export function MarketPage({ demo = false, initialSystem, embedded = false, onChanged }: { demo?: boolean; initialSystem?: string; embedded?: boolean; onChanged?: () => Promise<void> }) {
   const { id = '' } = useParams();
@@ -70,8 +71,8 @@ export function MarketPage({ demo = false, initialSystem, embedded = false, onCh
           <Field label="Planet" htmlFor="market-system"><NativeSelect id="market-system" value={selectedSystem} disabled={embedded} onChange={(event) => setSystemId(event.target.value)}>{systems.map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></Field>
           <Field label="Order" htmlFor="market-action"><NativeSelect id="market-action" value={action} onChange={(event) => setAction(event.target.value as MarketOrder['action'])}><option value="sell">Sell</option><option value="buy-any">Buy any amount</option><option value="buy-all">Buy all or none</option></NativeSelect></Field>
           <Field label="Resource" htmlFor="market-resource"><NativeSelect id="market-resource" value={resource} onChange={(event) => setResource(event.target.value as MarketOrder['resource'])}><option value="AL">Alloy</option><option value="EC">Energy Crystals</option><option value="IA">Intelligent Arrays</option></NativeSelect></Field>
-          <Field label="Amount" htmlFor="market-amount"><Input id="market-amount" type="number" min="0.01" step="any" max="1000000000" required value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
-          <Field label={action === 'sell' ? 'Minimum price per unit' : 'Maximum price per unit'} htmlFor="market-price"><Input id="market-price" type="number" min="0.01" step="any" max="1000000000" required value={price} onChange={(event) => setPrice(event.target.value)} /></Field>
+          <AmountAdjust label="Amount" value={amount} min={0.01} max={1000000000} step={100} onChange={setAmount} />
+          <AmountAdjust label={action === 'sell' ? 'Minimum price per unit' : 'Maximum price per unit'} value={price} min={0.01} max={1000000000} step={1} onChange={setPrice} />
           <Button type="submit" disabled={busy || !selectedSystem}>Place order</Button>
         </form>
       </section>

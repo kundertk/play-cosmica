@@ -3,9 +3,10 @@ import { useParams } from 'react-router-dom';
 import { api } from '@/api/client';
 import type { Diplomacy } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Field, Input, NativeSelect } from '@/components/ui/input';
+import { Field, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
+import { AmountAdjust } from './AmountAdjust';
 
 function EmpireDetails({ empire, busy, onIntent, onCredits }: {
   empire: Diplomacy['empires'][number]; busy: boolean;
@@ -17,7 +18,7 @@ function EmpireDetails({ empire, busy, onIntent, onCredits }: {
     <p className="text-sm">{empire.relation} · Your intent: {empire.intent} · Their intent: {empire.their_intent}</p>
     <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={busy || !empire.alive} onClick={() => onIntent('increase')}>Improve relations</Button><Button size="sm" variant="outline" disabled={busy || !empire.alive} onClick={() => onIntent('decrease')}>Reduce relations</Button></div>
     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); onCredits(Number(amount)); }}>
-      <Field label={`Credits to ${empire.name}`} htmlFor={`credits-${empire.id}`} hint={`Currently queued: ${empire.credits_pending}. Set to zero to cancel.`}><Input id={`credits-${empire.id}`} type="number" min="0" max="1000000000" step="1" required value={amount} onChange={(event) => setAmount(event.target.value)} /></Field>
+      <AmountAdjust label={`Credits to ${empire.name}`} value={amount} max={1000000000} step={100} onChange={setAmount} /><p>Currently queued: {empire.credits_pending.toLocaleString()}. Set to zero to cancel.</p>
       <Button type="submit" size="sm" disabled={busy || !empire.alive}>Set transfer</Button>
     </form>
   </section>;

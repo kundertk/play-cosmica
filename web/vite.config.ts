@@ -19,6 +19,8 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
+    allowedHosts: process.env['COSMICA_TUNNEL_DEV'] ? ['.trycloudflare.com'] : undefined,
+    hmr: process.env['COSMICA_TUNNEL_DEV'] ? { protocol: 'wss', clientPort: 443 } : undefined,
     fs: { allow: ['..'] },
     proxy: { '/api': api, '/healthz': api, '/ws': { target: api, ws: true } },
     // Docker on a Mac reports file changes late or not at all on a mounted folder; polling is slower but sure

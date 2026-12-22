@@ -41,11 +41,14 @@ test('explore the research tree and allocate research', async ({ page }) => {
   await tree.getByRole('button', { name: 'Industry In progress' }).click();
   const controls = tree.getByRole('group', { name: 'Industry quick allocation' });
   await expect(controls).toContainText('+5 points: 0% → 26%');
-  await controls.getByRole('button', { name: 'Add 5 research points' }).click();
-  await expect(controls).toContainText('5 points');
+  await controls.getByRole('button', { name: 'Increase research points' }).click();
+  await expect(controls.getByRole('spinbutton', { name: 'research points' })).toHaveValue('5');
   await expect(controls).toContainText('+5 points: 26% → 31%');
+  await controls.getByRole('group', { name: 'research points' }).hover();
+  await page.mouse.wheel(0, -100);
+  await expect(controls.getByRole('spinbutton', { name: 'research points' })).toHaveValue('10');
   await page.keyboard.press('+');
-  await expect(controls).toContainText('10 points');
+  await expect(controls.getByRole('spinbutton', { name: 'research points' })).toHaveValue('15');
   await page.keyboard.press('ArrowRight');
   await expect(controls).toHaveCount(0);
   await expect(tree.locator('.research-popover')).toBeVisible();

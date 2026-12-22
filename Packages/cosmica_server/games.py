@@ -200,7 +200,9 @@ class GameService:
                 'production': resources('prod') if 'prodAL' in data else None,
                 'industry': dict(data['myIndustry']) if 'myIndustry' in data else None,
                 'city_allocation': list(data['cityIndustry']) if 'cityIndustry' in data else None,
-                'industry_cities_used': galaxy.systems[data['id']].citiesUsed if data['myEmpireID'] == empire_id else None,
+                'city_allocation_baseline': (list(galaxy.systems[data['id']].web_city_allocation_baseline) if getattr(galaxy.systems[data['id']], 'web_city_allocation_baseline_round', None) == galaxy.currentRound else list(data['cityIndustry'])) if 'cityIndustry' in data else None,
+                'city_allocation_draft': (list(galaxy.systems[data['id']].web_city_allocation_draft) if getattr(galaxy.systems[data['id']], 'web_city_allocation_baseline_round', None) == galaxy.currentRound and hasattr(galaxy.systems[data['id']], 'web_city_allocation_draft') else None) if 'cityIndustry' in data else None,
+                'industry_cities_used': (galaxy.systems[data['id']].citiesUsed + GameService._pending_city_release(galaxy, empire, data['id'])) if data['myEmpireID'] == empire_id else None,
                 'shipyard_capacity': data.get('availSYC'),
                 'pending_industry': pending.get(data['id'], {}) if data['myEmpireID'] == empire_id else None,
                 'pending_industry_changes': changes.get(data['id'], []) if data['myEmpireID'] == empire_id else None,
@@ -916,6 +918,28 @@ class GameService:
             return self._map_view(galaxy, '1')
 
     @staticmethod
+    def _pending_city_release(galaxy, empire, system_id, normalize=False):
+        """Account for removals queued before city reuse was supported."""
+        adjustment = 0
+        for order in empire.industryOrders.values():
+            if order.round != galaxy.currentRound or order.system != system_id or not hasattr(order, 'web_industry_change'):
+                continue
+            change = order.web_industry_change
+            source = galaxy.industrydata.get(change['source_id'])
+            target = galaxy.industrydata.get(change['target_id']) if change['target_id'] else None
+            if source is None:
+                continue
+            desired = (target.cities if target else 0) * change['amount'] - source.cities * change['amount']
+            recorded = change.get('cities_delta', 0)
+            if desired < 0 and recorded >= 0:
+                adjustment += desired - recorded
+                if normalize:
+                    change['cities_delta'] = desired
+        if normalize:
+            galaxy.systems[system_id].citiesUsed += adjustment
+        return adjustment
+
+    @staticmethod
     def _set_industry(galaxy, empire_id, system_id, industry_id, amount):
         from anw.aw.order import IndustryOrder
 
@@ -926,6 +950,7 @@ class GameService:
         if industry is None:
             raise not_found('No such industry.')
         empire = galaxy.empires[empire_id]
+        GameService._pending_city_release(galaxy, empire, system_id, normalize=True)
         previous = next((order for order in empire.industryOrders.values()
                          if order.round == galaxy.currentRound and order.type == 'Add Industry'
                          and order.system == system_id and order.value.split('-')[-1] == industry_id
@@ -1002,11 +1027,16 @@ class GameService:
         if source is None:
             raise not_found('Industry is unavailable.')
         empire = galaxy.empires[empire_id]
+        GameService._pending_city_release(galaxy, empire, system_id, normalize=True)
         previous = next((order for order in empire.industryOrders.values()
                          if order.round == galaxy.currentRound and order.system == system_id
                          and hasattr(order, 'web_industry_change') and order.web_industry_change['source_id'] == source_id), None)
         if previous:
             change = previous.web_industry_change
+            target_for_cities = galaxy.industrydata.get(target_id) if target_id else None
+            next_delta = amount * ((target_for_cities.cities if target_for_cities else 0) - source.cities)
+            if system.citiesUsed - change.get('cities_delta', 0) + next_delta > system.cities:
+                raise bad_request('industry_error', 'Cities released by this order are reserved by other construction. Cancel that construction first.')
             reverse = [-value for value in change['reserved']]
             if system.checkResources(*reverse) != 1:
                 raise bad_request('industry_error', 'The refund was spent; restore the resources before changing this order.')
@@ -1048,7 +1078,7 @@ class GameService:
                 raise bad_request('industry_error', str(result))
         # Facilities remain visible and operational until round processing.
         system.myIndustry[source_id] += amount
-        system.citiesUsed = before[4] + max(0, after[4] - before[4])
+        system.citiesUsed = after[4]
         change = {'source_id': source_id, 'target_id': target_id, 'amount': amount,
                   'reserved': [max(0, before[i] - after[i]) for i in range(4)], 'refund': refund,
                   'cities_delta': system.citiesUsed - before[4]}
@@ -1517,12 +1547,19 @@ class GameService:
             raise not_found('No such system.')
         if len(allocation) != 3 or any(not isinstance(value, int) or value < 0 for value in allocation):
             raise bad_request('invalid_allocation', 'Enter a non-negative number of cities for each resource.')
-        result = system.validateUpdateCityIndustry(empire_id, allocation)
-        if result != 1:
-            raise bad_request('invalid_allocation', str(result))
-        result = system.updateCityIndustry(allocation)
-        if result != 1:
-            raise bad_request('invalid_allocation', str(result))
+        if system.myEmpireID != empire_id:
+            raise bad_request('invalid_allocation', 'You are trying to update city production on a system not owned by you.')
+        if sum(allocation) > system.cities:
+            raise bad_request('invalid_allocation', 'Assigned cities cannot exceed the total number of cities.')
+        if getattr(system, 'web_city_allocation_baseline_round', None) != galaxy.currentRound:
+            system.web_city_allocation_baseline = list(system.cityIndustry)
+            system.web_city_allocation_baseline_round = galaxy.currentRound
+        system.web_city_allocation_draft = list(allocation)
+        # An incomplete draft is persisted but never replaces a valid production allocation.
+        if sum(allocation) == system.cities:
+            result = system.updateCityIndustry(allocation)
+            if result != 1:
+                raise bad_request('invalid_allocation', str(result))
 
     def set_city_allocation(self, account, game_id, system_id, allocation):
         with self.lock, self.db() as s:

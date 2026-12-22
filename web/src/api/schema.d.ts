@@ -2626,6 +2626,10 @@ export interface components {
             cities: number;
             /** City Allocation */
             city_allocation: number[] | null;
+            /** City Allocation Baseline */
+            city_allocation_baseline?: number[] | null;
+            /** City Allocation Draft */
+            city_allocation_draft?: number[] | null;
             /** Connections */
             connections: string[];
             /**

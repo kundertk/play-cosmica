@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { GalaxyMap, TradeRoute } from '@/api/client';
 import { Button } from '@/components/ui/button';
-import { Input, NativeSelect } from '@/components/ui/input';
+import { NativeSelect } from '@/components/ui/input';
+import { AmountAdjust } from './AmountAdjust';
 import { errorText } from '@/lib/useAsync';
 import { resourceInputValue } from './formatResource';
 
@@ -39,9 +40,9 @@ export function TradeRouteEditor({ route, systems, mapDestination, choosing, onC
     <h3>Edit trade route</h3>
     <label>Schedule<NativeSelect value={schedule} onChange={(event) => setSchedule(event.target.value)}><option value="recurring">Every turn</option><option value="one-time">One time</option><option value="production">All production</option></NativeSelect></label>
     {schedule !== 'production' && <>
-      <label>Alloy<Input type="number" min="0" step="any" required value={alloy} onChange={(event) => setAlloy(event.target.value)} /></label>
-      <label>Energy Crystals<Input type="number" min="0" step="any" required value={crystals} onChange={(event) => setCrystals(event.target.value)} /></label>
-      <label>Intelligent Arrays<Input type="number" min="0" step="any" required value={arrays} onChange={(event) => setArrays(event.target.value)} /></label>
+      <AmountAdjust label="Alloy" value={alloy} max={1000000000} step={100} onChange={setAlloy} />
+      <AmountAdjust label="Energy Crystals" value={crystals} max={1000000000} step={100} onChange={setCrystals} />
+      <AmountAdjust label="Intelligent Arrays" value={arrays} max={1000000000} step={100} onChange={setArrays} />
     </>}
     <label>Destination<NativeSelect value={destination} onChange={(event) => { setDestination(event.target.value); onChoose(false); }}>{systems.filter((system) => system.id !== route.from_system).map((system) => <option key={system.id} value={system.id}>{system.name}</option>)}</NativeSelect></label>
     <div className="planet-panel-actions"><Button type="submit" size="sm" disabled={busy || choosing}>Save changes</Button><Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onChoose(!choosing)}>{choosing ? 'Cancel map selection' : 'Choose destination on map'}</Button><Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>Close editor</Button></div>

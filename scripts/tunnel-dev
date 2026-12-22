@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Temporary HTTPS tunnel to the live-reloading development interface.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+dc() { docker compose --profile server --profile node "$@"; }
+started_server=0
+node_name="cosmica-tunnel-dev-$$"
+cleanup() {
+  docker rm -f "$node_name" >/dev/null 2>&1 || true
+  if [[ "$started_server" == 1 ]]; then
+    dc stop server >/dev/null 2>&1 || true
+    dc rm -f server >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [[ -z "$(dc ps --status running -q server)" ]]; then
+  export COSMICA_DEV=1 COSMICA_INSECURE_COOKIES=0 COSMICA_RELOAD=1
+  dc up -d server
+  started_server=1
+else
+  echo 'Using the existing game server.'
+fi
+dc run -d --rm --service-ports --name "$node_name" -e COSMICA_TUNNEL_DEV=1 node npm run dev >/dev/null
+echo 'Starting Cloudflare. Open the trycloudflare.com URL below; Ctrl-C stops this session.'
+docker run --rm cloudflare/cloudflared:latest tunnel --no-autoupdate --url http://host.docker.internal:5173

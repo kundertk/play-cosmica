@@ -104,7 +104,21 @@ def test_city_production_is_shared_validated_and_reset(server):
     assert two.get(API + '/demo/map').json() == start
     result = one.put(path, json=allocation)
     assert result.status_code == 200, result.text
-    assert next(system for system in two.get(API + '/demo/map').json()['systems'] if system['id'] == own['id'])['city_allocation'] == [0, own['cities'], 0]
+    updated = next(system for system in two.get(API + '/demo/map').json()['systems'] if system['id'] == own['id'])
+    assert updated['city_allocation'] == [0, own['cities'], 0]
+    assert updated['city_allocation_baseline'] == own['city_allocation']
+    assert next(system for system in start['systems'] if system['id'] == other['id'])['city_allocation_baseline'] is None
+    partial = {'alloy': 0, 'energy_crystals': own['cities'] - 1, 'intelligent_arrays': 0}
+    assert one.put(path, json=partial).status_code == 200
+    draft = next(system for system in two.get(API + '/demo/map').json()['systems'] if system['id'] == own['id'])
+    assert draft['city_allocation_draft'] == [0, own['cities'] - 1, 0]
+    assert draft['city_allocation'] == [0, own['cities'], 0]
+    assert draft['city_allocation_baseline'] == own['city_allocation']
+    second_allocation = {'alloy': own['cities'], 'energy_crystals': 0, 'intelligent_arrays': 0}
+    assert one.put(path, json=second_allocation).status_code == 200
+    after_second = next(system for system in two.get(API + '/demo/map').json()['systems'] if system['id'] == own['id'])
+    assert after_second['city_allocation_baseline'] == own['city_allocation']
+    assert one.put(path, json=allocation).status_code == 200
     after = one.post(API + '/demo/end-round')
     assert after.status_code == 200
     assert next(system for system in after.json()['systems'] if system['id'] == own['id'])['production']['energy_crystals'] > 0
@@ -617,6 +631,7 @@ def test_industry_removal_and_upgrade_are_atomic_and_resolve_next_turn(server):
     original = system.myIndustry['1']
     system.myIndustry['1'] = original + 2
     system.citiesUsed += 2
+    system.cities = max(system.cities, system.citiesUsed)
     galaxy.empires['1'].CR = 1000000
     system.AL = system.EC = system.IA = 100000
     galaxy.empires['1'].techTree[galaxy.industrydata['2'].techReq].complete = 0
@@ -825,3 +840,46 @@ def test_independent_one_time_trades_reserve_retry_cancel_and_deliver(server):
     assert 'error' not in galaxy.processTradeRoutes().lower()
     assert galaxy.systems[alternative.id].IA == expected_ia
     assert all(route.id != array_id for route in galaxy.tradeRoutes.values())
+
+
+def test_removed_industry_cities_can_be_reserved_for_other_construction(server):
+    from cosmica_server import galaxies
+    visitor = server.browser()
+    visitor.get(API + '/demo/map')
+    galaxy = server.games._demo_galaxy()
+    system = next(item for item in galaxy.systems.values() if item.myEmpireID == '1')
+    system.myIndustry['1'] += 2
+    system.resetCitiesUsed()
+    system.cities = system.citiesUsed
+    galaxy.empires['1'].techTree[galaxy.industrydata['23'].techReq].complete = 1
+    galaxy.empires['1'].CR = 1000000
+    system.AL = system.EC = system.IA = 100000
+    galaxies.save_galaxy(galaxy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    removal = API + '/demo/systems/%s/industry/1/change' % system.id
+    construction = API + '/demo/systems/%s/industry/23' % system.id
+    removed = visitor.put(removal, json={'amount': 2, 'target_id': None})
+    assert removed.status_code == 200, removed.text
+    row = next(item for item in removed.json()['systems'] if item['id'] == system.id)
+    assert row['industry_cities_used'] == system.cities - 2
+    # An order saved by an older server did not release its cities yet.
+    legacy = server.games._demo_galaxy()
+    old_order = next(order for order in legacy.empires['1'].industryOrders.values() if hasattr(order, 'web_industry_change'))
+    old_order.web_industry_change['cities_delta'] = 0
+    legacy.systems[system.id].citiesUsed += 2
+    galaxies.save_galaxy(legacy, server.settings.data_dir / 'demo-galaxy' / 'galaxy.pickle')
+    legacy_row = next(item for item in visitor.get(API + '/demo/map').json()['systems'] if item['id'] == system.id)
+    assert legacy_row['industry_cities_used'] == system.cities - 2
+    built = visitor.put(construction, json={'amount': 1})
+    assert built.status_code == 200, built.text
+    assert visitor.put(removal, json={'amount': 0}).status_code == 400
+    assert visitor.get(API + '/demo/map').json() == built.json()
+    assert visitor.put(construction, json={'amount': 0}).status_code == 200
+    assert visitor.put(removal, json={'amount': 0}).status_code == 200
+    assert visitor.put(removal, json={'amount': 2, 'target_id': None}).status_code == 200
+    assert visitor.put(construction, json={'amount': 1}).status_code == 200
+    result = visitor.post(API + '/demo/end-round')
+    assert result.status_code == 200, result.text
+    row = next(item for item in result.json()['systems'] if item['id'] == system.id)
+    assert row['industry']['1'] == system.myIndustry['1'] - 2
+    assert row['industry']['23'] == system.myIndustry['23'] + 1
+    assert row['industry_cities_used'] <= row['cities']

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { QuickAdjust } from '@/components/game/QuickAdjust';
 import { Field, Input } from '@/components/ui/input';
 import { ApiError } from '@/api/client';
 import type { Research } from '@/api/client';
@@ -245,7 +246,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     if (readOnly || completedIds.has(selected.id) || !available(selected)) return;
     const current = onAllocate ? allocated(selected.id) : Number(amount) || 0;
     const next = Math.min(maximum, Math.max(0, current + delta));
-    if (onAllocate) allocate(selected.id, next, true); else setAmount(String(next));
+    if (onAllocate) allocate(selected.id, next, true); else { setAmount(String(next)); addOrder?.(`Research: ${selected.name} · ${next} points`, { technologyId: selected.id, points: next }); }
   }
   function treeKeys(event: React.KeyboardEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest('input, textarea, select')) return;
@@ -329,8 +330,10 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
           {popoverOpen && <div className="research-popover" role="group" aria-label={`${selected.name} quick allocation`} style={{ left: xPosition(selected), top: yPosition(selected) + NODE_HEIGHT + 7 }} onPointerDown={(event) => event.stopPropagation()}>
             <div className="research-popover-heading"><strong>{selected.name}</strong><button type="button" aria-label="Close technology controls" onClick={() => setPopoverOpen(false)}>×</button></div>
             <p>{completedIds.has(selected.id) ? 'Completed' : available(selected) ? 'Available' : `Locked · ${selected.prerequisites.filter((id) => completedIds.has(id)).length}/${selected.requiredPrerequisites} prerequisites completed`}</p>
+            {!completedIds.has(selected.id) && !available(selected) && <p>Complete the prerequisites before allocating points.</p>}
+            {completedIds.has(selected.id) && <p>This technology is complete; no more points can be allocated.</p>}
             {selected.prerequisites.length > 0 && <p className="research-popover-prereqs">{selected.prerequisites.map((id) => `${byId.get(id)?.name ?? id}${completedIds.has(id) ? ' ✓' : ' (missing)'}`).join(' · ')}</p>}
-            {!completedIds.has(selected.id) && available(selected) && <><p>Success: {selectedChance}%</p>{!readOnly && <><div className="research-popover-controls"><button type="button" aria-label="Remove 5 research points" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => adjustSelected(-5)}>−</button><span>{onAllocate ? allocated(selected.id) : amount} points</span><button type="button" aria-label="Add 5 research points" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) >= maximum} onClick={() => adjustSelected(5)}>+</button></div><p>+{Math.min(5, Math.max(0, maximum - (onAllocate ? allocated(selected.id) : Number(amount) || 0)))} points: {selectedChance}% → {Math.min(maximum, currentPoints + 5) > 0 ? successChance(progressFor(selected.id) + Math.min(maximum, currentPoints + 5), selected.cost) : 0}%</p>{!onAllocate && <button type="button" onClick={() => { addOrder?.(`Research: ${selected.name} · ${amount} points`, { technologyId: selected.id, points: Number(amount) || 0 }); setNotice('Research allocation updated.'); }}>Set allocation</button>}</>}</>}
+            {!completedIds.has(selected.id) && available(selected) && <><p>Success: {selectedChance}%</p>{!readOnly && <><span>Research points</span><QuickAdjust label="research points" value={currentPoints} step={5} max={maximum} onChange={(value) => adjustSelected(value - currentPoints)} /><p>+{Math.min(5, Math.max(0, maximum - (onAllocate ? allocated(selected.id) : Number(amount) || 0)))} points: {selectedChance}% → {Math.min(maximum, currentPoints + 5) > 0 ? successChance(progressFor(selected.id) + Math.min(maximum, currentPoints + 5), selected.cost) : 0}%</p></>}</>}
             {!readOnly && !completedIds.has(selected.id) && !available(selected) && onSetTarget && <div className="research-popover-actions">{onAllocate && <button type="button" className="research-prerequisite-action" disabled={targetBusy || remainingPoints === 0} onClick={() => void allocatePrerequisites()}>Allocate to prerequisites</button>}<button type="button" className="research-prerequisite-action" disabled={targetBusy} onClick={() => void changeTarget(targets.includes(selected.id) ? targets.filter((id) => id !== selected.id) : [...targets, selected.id])}>{targets.includes(selected.id) ? 'Remove target' : 'Add as research target'}</button></div>}
           </div>}
         </div>

@@ -23,9 +23,9 @@ test('planet mockup uses the real layout with isolated interactive sample data',
   await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Industry' }).click();
   const industry = page.getByRole('region', { name: 'Build industry' });
   await expect(industry.getByRole('button', { name: 'Basic Alloy Factory: 2 built' })).toBeVisible();
-  await industry.getByLabel('Queued amount', { exact: true }).fill('1');
-  await industry.getByRole('button', { name: 'Set construction' }).click();
-  await expect(industry).toContainText('+1 Basic Alloy Factory');
+  await industry.getByRole('button', { name: 'Basic Alloy Factory: 2 built' }).click();
+  await page.getByRole('button', { name: 'Increase Basic Alloy Factory total' }).click();
+  await expect(industry).toContainText('Build 1 Basic Alloy Factory');
   await expect(page.getByLabel('Queued industry changes')).toContainText('Build 1 Basic Alloy Factory');
   await expect(page.getByRole('region', { name: 'Planet production overview' })).toContainText('3 of 10 cities available for industry');
   await page.getByRole('button', { name: 'Advance mockup turn' }).click();
@@ -54,11 +54,11 @@ test('facility symbols identify industry and open its editor', async ({ page }, 
   await gate.click();
   await expect(page.getByRole('region', { name: 'Halcyon horizon' })).toBeVisible();
   const industry = page.getByRole('region', { name: 'Build industry' });
-  await expect(industry.getByRole('combobox', { name: 'Facility', exact: true })).toHaveValue('37');
+  await expect(page.getByRole('group', { name: /Basic Warp Gate construction/ })).toBeVisible();
   const mini = page.getByRole('region', { name: 'Galaxy map in planet view' });
   await mini.getByRole('button', { name: /Edit Radar Station at Vesper/ }).click();
   await expect(page.getByRole('region', { name: 'Vesper horizon' })).toBeVisible();
-  await expect(industry.getByRole('combobox', { name: 'Facility', exact: true })).toHaveValue('16');
+  await expect(page.getByRole('group', { name: /Basic Radar Station construction/ })).toBeVisible();
 });
 
 test('a visible built-in shipyard is shown without revealing hidden industry', async ({ page }) => {

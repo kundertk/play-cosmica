@@ -104,6 +104,11 @@ Python changes reload automatically and HTTPS cookies remain enabled. An already
 reload settings. The browser interface is served from `web/dist` and does not rebuild automatically; after interface
 changes, run `scripts/node run npm run build -w web` and refresh the page.
 
+For a temporary HTTPS tunnel to the live-reloading development interface, use `scripts/tunnel-dev` instead. It starts a
+development web server on port 5173 and prints a Cloudflare URL. UI changes reload automatically; Python changes reload
+when this command starts the game server. Press Ctrl+C to stop the tunnel and the services it started. This development
+interface is intended for trusted playtesters.
+
 ## Battle simulator
 
 Open **Simulator** from the top navigation. Choose 2 to 8 players and the number of randomly selected stock ships per player,

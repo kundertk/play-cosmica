@@ -153,6 +153,8 @@ class GalaxySystemOut(BaseModel):
     production: GalaxyResourcesOut | None
     industry: dict[str, int] | None
     city_allocation: list[int] | None
+    city_allocation_baseline: list[int] | None = None
+    city_allocation_draft: list[int] | None = None
     industry_cities_used: int | None
     shipyard_capacity: int | None
     pending_industry: dict[str, int] | None
