@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { useAuth } from '@/features/auth/AuthContext';
 import techData from '../../../../Data/tech.csv?raw';
-import { TurnControls } from './TurnControls';
 import { productionLabel, productionOrderDetails } from './productionLabel';
 import { formatResource } from './formatResource';
 import { TradeCancelButton } from './TradeCancelButton';
@@ -46,7 +45,6 @@ export function OrdersPage({ demo = false }: { demo?: boolean }) {
   const routes = data?.galaxy.trade_routes ?? [];
   const count = research.length + industry.length + industryChanges.length + moving.length + transfers.length + routes.length + (data?.production.orders.length ?? 0) + (data?.market.orders.length ?? 0);
   return <div className="space-y-4"><h1 className="text-xl font-semibold">Orders</h1>
-    {!demo && <TurnControls gameId={id} />}
     {demo && <p className="text-sm text-muted-foreground">Shared demo orders · changes apply to everyone.</p>}
     {(problem || error) && <p role="alert">{problem || error}</p>}{notice && <p role="status">{notice}</p>}
     {!data && !error && <p>Loading orders…</p>}

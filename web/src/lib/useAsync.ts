@@ -16,7 +16,7 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[] = []) {
   }, []);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void reload(), [reload, ...deps]);
-  return { data, error, reload };
+  return { data, error, reload, setData };
 }
 
 export function errorText(e: unknown): string {

@@ -205,3 +205,30 @@ test('repeat previous allocations within available points', async ({ page }) => 
   await page.reload();
   await expect(page.getByText(/0 research points available/)).toBeVisible();
 });
+
+test('clearing repeated allocations while saves are in flight eventually clears every order', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const orders: Record<string, number> = { '2': 0, '3': 0 };
+  await page.route('**/api/v1/demo/research**', async (route) => {
+    if (route.request().method() === 'PUT') {
+      const id = route.request().url().split('/').at(-1)!;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      orders[id] = route.request().postDataJSON().points;
+    }
+    const used = orders['2']! + orders['3']!;
+    return route.fulfill({ json: { previous_allocations: { '2': 10, '3': 10 }, available_points: 15 - used, used_points: used, technologies: [
+      { id: '0', completed: true, current_points: 100, ordered_points: 0 },
+      { id: '2', completed: false, current_points: 0, ordered_points: orders['2'] },
+      { id: '3', completed: false, current_points: 0, ordered_points: orders['3'] },
+    ] } });
+  });
+  await page.goto('/game-demo/research');
+  await page.getByRole('button', { name: 'Repeat last round' }).click();
+  await page.getByRole('button', { name: 'Clear all allocations' }).click();
+  await expect.poll(() => orders['2']! + orders['3']!).toBe(0);
+  await expect(page.getByRole('complementary', { name: 'Technology details' }).getByText('Saved', { exact: true })).toBeVisible();
+  expect(orders).toEqual({ '2': 0, '3': 0 });
+  await page.reload();
+  await expect(page.getByText(/Unsaved research changes were recovered/)).toHaveCount(0);
+  await expect(page.getByText(/15 research points available/)).toBeVisible();
+});

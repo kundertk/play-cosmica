@@ -7,6 +7,7 @@ Database/
 *.exe
 node_modules/
 dist/
+web/dist-next/
 *.tsbuildinfo
 web/public/sprites/
 web/e2e/shots/

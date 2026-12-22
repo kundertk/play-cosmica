@@ -55,7 +55,7 @@ export function PlanetIndustrySymbols({ system, options, position, editable, cho
   if (!symbols.length) return null;
   return <div className="planet-map-symbols" role="group" aria-label={`Facilities at ${system.name}`} data-system-id={system.id} style={position}>
     {symbols.map(([family, value], index) => {
-      const detail = [`${value.built} built`, ...(value.capacity ? [`${value.capacity} capacity`] : []), ...(value.additions ? [`${value.additions} queued`] : []), ...(value.upgrades ? [`${value.upgrades} upgrades queued`] : []), ...(value.removals ? [`${value.removals} removals queued`] : [])].join(' · ');
+      const detail = [`${value.built} built`, ...(value.capacity ? [`${value.capacity} capacity`] : []), ...(value.additions ? [`${value.additions} queued`] : []), ...(value.upgrades ? [`${value.upgrades} ${value.upgrades === 1 ? 'upgrade' : 'upgrades'} queued`] : []), ...(value.removals ? [`${value.removals} ${value.removals === 1 ? 'removal' : 'removals'} queued`] : [])].join(' · ');
       const label = `${family} at ${system.name}: ${detail}`;
       const icon = <span aria-hidden="true" className="planet-map-symbol" data-pending={value.additions > 0 || value.upgrades > 0 || undefined} data-removing={value.removals > 0 || undefined} style={{ maskImage: `url(${SYMBOLS[family]})`, WebkitMaskImage: `url(${SYMBOLS[family]})` } as CSSProperties} />;
       const tooltip = <span className="planet-symbol-tooltip" role="tooltip" id={`${tooltipPrefix}-${index}`}>{family}<br />{detail}</span>;

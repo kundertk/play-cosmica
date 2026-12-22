@@ -83,6 +83,11 @@ export function IndustryPanel({ system, options, onSave, onChange, family }: {
   }
   function schedule(next: number) {
     if (!selected || busy) return;
+    const built = system.industry?.[selected.id] ?? 0;
+    const outgoing = changes.find((item) => item.source_id === selected.id);
+    const builtAfterOrders = built - (outgoing?.amount ?? 0);
+    const alreadyConfirmingRemoval = draft?.id === selected.id && draft.value < builtAfterOrders;
+    if (next < builtAfterOrders && !alreadyConfirmingRemoval && !window.confirm(`Queue removal of ${builtAfterOrders - next} built ${selected.name}? The facility stays active until the turn resolves. Its cities will be available for other queued construction, and refunds are issued at turn end.`)) return;
     setDraft({ id: selected.id, value: next });
     setNotice('Waiting to save…'); setProblem('');
     if (timer.current) clearTimeout(timer.current);

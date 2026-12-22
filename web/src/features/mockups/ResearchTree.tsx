@@ -43,6 +43,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
   readOnly?: boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const researchInput = useRef<HTMLInputElement>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; left: number; top: number } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedId, setSelectedId] = useState('2');
@@ -110,6 +111,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
   const allocated = (id: string) => base ? pending.current.get(id) ?? state.get(id)?.ordered_points ?? 0 : orders.reduce((sum, order) => sum + (order.research?.technologyId === id ? order.research.points : 0), 0);
   const currentPoints = onAllocate ? allocated(selected.id) : Number(amount) || 0;
   const selectedChance = currentPoints > 0 ? successChance(progressFor(selected.id) + currentPoints, selected.cost) : 0;
+  const researchStep = Math.max(1, Math.ceil(selected.cost * 0.1));
   const remaining = Math.max(0, selected.cost - progressFor(selected.id));
   const maximum = base ? Math.min(remaining, Math.max(0, remainingPoints + allocated(selected.id))) : remaining;
   useEffect(() => {
@@ -152,7 +154,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
         committed.current = result;
         if (pending.current.get(id) === points) pending.current.delete(id);
         storePending();
-        setSaveStatus(pending.current.size ? 'Saving…' : 'Saved');
+        setSaveStatus(pending.current.size ? `Saving ${pending.current.size} ${pending.current.size === 1 ? 'change' : 'changes'}…` : 'Saved');
         if (!pending.current.size) setNotice('');
       } catch (err) {
         if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
@@ -179,7 +181,7 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     if (!onAllocate) return;
     pending.current.set(id, points);
     storePending();
-    setError(''); setSaveStatus('Saving…'); render((n) => n + 1);
+    setError(''); setSaveStatus(`Saving ${pending.current.size} ${pending.current.size === 1 ? 'change' : 'changes'}…`); render((n) => n + 1);
     if (timer.current) clearTimeout(timer.current);
     if (debounce) timer.current = setTimeout(() => { timer.current = null; void flush(); }, 350);
     else void flush();
@@ -248,10 +250,21 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
     const next = Math.min(maximum, Math.max(0, current + delta));
     if (onAllocate) allocate(selected.id, next, true); else { setAmount(String(next)); addOrder?.(`Research: ${selected.name} · ${next} points`, { technologyId: selected.id, points: next }); }
   }
+  useEffect(() => {
+    const input = researchInput.current;
+    if (!input) return;
+    const wheel = (event: WheelEvent) => {
+      if (!event.deltaY) return;
+      event.preventDefault(); event.stopPropagation();
+      adjustSelected(event.deltaY < 0 ? researchStep : -researchStep);
+    };
+    input.addEventListener('wheel', wheel, { passive: false });
+    return () => input.removeEventListener('wheel', wheel);
+  });
   function treeKeys(event: React.KeyboardEvent<HTMLDivElement>) {
     if ((event.target as HTMLElement).closest('input, textarea, select')) return;
     if (event.key === '+' || event.key === '=' || event.key === '-') {
-      event.preventDefault(); adjustSelected(event.key === '-' ? -5 : 5); return;
+      event.preventDefault(); adjustSelected(event.key === '-' ? -researchStep : researchStep); return;
     }
     const direction = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[event.key];
     if (!direction) return;
@@ -333,20 +346,21 @@ export function ResearchTree({ addOrder, orders = [], research, income, onAlloca
             {!completedIds.has(selected.id) && !available(selected) && <p>Complete the prerequisites before allocating points.</p>}
             {completedIds.has(selected.id) && <p>This technology is complete; no more points can be allocated.</p>}
             {selected.prerequisites.length > 0 && <p className="research-popover-prereqs">{selected.prerequisites.map((id) => `${byId.get(id)?.name ?? id}${completedIds.has(id) ? ' ✓' : ' (missing)'}`).join(' · ')}</p>}
-            {!completedIds.has(selected.id) && available(selected) && <><p>Success: {selectedChance}%</p>{!readOnly && <><span>Research points</span><QuickAdjust label="research points" value={currentPoints} step={5} max={maximum} onChange={(value) => adjustSelected(value - currentPoints)} /><p>+{Math.min(5, Math.max(0, maximum - (onAllocate ? allocated(selected.id) : Number(amount) || 0)))} points: {selectedChance}% → {Math.min(maximum, currentPoints + 5) > 0 ? successChance(progressFor(selected.id) + Math.min(maximum, currentPoints + 5), selected.cost) : 0}%</p></>}</>}
+            {!completedIds.has(selected.id) && available(selected) && <><p>Success: {selectedChance}%</p>{!readOnly && <><span>Research points · ±{researchStep} per step (10% of cost, rounded up)</span><QuickAdjust label="research points" value={currentPoints} step={researchStep} max={maximum} onChange={(value) => adjustSelected(value - currentPoints)} /><p>+{Math.min(researchStep, Math.max(0, maximum - currentPoints))} points: {selectedChance}% → {Math.min(maximum, currentPoints + researchStep) > 0 ? successChance(progressFor(selected.id) + Math.min(maximum, currentPoints + researchStep), selected.cost) : 0}%</p></>}</>}
             {!readOnly && !completedIds.has(selected.id) && !available(selected) && onSetTarget && <div className="research-popover-actions">{onAllocate && <button type="button" className="research-prerequisite-action" disabled={targetBusy || remainingPoints === 0} onClick={() => void allocatePrerequisites()}>Allocate to prerequisites</button>}<button type="button" className="research-prerequisite-action" disabled={targetBusy} onClick={() => void changeTarget(targets.includes(selected.id) ? targets.filter((id) => id !== selected.id) : [...targets, selected.id])}>{targets.includes(selected.id) ? 'Remove target' : 'Add as research target'}</button></div>}
           </div>}
         </div>
         </div>
       </div>
       <aside className="research-details" aria-label="Technology details">
+        {onAllocate && base && <p role="status">{saveStatus}</p>}
         {base && <div aria-label="Allocation summary"><h3>Allocations · {base.available_points + base.used_points - remainingPoints}/{base.available_points + base.used_points} points</h3>{technologies.filter((tech) => allocated(tech.id) > 0).length ? <ul>{technologies.filter((tech) => allocated(tech.id) > 0).map((tech) => <li key={tech.id}>{tech.name}: {allocated(tech.id)}</li>)}</ul> : <p>No points allocated.</p>}</div>}
         <h2>{selected.name}</h2>{selected.description !== selected.name && <p>{selected.description}</p>}{unlocksForTechnology(selected.id).length === 0 && <p>{technologies.some((tech) => tech.id !== selected.id && tech.prerequisites.includes(selected.id)) ? 'A prerequisite for other technologies; completing it opens paths further along the tree.' : 'This technology has no directly listed equipment or industry unlocks.'}</p>}{unlocksForTechnology(selected.id).length > 0 && <div><h3>Unlocks</h3><ul>{unlocksForTechnology(selected.id).map((item) => <li key={`${item.kind}-${item.id}`}><strong>{item.name}</strong> · {item.kind}<p>{item.description}</p>{item.stats && <p>{item.stats}</p>}</li>)}</ul></div>}<p>{completedIds.has(selected.id) ? 'Completed' : available(selected) ? 'Available for research' : 'Locked'}</p><p>Accumulated: {progressFor(selected.id)} / {selected.cost} points</p><p>Current order: {allocated(selected.id)} points</p>{allocated(selected.id) > 0 && <p>Success chance: {successChance(progressFor(selected.id) + allocated(selected.id), selected.cost)}%</p>}
         {selected.id !== '0' && <div><h3>Prerequisites</h3><p>{selected.requiredPrerequisites} required</p><ul>{selected.prerequisites.map((id) => <li key={id}>{byId.get(id)?.name ?? id}{completedIds.has(id) ? ' · completed' : ''}</li>)}</ul></div>}
         {onSetTarget && base && <div className="space-y-2"><p>Research targets: {targets.length ? targets.map((id) => byId.get(id)?.name ?? id).join(', ') : 'None'}</p><p className="text-sm text-muted-foreground">With no manual allocations, unused points go to the targets’ available steps; shared prerequisites are counted once. If you allocate points manually, those orders are kept and any remaining points spread across all eligible technologies for this round.</p>{targets.length > 0 && <ul aria-label="Research target progress" className="space-y-2">{targets.map((id) => { const tech = byId.get(id); const steps = base.target_steps?.[id]; const done = completedIds.has(id); return <li key={id} className="rounded border border-border p-2 text-sm"><strong>{tech?.name ?? id}</strong>{tech && <span> · {progressFor(id)} / {tech.cost} points</span>}<span className="block text-muted-foreground">{done ? 'Completed' : steps === undefined ? 'Next steps unavailable' : steps.length ? `Next: ${steps.map((step) => byId.get(step)?.name ?? step).join(', ')}` : 'No eligible step currently available'}</span></li>; })}</ul>}{targets.includes(selected.id) ? <Button type="button" variant="outline" disabled={targetBusy} onClick={() => void changeTarget(targets.filter((id) => id !== selected.id))}>Remove {selected.name} target</Button> : !completedIds.has(selected.id) && <Button type="button" variant="outline" disabled={targetBusy} onClick={() => void changeTarget([...targets, selected.id])}>Add {selected.name} target</Button>}{targets.length > 0 && <Button type="button" variant="ghost" disabled={targetBusy} onClick={() => void changeTarget([])}>Clear all targets</Button>}</div>}
-        {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><Field label="Research points" htmlFor="research-points"><Input id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
+        {!readOnly && !completedIds.has(selected.id) && available(selected) && <form className="space-y-3" onSubmit={(event) => void submitAllocation(event)}><div className="research-step-input"><Button type="button" variant="outline" aria-label={`Remove ${researchStep} research points`} disabled={currentPoints <= 0} onClick={() => adjustSelected(-researchStep)}>−</Button><Field label="Research points" htmlFor="research-points"><Input ref={researchInput} id="research-points" type="number" min="0" max={maximum} step="1" required value={onAllocate ? allocated(selected.id) : amount} onChange={(event) => { const value = event.target.value; const next = Math.min(maximum, Math.max(0, Math.floor(Number(value) || 0))); if (onAllocate) allocate(selected.id, next, true); else setAmount(value === '' ? '' : String(next)); }} /></Field><Button type="button" variant="outline" aria-label={`Add ${researchStep} research points`} disabled={currentPoints >= maximum} onClick={() => adjustSelected(researchStep)}>+</Button></div><p>±{researchStep} points per step (10% of cost, rounded up).</p><p>Maximum allocation: {maximum} points{base ? ` (${remainingPoints} available, ${allocated(selected.id)} already allocated)` : ''}.</p><div className="research-increments" role="group" aria-label="Add research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount)) >= maximum} onClick={() => { const next = Math.min(maximum, (onAllocate ? allocated(selected.id) : Number(amount) || 0) + step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>+{step}</Button>)}</div><Button type="button" variant="ghost" onClick={() => onAllocate ? allocate(selected.id, 0) : setAmount('0')}>Clear</Button>{!onAllocate && <Button type="submit" size="lg">Set allocation</Button>}</form>}
         {!readOnly && !completedIds.has(selected.id) && available(selected) && <div className="research-increments" role="group" aria-label="Remove research points">{[10, 30, 50].map((step) => <Button key={step} type="button" variant="outline" size="lg" disabled={(onAllocate ? allocated(selected.id) : Number(amount) || 0) <= 0} onClick={() => { const next = Math.max(0, (onAllocate ? allocated(selected.id) : Number(amount) || 0) - step); if (onAllocate) allocate(selected.id, next); else setAmount(String(next)); }}>−{step}</Button>)}</div>}
-        {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={remainingPoints === 0 || repeatable.length === 0} onClick={repeatPrevious}>Repeat last round</Button><p className="text-xs text-muted-foreground">Repeat uses available points to restore last round's eligible allocations without reducing current orders.</p><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button><p role="status">{saveStatus}</p></>}
+        {onAllocate && base && <><Button type="button" variant="outline" disabled={remainingPoints === 0 || !technologies.some((tech) => state.has(tech.id) && !completedIds.has(tech.id) && available(tech) && allocated(tech.id) < tech.cost - progressFor(tech.id))} onClick={spreadAvailable}>Spread available points</Button><Button type="button" variant="outline" disabled={remainingPoints === 0 || repeatable.length === 0} onClick={repeatPrevious}>Repeat last round</Button><p className="text-xs text-muted-foreground">Repeat uses available points to restore last round's eligible allocations without reducing current orders.</p><Button type="button" variant="outline" disabled={!base.technologies.some((tech) => allocated(tech.id) > 0)} onClick={() => { for (const tech of base.technologies) if (allocated(tech.id) > 0) allocate(tech.id, 0); }}>Clear all allocations</Button></>}
         <p role="status">{notice}</p>{error && <p role="alert">{error}</p>}{needsRetry && <div className="flex flex-wrap gap-2"><Button type="button" onClick={() => void flush()}>Retry unsaved changes</Button><Button type="button" variant="outline" onClick={() => { pending.current.clear(); storePending(); setNeedsRetry(false); setError(''); setSaveStatus('Discarded local changes; reload to check the server.'); render((n) => n + 1); }}>Discard local changes</Button></div>}
       </aside>
     </div>

@@ -18,4 +18,10 @@ test('current planet attention can be inspected and dismissed', async ({ page })
   await page.getByText('Planet attention', { exact: false }).click();
   await page.getByRole('button', { name: 'Frontier: 2 enemy ships in orbit' }).click();
   await expect(page.getByRole('region', { name: 'Frontier horizon' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Frontier: 2 enemy ships in orbit' })).toBeVisible();
+  await page.getByRole('button', { name: 'Galaxy map', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Frontier: 2 enemy ships in orbit' })).toBeVisible();
+  await page.reload();
+  await page.getByText('Planet attention', { exact: false }).click();
+  await expect(page.getByRole('button', { name: 'Frontier: 2 enemy ships in orbit' })).toBeVisible();
 });

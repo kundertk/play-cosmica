@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import './quick-adjust.css';
 
 /** Compact quantity control; wheel input is captured only over the control. */
-export function QuickAdjust({ label, value, step = 1, min = 0, max = Infinity, disabled = false, editable = true, onChange }: {
-  label: string; value: number; step?: number; min?: number; max?: number; disabled?: boolean; editable?: boolean; onChange: (value: number) => void;
+export function QuickAdjust({ label, value, step = 1, min = 0, max = Infinity, disabled = false, editable = true, onChange, onLimit }: {
+  label: string; value: number; step?: number; min?: number; max?: number; disabled?: boolean; editable?: boolean; onChange: (value: number) => void; onLimit?: (requested: number, bounded: number) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const latest = useRef({ value, step, min, max, disabled, onChange });
-  latest.current = { value, step, min, max, disabled, onChange };
+  const latest = useRef({ value, step, min, max, disabled, onChange, onLimit });
+  latest.current = { value, step, min, max, disabled, onChange, onLimit };
   const [draft, setDraft] = useState(String(value));
   const editing = useRef(false);
   useEffect(() => { if (!editing.current) setDraft(String(value)); }, [value]);
@@ -17,6 +17,7 @@ export function QuickAdjust({ label, value, step = 1, min = 0, max = Infinity, d
     const bounded = Math.max(current.min, Math.min(current.max, next));
     setDraft(String(bounded));
     if (bounded !== current.value) current.onChange(bounded);
+    if (bounded !== next) current.onLimit?.(next, bounded);
   }
   function adjust(direction: number, multiplier = 1) {
     const current = latest.current;

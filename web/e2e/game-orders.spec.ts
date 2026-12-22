@@ -69,14 +69,17 @@ test('end-turn checklist offers contextual actions without submitting until conf
   await page.route('**/api/v1/games/test', (route) => route.fulfill({ json: game }));
   const option = { id: '1', name: 'Basic Alloy Factory', researched: true, cities: 1, cost_credits: 100, cost_alloy: 10, cost_energy_crystals: 5, cost_intelligent_arrays: 0 };
   let used = 6;
-  const map = () => ({ empire_id: '1', round: 9, research_points_available: 5, industry_options: [option], trade_routes: [], systems: [
-    { id: '1', name: 'Haven', owner_id: '1', cities: 10, industry_cities_used: used, shipyard_capacity: 10, enemy_ships: [{ count: 2 }], resources: { alloy: 100, energy_crystals: 100, intelligent_arrays: 0 }, pending_industry: {} },
+  let researchAvailable = 5;
+  let enemies = 2;
+  let shipQueued = false;
+  const map = () => ({ empire_id: '1', round: 9, research_points_available: researchAvailable, industry_options: [option], trade_routes: [], systems: [
+    { id: '1', name: 'Haven', owner_id: '1', cities: 10, city_allocation: [10, 0, 0], industry_cities_used: used, shipyard_capacity: 10, enemy_ships: enemies ? [{ count: enemies }] : [], resources: { alloy: 100, energy_crystals: 100, intelligent_arrays: 0 }, pending_industry: {} },
     { id: '2', name: 'Enemy', owner_id: '2', cities: 10, industry_cities_used: null, pending_industry: null },
   ] });
   await page.route('**/api/v1/games/test/map', (route) => route.fulfill({ json: map() }));
   await page.route('**/api/v1/games/test/systems/1/industry/1', (route) => { used = 7; return route.fulfill({ json: map() }); });
   await page.route('**/api/v1/games/test/research', (route) => route.fulfill({ json: { technologies: [] } }));
-  await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { orders: [] } }));
+  await page.route('**/api/v1/games/test/production', (route) => route.fulfill({ json: { orders: shipQueued ? [{ system_id: '1', operation: 'Add Ship' }] : [] } }));
   await page.route('**/api/v1/games/test/units', (route) => route.fulfill({ json: [] }));
   await page.route('**/api/v1/games/test/market', (route) => route.fulfill({ json: { orders: [] } }));
   await page.route('**/api/v1/games/test/diplomacy', (route) => route.fulfill({ json: { empires: [] } }));
@@ -92,9 +95,26 @@ test('end-turn checklist offers contextual actions without submitting until conf
   await expect(checklist).not.toContainText('Enemy');
   await expect(checklist.getByRole('link', { name: 'Build industry' })).toHaveAttribute('href', '/games/test/galaxy?system=1&section=industry');
   await expect(checklist.getByRole('button', { name: 'Queue 1 Basic Alloy Factory' })).toBeVisible();
+  await expect(checklist).toContainText('Estimated +20 alloy per turn');
   expect(calls).toBe(0);
   await checklist.getByRole('button', { name: 'Queue 1 Basic Alloy Factory' }).click();
   await expect(checklist).toContainText('Haven: 3 cities have no facility');
+  await checklist.getByRole('link', { name: 'Review research' }).click();
+  await expect(checklist).toBeVisible();
+  researchAvailable = 0;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(checklist).not.toContainText('research points are unallocated');
+  await expect(checklist).toContainText('Haven: 3 cities have no facility');
+  used = 10; enemies = 0; shipQueued = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(checklist.getByRole('button', { name: 'End turn', exact: true })).toBeVisible();
+  await expect(checklist).not.toContainText('no facility');
+  await expect(checklist).not.toContainText('enemy ships');
+  await expect(checklist).not.toContainText('no ships queued');
+  await page.getByRole('navigation', { name: 'Game sections' }).getByRole('link', { name: 'Orders', exact: true }).click();
+  used = 7; enemies = 2; shipQueued = false; researchAvailable = 5;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(checklist).toContainText('5 research points are unallocated');
   await checklist.getByRole('button', { name: 'Cancel' }).click();
   expect(calls).toBe(0);
   await page.getByRole('button', { name: 'End my turn' }).click();

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('create and cancel a shared trade route on the map', async ({ page }) => {
   await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
   const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [] as object[], systems: [
-    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: { alloy: 1000, energy_crystals: 1000, intelligent_arrays: 1000 }, production: null, industry: null, city_allocation: null, pending_industry: {} },
     { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 3, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: {} },
   ] };
   await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
@@ -148,4 +148,74 @@ test('create a multi-hop shipment and inspect its route and cargo', async ({ pag
   await confirmation.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(trade).toContainText('Cancelled: trade route.');
   expect(cancellations).toBe(1);
+});
+
+test('one-time trades use the source stockpile in both map and planet views', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2'], resources: { alloy: 0, energy_crystals: 51000.25, intelligent_arrays: 0 }, production: { alloy: 0, energy_crystals: 1170, intelligent_arrays: 0 }, industry: {}, city_allocation: [0, 5, 0], pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 2, owner_id: '1', cities: 3, connections: ['1'], resources: { alloy: 0, energy_crystals: 0, intelligent_arrays: 0 }, production: { alloy: 0, energy_crystals: 0, intelligent_arrays: 0 }, industry: {}, city_allocation: [3, 0, 0], pending_industry: {} },
+  ] };
+  const orders: { energy_crystals: number; one_time: boolean }[] = [];
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.route('**/api/v1/demo/trade/preview', (route) => route.fulfill({ json: { status: 'available', systems: ['1', '2'], hops: ['connection'] } }));
+  await page.route('**/api/v1/demo/trade', (route) => { orders.push(route.request().postDataJSON()); return route.fulfill({ json: galaxy }); });
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('region', { name: 'Selected system' }).getByRole('button', { name: 'Trade' }).click();
+  const mapTrade = page.getByRole('complementary', { name: 'Create trade route' });
+  await mapTrade.getByRole('combobox', { name: 'Schedule' }).selectOption('one-time');
+  await expect(mapTrade.getByRole('combobox', { name: 'Resource' })).toHaveValue('energy_crystals');
+  await expect(mapTrade.getByRole('option', { name: 'Alloy · none stored' })).toBeDisabled();
+  await expect(mapTrade).toContainText('51,000.25 stored · +1,170 per turn');
+  await mapTrade.getByRole('spinbutton', { name: 'Amount' }).fill('60000');
+  await mapTrade.getByRole('spinbutton', { name: 'Amount' }).blur();
+  await expect(mapTrade).toContainText('Only 51,000.25 Energy Crystals stored; amount capped at the stockpile.');
+  await mapTrade.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(mapTrade.getByRole('spinbutton', { name: 'Amount' })).toHaveValue('51000.25');
+  await mapTrade.getByRole('button', { name: 'Select destination' }).click();
+  await page.getByRole('button', { name: 'Select Port as trade destination' }).click();
+  expect(orders[0]).toMatchObject({ one_time: true, energy_crystals: 51000.25 });
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();
+  const planetTrade = page.getByRole('region', { name: 'Planet trade routes' });
+  await planetTrade.getByRole('combobox', { name: 'Schedule' }).selectOption('one-time');
+  await expect(planetTrade.getByRole('combobox', { name: 'Resource' })).toHaveValue('energy_crystals');
+  await planetTrade.getByRole('button', { name: '50%', exact: true }).click();
+  await expect(planetTrade.getByRole('spinbutton', { name: 'Amount' })).toHaveValue('25500.125');
+  await planetTrade.getByRole('combobox', { name: 'Schedule' }).selectOption('recurring');
+  await expect(planetTrade.getByRole('option', { name: 'Alloy', exact: true })).toBeEnabled();
+  await page.getByRole('region', { name: 'Galaxy map in planet view' }).getByRole('button', { name: 'Warp to Port' }).click();
+  await planetTrade.getByRole('combobox', { name: 'Schedule' }).selectOption('one-time');
+  await expect(planetTrade).toContainText('This planet has no resources stored for a one-time trade.');
+  await expect(planetTrade.getByRole('button', { name: 'All', exact: true })).toBeDisabled();
+  await expect(planetTrade.getByRole('button', { name: 'Choose destination on map' })).toBeDisabled();
+});
+
+test('trade destination controls explain ownership and require a trade agreement', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  const resources = { alloy: 100, energy_crystals: 0, intelligent_arrays: 0 };
+  const galaxy = { empire_id: '1', round: 1, industry_options: [], trade_routes: [], unit_movements: [], systems: [
+    { id: '1', name: 'Haven', x: 1, y: 1, owner_id: '1', cities: 5, connections: ['2', '3', '4', '5'], resources, production: resources, industry: {}, city_allocation: [5, 0, 0], pending_industry: {} },
+    { id: '2', name: 'Port', x: 2, y: 1, owner_id: '1', cities: 3, connections: ['1'], resources, production: resources, industry: {}, city_allocation: [3, 0, 0], pending_industry: {} },
+    { id: '3', name: 'Neutral', x: 3, y: 1, owner_id: '0', cities: 3, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+    { id: '4', name: 'Enemy', x: 4, y: 1, owner_id: '2', cities: 3, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+    { id: '5', name: 'Ally', x: 5, y: 1, owner_id: '3', cities: 3, connections: ['1'], resources: null, production: null, industry: null, city_allocation: null, pending_industry: null },
+  ] };
+  await page.route('**/api/v1/demo/map', (route) => route.fulfill({ json: galaxy }));
+  await page.route('**/api/v1/demo/diplomacy', (route) => route.fulfill({ json: { credits: 0, empires: [{ id: '2', relation: 'At War' }, { id: '3', relation: 'Alliance' }] } }));
+  await page.goto('/game-demo');
+  await page.getByRole('button', { name: /^Haven/ }).click();
+  await page.getByRole('button', { name: 'View planet' }).click();
+  await page.getByRole('navigation', { name: 'Planet management sections' }).getByRole('button', { name: 'Trade' }).click();
+  const trade = page.getByRole('region', { name: 'Planet trade routes' });
+  await expect(trade.getByRole('option', { name: /Port · Your empire/ })).toBeEnabled();
+  await expect(trade.getByRole('option', { name: /Neutral · Neutral/ })).toBeDisabled();
+  await expect(trade.getByRole('option', { name: /Enemy · Empire 2.*trade agreement/ })).toBeDisabled();
+  await expect(trade.getByRole('option', { name: /Ally · Empire 3/ })).toBeEnabled();
+  await trade.getByRole('button', { name: 'Choose destination on map' }).click();
+  const map = page.getByRole('region', { name: 'Galaxy map in planet view' });
+  await expect(map.getByRole('button', { name: 'Select Enemy as trade destination' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(map.getByRole('button', { name: 'Select Neutral as trade destination' })).toHaveAttribute('aria-disabled', 'true');
+  await expect(map.getByRole('button', { name: 'Select Ally as trade destination' })).not.toHaveAttribute('aria-disabled', 'true');
 });
