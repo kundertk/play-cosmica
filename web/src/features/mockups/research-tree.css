@@ -25,3 +25,12 @@
 
 .research-increments { display: flex; gap: .5rem; }
 .research-increments button { flex: 1; min-height: 44px; }
+.research-popover { position: absolute; z-index: 5; width: 230px; padding: .65rem; border: 1px solid #7894b3; border-radius: .5rem; background: #0d192a; box-shadow: 0 5px 20px #0009; color: #e5eefc; font-size: .75rem; cursor: auto; }
+.research-popover p { margin-top: .35rem; }
+.research-popover-heading { display: flex; justify-content: space-between; gap: .5rem; }
+.research-popover-heading button { font-size: 1.1rem; line-height: 1; }
+.research-popover-prereqs { color: #bac8da; }
+.research-popover-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .4rem; }
+.research-popover-controls button, .research-prerequisite-action { padding: .3rem .65rem; border: 1px solid #7894b3; border-radius: .35rem; }
+.research-popover button:disabled { opacity: .45; }
+.research-prerequisite-action { margin-top: .5rem; }

@@ -33,3 +33,20 @@ test('explore the research tree and allocate research', async ({ page }) => {
   await page.getByRole('link', { name: 'Research', exact: true }).click();
   await expect(tree.getByRole('button', { name: 'Industry In progress' })).not.toContainText('ordered');
 });
+
+ test('node controls show marginal chance and support keyboard navigation', async ({ page }) => {
+  await page.route('**/api/v1/auth/config', (route) => route.fulfill({ json: { signed_in: false } }));
+  await page.goto('/mockups/research');
+  const tree = page.getByRole('region', { name: 'Technology tree' });
+  await tree.getByRole('button', { name: 'Industry In progress' }).click();
+  const controls = tree.getByRole('group', { name: 'Industry quick allocation' });
+  await expect(controls).toContainText('+5 points: 0% → 26%');
+  await controls.getByRole('button', { name: 'Add 5 research points' }).click();
+  await expect(controls).toContainText('5 points');
+  await expect(controls).toContainText('+5 points: 26% → 31%');
+  await page.keyboard.press('+');
+  await expect(controls).toContainText('10 points');
+  await page.keyboard.press('ArrowRight');
+  await expect(controls).toHaveCount(0);
+  await expect(tree.locator('.research-popover')).toBeVisible();
+});

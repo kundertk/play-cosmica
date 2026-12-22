@@ -9,6 +9,7 @@ import { Field, Input, NativeSelect } from '@/components/ui/input';
 import { errorText, useAsync } from '@/lib/useAsync';
 import { QUADS, QUAD_FACING, QUAD_LABEL, allowedComponent, allowedWeapon, componentGroup, componentNote, lookup as makeLookup, slotsUsed, useCatalog, weaponGroup } from './catalog';
 import { QuadrantLoadout } from './QuadrantLoadout';
+import { referenceForItem } from '@/features/reference/gameReference';
 import type { ComponentInfo, HullInfo, Lookup, Quad, WeaponInfo } from './catalog';
 
 type DraftQuad = Required<QuadSpec>;
@@ -371,6 +372,7 @@ function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones
               </Button>
             </div>
           )}
+          {weapon && referenceForItem('Weapon', weapon) && <div className="rounded border border-border p-2" aria-label="Selected weapon information"><strong>{referenceForItem('Weapon', weapon)!.name}</strong><p>{referenceForItem('Weapon', weapon)!.description}</p><p>{referenceForItem('Weapon', weapon)!.stats}</p></div>}
         </section>
 
         <section aria-label="Components" className="space-y-2">
@@ -411,6 +413,7 @@ function QuadEditor({ components, lookup, quad, spec, hull, fn, readOnly, drones
               </Button>
             </div>
           )}
+          {component && referenceForItem('Component', component) && <div className="rounded border border-border p-2" aria-label="Selected component information"><strong>{referenceForItem('Component', component)!.name}</strong><p>{referenceForItem('Component', component)!.description}</p></div>}
         </section>
       </CardContent>
     </Card>
