@@ -20,6 +20,7 @@ export interface LoadedBattle {
   pilotSummary?: readonly {
     player: string;
     color: string;
+    team?: number;
     profile: string;
     detail?: string;
     opportunisticTargeting?: boolean;

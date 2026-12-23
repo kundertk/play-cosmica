@@ -32,7 +32,7 @@ export function battleDesign(spec: typeof stock.designs[number], rules: Rules): 
   return { id: spec.id, name: spec.name, hullId: spec.hull, quads };
 }
 
-const TEST_MOUNTS = { fore: 0, star: 90, aft: 180 } as const;
+const TEST_MOUNTS = { fore: 0, star: 90, aft: 180, port: 270 } as const;
 export type TestMount = keyof typeof TEST_MOUNTS;
 
 function testDesign(design: Design, mount: TestMount, rules: Rules, testWeapon: boolean): Design {
@@ -69,6 +69,7 @@ export function maxShipsPerPlayer(players: number) {
 }
 
 interface SimulationOptions {
+  teams?: readonly number[];
   pilots?: readonly (Pilot | undefined)[];
   opportunisticTargeting?: readonly boolean[];
   pilotVariation?: number;
@@ -79,10 +80,14 @@ interface SimulationOptions {
   testMount?: TestMount;
   fitRadar?: boolean;
   weaponId?: string;
+  playerLoadouts?: readonly { weaponId?: string; testMount?: TestMount }[];
 }
 
 export function randomBattle(rules: Rules, players: number, shipsPerPlayer: number, seed: number, options: SimulationOptions = {}): BattleRequest {
   if (!Number.isInteger(players) || players < 2 || players > MAX_PLAYERS) throw new RangeError('Choose 2 to 8 players.');
+  const teams = Array.from({ length: players }, (_, index) => options.teams?.[index] ?? index + 1);
+  if (teams.some((team) => !Number.isInteger(team) || team < 1 || team > MAX_PLAYERS)) throw new RangeError('Choose a valid team for each player.');
+  if (new Set(teams).size < 2) throw new RangeError('Choose at least two opposing teams.');
   const limit = maxShipsPerPlayer(players);
   if (!Number.isInteger(shipsPerPlayer) || shipsPerPlayer < 1 || shipsPerPlayer > limit) {
     throw new RangeError(`Choose 1 to ${limit} ships per player for ${players} players.`);
@@ -91,16 +96,20 @@ export function randomBattle(rules: Rules, players: number, shipsPerPlayer: numb
   const rng = new math.Rng(seed);
   const specs = options.stockDesignId ? STOCK_SHIPS.filter((design) => design.id === options.stockDesignId) : STOCK_SHIPS;
   if (specs.length === 0) throw new RangeError('Unknown stock ship selection.');
-  const weapon = options.weaponId ? rules.weapons[options.weaponId] : undefined;
-  if (options.weaponId && (!weapon || weapon.AMS)) throw new RangeError('Choose a valid offensive weapon.');
-  const shipDesigns = specs.flatMap((spec) => {
-    const stockDesign = battleDesign(spec, rules);
-    const fitted = weapon ? fitTestWeapon(stockDesign, weapon, rules) : stockDesign;
-    if (!fitted) return [];
-    const design = options.testMount ? testDesign(fitted, options.testMount, rules, Boolean(weapon)) : fitted;
-    return [options.fitRadar ? fitRadar(design, rules) : design];
+  const playerDesigns = Array.from({ length: players }, (_, player) => {
+    const loadout = options.playerLoadouts?.[player] ?? options;
+    const weapon = loadout.weaponId ? rules.weapons[loadout.weaponId] : undefined;
+    if (loadout.weaponId && (!weapon || weapon.AMS)) throw new RangeError(`Player ${player + 1}: choose a valid offensive weapon.`);
+    const designs = specs.flatMap((spec) => {
+      const stockDesign = battleDesign(spec, rules);
+      const fitted = weapon ? fitTestWeapon(stockDesign, weapon, rules) : stockDesign;
+      if (!fitted) return [];
+      const design = loadout.testMount ? testDesign(fitted, loadout.testMount, rules, Boolean(weapon)) : fitted;
+      return [options.fitRadar ? fitRadar(design, rules) : design];
+    });
+    if (designs.length === 0) throw new RangeError(`Player ${player + 1}: that weapon and its ammunition do not fit the selected hull.`);
+    return designs;
   });
-  if (shipDesigns.length === 0) throw new RangeError('That weapon and its ammunition do not fit the selected hull.');
   const droneDesigns = Object.fromEntries(stock.designs.filter((design) => design.kind === 'drone').map((spec) => [spec.id, battleDesign(spec, rules)]));
   const { battleWorldWidth, battleWorldHeight } = rules.constants;
   const radius = Math.min(battleWorldWidth, battleWorldHeight) * (0.18 + 0.018 * players);
@@ -111,8 +120,10 @@ export function randomBattle(rules: Rules, players: number, shipsPerPlayer: numb
     id: `sim-${seed}`, round: 1, seed, systemId: '1', systemName: 'Simulator', systemOwner: '0', empires: {}, ships: {}, captains: {},
   };
 
+  const commonDesigns = playerDesigns[0]!.filter((design) => playerDesigns.every((fleet) => fleet.some((candidate) => candidate.id === design.id)));
+  if (options.identicalFleets && commonDesigns.length === 0) throw new RangeError('No hull fits every player’s weapon; choose different weapons or turn off identical fleets.');
   const sharedFleet = options.identicalFleets
-    ? Array.from({ length: shipsPerPlayer }, () => shipDesigns[rng.int(0, shipDesigns.length - 1)]!)
+    ? Array.from({ length: shipsPerPlayer }, () => commonDesigns[rng.int(0, commonDesigns.length - 1)]!.id)
     : null;
   for (let player = 0; player < players; player++) {
     const empireId = String(player + 1);
@@ -135,7 +146,8 @@ export function randomBattle(rules: Rules, players: number, shipsPerPlayer: numb
 
     for (let slot = 0; slot < shipsPerPlayer; slot++) {
       const id = String(player * shipsPerPlayer + slot + 1);
-      const design = sharedFleet?.[slot] ?? shipDesigns[rng.int(0, shipDesigns.length - 1)]!;
+      const shipDesigns = playerDesigns[player]!;
+      const design = sharedFleet ? shipDesigns.find((candidate) => candidate.id === sharedFleet[slot])! : shipDesigns[rng.int(0, shipDesigns.length - 1)]!;
       empire.shipDesigns[design.id] = design;
       const across = (slot % columns - (columns - 1) / 2) * 4;
       const outward = (Math.floor(slot / columns) - (rows - 1) / 2) * 4;
@@ -154,7 +166,7 @@ export function randomBattle(rules: Rules, players: number, shipsPerPlayer: numb
     }
   }
   const ships = Object.values(battle.ships);
-  for (const ship of ships) ship.targets = ships.filter((other) => other.empireId !== ship.empireId).map((other) => other.id);
+  for (const ship of ships) ship.targets = ships.filter((other) => teams[Number(other.empireId) - 1] !== teams[Number(ship.empireId) - 1]).map((other) => other.id);
 
   return {
     protocol: PROTOCOL, rulesVersion: rules.version,

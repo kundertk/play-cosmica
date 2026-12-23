@@ -9,6 +9,8 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   const ships = page.getByLabel('Random ships per player');
   await expect(ships).toHaveAttribute('max', '64');
   await page.getByLabel('Players', { exact: true }).fill('8');
+  await page.getByLabel('Player 3 team').selectOption('1');
+  await page.getByLabel('Player 4 team').selectOption('2');
   await expect(ships).toHaveAttribute('max', '16');
   await ships.fill(String(shipsPerPlayer));
   await page.getByLabel('Seed', { exact: true }).fill('42');
@@ -19,9 +21,11 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   const radius = page.getByLabel('Command radius', { exact: true });
   await radius.fill('26');
   await page.getByLabel('Ship loadout').selectOption('stock:DST');
-  await page.getByLabel('Gun facing').selectOption('aft');
-  const weapons = page.getByLabel('Weapon type', { exact: true });
+  await page.getByLabel('Default gun facing').selectOption('aft');
+  const weapons = page.getByLabel('Default weapon type');
   await weapons.selectOption('34');
+  await page.getByLabel('Player 2 weapon type').selectOption('9');
+  await page.getByLabel('Player 2 gun facing').selectOption('fore');
   await page.getByLabel('Fit radar scanners').check();
   await page.getByLabel('Player 1 pilot').selectOption('hold-range');
   const pilot = page.getByRole('group', { name: 'Player 1', exact: true });
@@ -42,6 +46,7 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   await expect(legend.getByText('Pilot variation · 45%', { exact: true })).toBeVisible();
   await expect(legend.getByText('Command network · 26 range', { exact: true })).toBeVisible();
   await expect(legend.getByText('Player 1 · Hold range', { exact: true })).toBeVisible();
+  await expect(legend.getByText(/Team 1/).first()).toBeVisible();
   await expect(legend.getByText(/Prefer targets in firing arc/)).toBeVisible();
   await expect(legend.getByText('Player 2 · Classic · slow on turns', { exact: true })).toBeVisible();
   const timeline = page.getByRole('slider', { name: 'Position in the battle' });
@@ -53,8 +58,11 @@ test('generate a multiplayer battle and open it in the replay viewer', async ({ 
   await expect(page.getByRole('heading', { name: 'Battle simulator' })).toBeVisible();
   await expect(page.getByLabel('Seed', { exact: true })).toHaveValue('42');
   await expect(page.getByLabel('Player 1 pilot')).toHaveValue('hold-range');
+  await expect(page.getByLabel('Player 3 team')).toHaveValue('1');
   await expect(page.getByLabel('Ship loadout')).toHaveValue('stock:DST');
   await expect(weapons).toHaveValue('34');
+  await expect(page.getByLabel('Player 2 weapon type')).toHaveValue('9');
+  await expect(page.getByLabel('Player 2 gun facing')).toHaveValue('fore');
   await expect(variation).toHaveValue('45');
   await expect(radius).toHaveValue('26');
   await expect(pilot.getByLabel('Range from (%)')).toHaveValue('72');

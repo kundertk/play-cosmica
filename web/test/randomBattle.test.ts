@@ -3,6 +3,20 @@ import { expect, it } from 'vitest';
 import rulesData from '../../schema/fixtures/rules.json';
 import { MAX_PLAYERS, MAX_SIMULATOR_SHIPS, maxShipsPerPlayer, randomBattle } from '../src/features/battles/randomBattle';
 
+it('allies target only ships on opposing teams', () => {
+  const parsed = validateRules(rulesData);
+  if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+  const rules = parsed.value;
+  const request = randomBattle(rules, 4, 2, 42, { teams: [1, 2, 1, 2] });
+  const ships = Object.values(request.battle.ships);
+  for (const ship of ships) {
+    const allies = new Set([1, 3].includes(Number(ship.empireId)) ? ['1', '3'] : ['2', '4']);
+    expect(ship.targets).toHaveLength(4);
+    expect(ship.targets.every((id) => !allies.has(request.battle.ships[id]!.empireId))).toBe(true);
+  }
+  expect(() => randomBattle(rules, 2, 1, 42, { teams: [1, 1] })).toThrow(/opposing teams/);
+});
+
 it('generates repeatable, correctly sized opposing fleets from a seed', () => {
   const parsed = validateRules(rulesData);
   if (!parsed.ok) throw new Error(parsed.errors.join('; '));
@@ -78,6 +92,19 @@ it('fits test guns, torpedoes, missiles and launchers with the supplies they nee
   const random = randomBattle(rules, 2, 12, 42, { weaponId: '42' });
   expect(checkReferences(random, rules)).toEqual([]);
   expect(Object.values(random.battle.empires).flatMap((empire) => Object.keys(empire.shipDesigns))).not.toContain('stock:SCT');
+});
+
+it('applies separate weapon and facing overrides to identical hulls', () => {
+  const parsed = validateRules(rulesData);
+  if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+  const request = randomBattle(parsed.value, 2, 2, 42, {
+    stockDesignId: 'stock:DST', identicalFleets: true,
+    playerLoadouts: [{ weaponId: '34', testMount: 'aft' }, { weaponId: '9', testMount: 'fore' }],
+  });
+  expect(checkReferences(request, parsed.value)).toEqual([]);
+  const battle = new Battle(request, parsed.value);
+  expect(battle.state.ships[0]!.weapons[0]).toMatchObject({ type: '34', facing: 180 });
+  expect(battle.state.ships[2]!.weapons[0]).toMatchObject({ type: '9', facing: 0 });
 });
 
 it('gives identical ships reproducible individual pilot traits without consuming combat dice', () => {

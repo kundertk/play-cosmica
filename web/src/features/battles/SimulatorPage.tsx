@@ -32,9 +32,11 @@ export function SimulatorPage() {
   const [commands, setCommands] = useState(false);
   const [commandRadius, setCommandRadius] = useState('24');
   const [pilotSettings, setPilotSettings] = useState(() => Array<PilotSetup>(MAX_PLAYERS).fill(DEFAULT_PILOT));
+  const [teams, setTeams] = useState(() => Array.from({ length: MAX_PLAYERS }, (_, i) => i + 1));
   const [stockDesignId, setStockDesignId] = useState('');
-  const [weaponId, setWeaponId] = useState('');
-  const [mount, setMount] = useState<TestMount | ''>('');
+  const [defaultWeapon, setDefaultWeapon] = useState('');
+  const [defaultMount, setDefaultMount] = useState<TestMount | ''>('');
+  const [loadouts, setLoadouts] = useState(() => Array.from({ length: MAX_PLAYERS }, () => ({ weaponId: 'default', mount: 'default' as TestMount | '' | 'default' })));
   const [fitRadar, setFitRadar] = useState(false);
   const [identicalFleets, setIdenticalFleets] = useState(false);
   const [swapStartingSides, setSwapStartingSides] = useState(false);
@@ -59,7 +61,10 @@ export function SimulatorPage() {
       weapon, fits: designs.some((design) => fitTestWeapon(design, weapon, rules) !== null),
     }));
   }, [rules, stockDesignId]);
-  const weaponFits = !weaponId || availableWeapons.some((entry) => entry.weapon.id === weaponId && entry.fits);
+  const resolvedLoadouts = loadouts.map(({ weaponId, mount }) => ({ weaponId: weaponId === 'default' ? defaultWeapon : weaponId, mount: mount === 'default' ? defaultMount : mount }));
+  const invalidLoadout = resolvedLoadouts.slice(0, playerCount).findIndex(({ weaponId }) => weaponId && !availableWeapons.some((entry) => entry.weapon.id === weaponId && entry.fits));
+  const weaponFits = invalidLoadout === -1;
+  const opposingTeams = new Set(teams.slice(0, playerCount)).size >= 2;
 
   useEffect(() => () => {
     activeJob.current?.cancel?.();
@@ -74,7 +79,7 @@ export function SimulatorPage() {
 
   async function run(event: FormEvent) {
     event.preventDefault();
-    if (activeJob.current || !rules || !weaponFits) return;
+    if (activeJob.current || !rules || !weaponFits || !opposingTeams) return;
     const job: { cancel?: () => void } = {};
     activeJob.current = job;
     setError('');
@@ -86,7 +91,7 @@ export function SimulatorPage() {
       if (activeJob.current !== job) return;
       const request = randomBattle(rules, playerCount, Number(ships), chosenSeed, {
         pilots, opportunisticTargeting: pilotSettings.slice(0, playerCount).map((setup) => setup.opportunisticTargeting), pilotVariation: variation / 100, identicalFleets, swapStartingSides, stockDesignId: stockDesignId || undefined,
-        testMount: mount || undefined, fitRadar, weaponId: weaponId || undefined,
+        playerLoadouts: resolvedLoadouts.slice(0, playerCount).map(({ weaponId, mount }) => ({ weaponId: weaponId || undefined, testMount: mount || undefined })), fitRadar, teams: teams.slice(0, playerCount),
         commandRadius: commands ? Number(commandRadius) : undefined,
       });
       const simulation = resimulate(request, rules, (position) => {
@@ -105,7 +110,7 @@ export function SimulatorPage() {
         pilotSummary: pilotSettings.slice(0, playerCount).map((setup, i) => {
           const pilot = pilots[i];
           const empire = request.battle.empires[String(i + 1)]!;
-          const settings = { player: empire.name, color: empire.color1, profile: PILOT_LABELS[setup.profile], opportunisticTargeting: setup.opportunisticTargeting };
+          const settings = { player: empire.name, color: empire.color1, team: teams[i], profile: PILOT_LABELS[setup.profile], opportunisticTargeting: setup.opportunisticTargeting };
           const targeting = setup.opportunisticTargeting ? 'Prefer targets in firing arc' : '';
           if (!pilot) return { ...settings, detail: targeting };
           if (pilot.profile === 'classic-turn-brake') return { ...settings, detail: [`${setup.turnSpeed}% speed during turns`, targeting].filter(Boolean).join(' · ') };
@@ -131,7 +136,7 @@ export function SimulatorPage() {
     <>
       <h1 className="text-xl font-semibold">Battle simulator</h1>
       <p className="text-sm text-muted-foreground">
-        Run a free-for-all with random fleets or a stock hull of your choice.
+        Set up opposing teams with random fleets or a stock hull of your choice.
       </p>
       <Card>
         <CardContent>
@@ -151,6 +156,20 @@ export function SimulatorPage() {
                 disabled={tick !== null} onChange={(event) => setSeed(event.target.value)} />
             </Field>
             <p className="text-sm text-muted-foreground">{playerCount * Number(ships)} ships total · {MAX_SIMULATOR_SHIPS} maximum</p>
+            <fieldset disabled={tick !== null} className="space-y-2">
+              <legend className="font-medium">Teams and allies</legend>
+              <p className="text-sm text-muted-foreground">Players on the same team are allies and will not attack each other.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {teams.slice(0, Math.min(MAX_PLAYERS, Math.max(2, playerCount))).map((team, index) => (
+                  <Field key={index} label={`Player ${index + 1} team`} htmlFor={`sim-team-${index}`}>
+                    <NativeSelect id={`sim-team-${index}`} value={team} onChange={(event) => setTeams((current) => current.map((value, i) => i === index ? Number(event.target.value) : value))}>
+                      {Array.from({ length: MAX_PLAYERS }, (_, i) => <option key={i + 1} value={i + 1}>Team {i + 1}</option>)}
+                    </NativeSelect>
+                  </Field>
+                ))}
+              </div>
+              {!opposingTeams && <p role="alert" className="text-sm text-red-400">Choose at least two opposing teams.</p>}
+            </fieldset>
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label="Ship loadout" htmlFor="sim-stock">
                 <NativeSelect id="sim-stock" value={stockDesignId} disabled={tick !== null} onChange={(event) => setStockDesignId(event.target.value)}>
@@ -163,38 +182,65 @@ export function SimulatorPage() {
                   ))}
                 </NativeSelect>
               </Field>
-              <Field label="Gun facing" htmlFor="sim-mount" hint={weaponId
-                ? 'Set the firing direction of the test weapon.'
-                : 'Re-aims offensive guns. Launchers and anti-missile weapons keep their stock facing.'}>
-                <NativeSelect id="sim-mount" value={mount} disabled={tick !== null} onChange={(event) => setMount(event.target.value as TestMount | '')}>
-                  <option value="">Stock facing</option>
-                  <option value="fore">Forward</option>
-                  <option value="star">Starboard broadside</option>
-                  <option value="aft">Aft</option>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Default weapon type" htmlFor="sim-default-weapon">
+                <NativeSelect id="sim-default-weapon" value={defaultWeapon} disabled={tick !== null || !rules} onChange={(event) => setDefaultWeapon(event.target.value)}>
+                  <option value="">Stock weapons</option>
+                  {WEAPON_FAMILIES.map(({ label, matches }) => <optgroup key={label} label={label}>
+                    {availableWeapons.filter(({ weapon }) => matches(weapon)).map(({ weapon, fits }) => <option key={weapon.id} value={weapon.id} disabled={!fits}>{weapon.name} · range {weapon.range}{fits ? '' : ' · doesn’t fit'}</option>)}
+                  </optgroup>)}
+                </NativeSelect>
+              </Field>
+              <Field label="Default gun facing" htmlFor="sim-default-mount">
+                <NativeSelect id="sim-default-mount" value={defaultMount} disabled={tick !== null} onChange={(event) => setDefaultMount(event.target.value as TestMount | '')}>
+                  <option value="">Stock facing</option><option value="fore">Forward</option><option value="star">Starboard broadside</option><option value="aft">Aft</option><option value="port">Port broadside</option>
                 </NativeSelect>
               </Field>
             </div>
-            <Field label="Weapon type" htmlFor="sim-weapon" hint="A test weapon replaces stock weapons. It comes with ammunition or its matching drone, and uses free slots or armor slots.">
-              <NativeSelect id="sim-weapon" value={weaponId} disabled={tick !== null || !rules}
-                onChange={(event) => setWeaponId(event.target.value)}>
-                <option value="">Stock weapons</option>
-                {WEAPON_FAMILIES.map(({ label, matches }) => (
-                  <optgroup key={label} label={label}>
-                    {availableWeapons.filter(({ weapon }) => matches(weapon)).map(({ weapon, fits }) => (
-                      <option key={weapon.id} value={weapon.id} disabled={!fits}>
-                        {weapon.name} · range {weapon.range}{fits ? '' : ' · doesn’t fit'}
-                      </option>
-                    ))}
-                  </optgroup>
+            <section aria-label="Weapons by player" className="space-y-3">
+              <h2 className="font-medium">Weapons by player</h2>
+              <p className="text-sm text-muted-foreground">Players inherit the defaults unless you choose an override. Test weapons replace stock weapons and include matching ammunition or drones.</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {loadouts.slice(0, Math.min(MAX_PLAYERS, Math.max(2, playerCount))).map((loadout, index) => (
+                  <fieldset key={index} disabled={tick !== null} className="space-y-2 rounded-md border border-border p-3">
+                    <legend className="px-1 text-sm font-medium">Player {index + 1}</legend>
+                    <Field label={`Player ${index + 1} weapon type`} htmlFor={`sim-weapon-${index}`}>
+                      <NativeSelect id={`sim-weapon-${index}`} value={loadout.weaponId} disabled={!rules}
+                        onChange={(event) => setLoadouts((current) => current.map((value, i) => i === index ? { ...value, weaponId: event.target.value } : value))}>
+                        <option value="default">Use default</option>
+                        <option value="">Stock weapons</option>
+                        {WEAPON_FAMILIES.map(({ label, matches }) => (
+                          <optgroup key={label} label={label}>
+                            {availableWeapons.filter(({ weapon }) => matches(weapon)).map(({ weapon, fits }) => (
+                              <option key={weapon.id} value={weapon.id} disabled={!fits}>{weapon.name} · range {weapon.range}{fits ? '' : ' · doesn’t fit'}</option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </NativeSelect>
+                    </Field>
+                    <Field label={`Player ${index + 1} gun facing`} htmlFor={`sim-mount-${index}`}>
+                      <NativeSelect id={`sim-mount-${index}`} value={loadout.mount}
+                        onChange={(event) => setLoadouts((current) => current.map((value, i) => i === index ? { ...value, mount: event.target.value as TestMount | '' | 'default' } : value))}>
+                        <option value="default">Use default</option>
+                        <option value="">Stock facing</option>
+                        <option value="fore">Forward</option>
+                        <option value="star">Starboard broadside</option>
+                        <option value="aft">Aft</option>
+                        <option value="port">Port broadside</option>
+                      </NativeSelect>
+                    </Field>
+                  </fieldset>
                 ))}
-              </NativeSelect>
-            </Field>
-            {!weaponFits && <p role="alert" className="text-sm text-red-400">Choose a weapon that fits the selected hull.</p>}
+              </div>
+              <p className="text-xs text-muted-foreground">Facing changes offensive guns; stock launchers and anti-missile weapons retain their original direction.</p>
+              {!weaponFits && <p role="alert" className="text-sm text-red-400">Player {invalidLoadout + 1}: choose a weapon that fits the selected hull.</p>}
+            </section>
             <fieldset disabled={tick !== null} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
               <legend className="mb-1 font-medium">Comparison</legend>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={Boolean(stockDesignId) || identicalFleets} disabled={Boolean(stockDesignId)} onChange={(event) => setIdenticalFleets(event.target.checked)} />
-                Identical fleets
+                Identical hulls
               </label>
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={swapStartingSides} onChange={(event) => setSwapStartingSides(event.target.checked)} />
@@ -247,7 +293,7 @@ export function SimulatorPage() {
               </div>
             )}
             <div className="flex gap-2">
-              <Button type="submit" disabled={tick !== null || !rules || !weaponFits}>Run simulation</Button>
+              <Button type="submit" disabled={tick !== null || !rules || !weaponFits || !opposingTeams}>Run simulation</Button>
               {tick !== null && <Button type="button" variant="outline" onClick={cancel}>Cancel</Button>}
             </div>
           </form>
